@@ -178,34 +178,57 @@ const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5
     const tailLightMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
     const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.7 });
 
-    if (typeKey.includes('bike')) {
+    const isHeli = typeKey.includes('helicopter') || typeKey === 'mini_chopper';
+    if (typeKey.includes('bike') || typeKey.endsWith('_bike')) {
       const frame = new THREE.Mesh(new THREE.BoxGeometry(0.24, lowerH * 0.85, l * 0.78), this.bodyMat);
       frame.position.set(0, wheelR + lowerH * 0.45, 0);
       frame.castShadow = true;
       this.chassis.add(frame);
 
-      const fairing = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.9, lowerH * 0.75, l * 0.36), this.accentMat);
-      fairing.position.set(0, wheelR + lowerH * 0.75, l * 0.18);
-      fairing.rotation.x = 0.25;
-      fairing.castShadow = true;
-      this.chassis.add(fairing);
+      if (typeKey === 'scooter_bike') {
+        const floorboard = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.86, 0.14, l * 0.42), trimMat);
+        floorboard.position.set(0, wheelR + 0.24, l * 0.04);
+        this.chassis.add(floorboard);
+
+        const legShield = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.88, lowerH * 0.85, 0.22), this.bodyMat);
+        legShield.position.set(0, wheelR + lowerH * 0.56, l * 0.24);
+        legShield.rotation.x = -0.18;
+        legShield.castShadow = true;
+        this.chassis.add(legShield);
+      } else {
+        const tankShape = typeKey === 'enfield_bike'
+          ? new THREE.BoxGeometry(bodyW * 0.96, lowerH * 0.42, l * 0.34)
+          : new THREE.BoxGeometry(bodyW * 0.86, lowerH * 0.36, l * 0.32);
+        const tank = new THREE.Mesh(tankShape, this.bodyMat);
+        tank.position.set(0, wheelR + lowerH * 0.88, l * 0.12);
+        tank.castShadow = true;
+        this.chassis.add(tank);
+
+        if (typeKey === 'pulsar_bike' || typeKey === 'tvs_bike' || typeKey === 'honda_bike') {
+          const fairing = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.92, lowerH * 0.68, l * 0.32), this.accentMat);
+          fairing.position.set(0, wheelR + lowerH * 0.72, l * 0.22);
+          fairing.rotation.x = 0.28;
+          fairing.castShadow = true;
+          this.chassis.add(fairing);
+        }
+      }
 
       const seat = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.82, 0.22, l * 0.36), cabinMat);
-      seat.position.set(0, wheelR + lowerH * 0.95, -l * 0.12);
+      seat.position.set(0, wheelR + lowerH * 0.95, -l * 0.14);
       this.chassis.add(seat);
 
-      const bars = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 1.35, 0.12, 0.16), chromeMat);
-      bars.position.set(0, wheelR + lowerH * 1.15, l * 0.24);
+      const bars = new THREE.Mesh(new THREE.BoxGeometry(bodyW * (typeKey === 'enfield_bike' ? 1.55 : 1.3), 0.12, 0.16), chromeMat);
+      bars.position.set(0, wheelR + lowerH * 1.18, l * 0.24);
       this.chassis.add(bars);
 
-      const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, l * 0.45, 8), chromeMat);
+      const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, l * 0.48, 8), chromeMat);
       exhaust.rotation.x = Math.PI * 0.5;
       exhaust.position.set(bodyW * 0.42, wheelR + 0.16, -l * 0.22);
       this.chassis.add(exhaust);
 
       const riderBody = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.58, 0.28), this.accentMat);
       riderBody.position.set(0, wheelR + lowerH + 0.32, -l * 0.05);
-      riderBody.rotation.x = 0.35;
+      riderBody.rotation.x = typeKey === 'enfield_bike' ? 0.08 : 0.32;
       riderBody.castShadow = true;
       this.chassis.add(riderBody);
 
@@ -217,7 +240,7 @@ const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5
       const hLight = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.08), headLightMat);
       hLight.position.set(0, wheelR + lowerH * 0.95, l * 0.38);
       this.chassis.add(hLight);
-    } else {
+    } else if (!isHeli) {
       const baseY = wheelR + lowerH * 0.5;
       const midBody = new THREE.Mesh(new THREE.BoxGeometry(bodyW, lowerH * 0.78, l * 0.54), this.bodyMat);
       midBody.position.set(0, baseY - lowerH * 0.08, -l * 0.02);
@@ -282,11 +305,74 @@ const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5
       }
     }
 
+if (isHeli) {
+      this.rotors = [];
+      this.wheels = [];
+      this.frontWheels = [];
+      this.rearWheels = [];
+
+      const heliMat = new THREE.MeshStandardMaterial({ color: this.bodyColor || 0x2563eb, roughness: 0.35, metalness: 0.55 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.15, metalness: 0.75, transparent: true, opacity: 0.65 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6, metalness: 0.5 });
+      const bladeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.6 });
+
+      const bodyY = Math.max(1.1, wheelR + h * 0.42);
+      const fuselage = new THREE.Mesh(new THREE.BoxGeometry(bodyW, h * 0.55, l * 0.52), heliMat);
+      fuselage.position.set(0, bodyY, l * 0.06);
+      fuselage.castShadow = true;
+      this.chassis.add(fuselage);
+
+      const cockpit = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.88, h * 0.44, l * 0.26), glassMat);
+      cockpit.position.set(0, bodyY + h * 0.04, l * 0.34);
+      cockpit.castShadow = true;
+      this.chassis.add(cockpit);
+
+      const tailBoom = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.24, h * 0.22, l * 0.52), heliMat);
+      tailBoom.position.set(0, bodyY + h * 0.08, -l * 0.42);
+      tailBoom.castShadow = true;
+      this.chassis.add(tailBoom);
+
+      const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.14, h * 0.42, l * 0.14), heliMat);
+      tailFin.position.set(0, bodyY + h * 0.22, -l * 0.64);
+      this.chassis.add(tailFin);
+
+      for (const side of [-1, 1]) {
+        const skid = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, l * 0.64), darkMat);
+        skid.position.set(side * (bodyW * 0.44), 0.14, l * 0.04);
+        this.chassis.add(skid);
+
+        for (const zOff of [-l * 0.14, l * 0.2]) {
+          const strut = new THREE.Mesh(new THREE.BoxGeometry(0.1, bodyY - 0.14, 0.1), darkMat);
+          strut.position.set(side * (bodyW * 0.42), (bodyY + 0.14) * 0.5, zOff);
+          strut.rotation.z = side * -0.12;
+          this.chassis.add(strut);
+        }
+      }
+
+      const mainRotorHub = new THREE.Group();
+      mainRotorHub.position.set(0, bodyY + h * 0.36, l * 0.06);
+      const bladeA = new THREE.Mesh(new THREE.BoxGeometry(l * 0.88, 0.06, 0.28), bladeMat);
+      const bladeB = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, l * 0.88), bladeMat);
+      mainRotorHub.add(bladeA, bladeB);
+      this.chassis.add(mainRotorHub);
+      this.rotors.push(mainRotorHub);
+
+      const tailRotorHub = new THREE.Group();
+      tailRotorHub.position.set(bodyW * 0.18, bodyY + h * 0.24, -l * 0.65);
+      const tBladeA = new THREE.Mesh(new THREE.BoxGeometry(0.06, h * 0.36, 0.14), bladeMat);
+      const tBladeB = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, h * 0.36), bladeMat);
+      tailRotorHub.add(tBladeA, tBladeB);
+      this.chassis.add(tailRotorHub);
+      this.rotors.push(tailRotorHub);
+    }
+
     const wheelGeo = new THREE.CylinderGeometry(wheelR, wheelR, CAR_CFG.wheelWidth, 12);
     wheelGeo.rotateZ(Math.PI * 0.5);
 
-    const coords =
-      typeKey === 'bike'
+    const isBike = typeKey.includes('bike') || typeKey.endsWith('_bike');
+    const coords = isHeli
+      ? []
+      : isBike
         ? [
             { x: 0, z: l * 0.34, front: true },
             { x: 0, z: -l * 0.34, front: false }
@@ -311,7 +397,6 @@ const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5
     }
 
     const roofY = wheelR + h;
-    const isBike = typeKey.includes('bike');
     if (isBike) {
       const bar = new THREE.Mesh(new THREE.BoxGeometry(w * 1.05, 0.08, 0.1), this.trimMat || this.accentMat);
       bar.position.set(0, wheelR + h * 0.82, l * 0.34);

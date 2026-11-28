@@ -454,6 +454,30 @@ appears at night, env reflections present, no console errors.
 
 ---
 
+## Step 19 — Indian bikes and helicopters
+
+> LABEL PATCH 1 — config.js — ADD 8 Indian bike keys (pulsar_bike, enfield_bike,
+> splendor_bike, scooter_bike, hero_bike, mahindra_bike, honda_bike, tvs_bike) and
+> 3 aircraft (helicopter, army_helicopter, mini_chopper) to VEHICLE_TYPES and SHOP.stock;
+> ADD FLIGHT config.
+>
+> LABEL PATCH 2 — index.html — ADD INDIAN/AIR category tabs and FREE buttons for all 11.
+>
+> LABEL PATCH 3/4 — car.js — make all `_bike` keys use the bike silhouette with key-specific
+> details; build helicopter mesh with rotors/skids/tail boom; zero wheels for helicopters,
+> two wheels for bikes.
+>
+> LABEL PATCH 5/6 — world.js — matching Indian bike and helicopter meshes in
+> `_createVehicleMesh()`.
+>
+> LABEL PATCH 7/8 — game.js + UI — `_toggleFlight` / `_updateFlight` / `_flightText`,
+> F key and #touch-fly, altitude HUD, rotor animation, safe ground exit.
+
+**Acceptance:** 36 shop vehicles, Indian bikes selectable with 2 wheels, helicopters with
+2 rotors and 0 wheels, flight toggles and climbs, zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

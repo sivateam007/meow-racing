@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import anime from 'animejs';
-import { WORLD_CFG, CAR_CFG, SPEED_LEVELS, COLORS, INPUT, SURVIVAL, FUEL, PIZZA, TRAIN, TAXI, SHOP, VEHICLE_TYPES, MISSION_LIST, LEVEL_TITLES, clamp } from './config.js';
+import { WORLD_CFG, CAR_CFG, SPEED_LEVELS, FLIGHT, COLORS, INPUT, SURVIVAL, FUEL, PIZZA, TRAIN, TAXI, SHOP, VEHICLE_TYPES, MISSION_LIST, LEVEL_TITLES, clamp } from './config.js';
 import Car from './car.js';
 import World from './world.js';
 import Effects from './effects.js';
@@ -33,6 +33,8 @@ export class Game {
     this.speedLevel = this.profile.speedLevel ?? 1;
     this.faresCompleted = this.profile.faresCompleted || 0;
     this.activeMission = null;
+    this.flightMode = false;
+    this.flightAltitude = 0;
     this.rideMode = null;
     this.rideVehicle = null;
     this.planeRide = null;
@@ -300,6 +302,15 @@ export class Game {
 
 
 
+    const flyBtn = document.getElementById('touch-fly');
+    if (flyBtn) {
+      flyBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this._toggleFlight();
+      });
+    }
+
     const missionBtn = document.getElementById('touch-missions');
     if (missionBtn) {
       missionBtn.addEventListener('click', (e) => {
@@ -429,6 +440,9 @@ export class Game {
         this.paused = !this.paused;
         const pOv = document.getElementById('pause-overlay');
         if (pOv) pOv.classList.toggle('hidden', !this.paused);
+      }
+      if (e.code === 'KeyF') {
+        this._toggleFlight();
       }
       if (e.code === 'KeyV') {
         const btn = document.getElementById('touch-speed');
@@ -1284,6 +1298,82 @@ _clearContinuousMarker() {
     return `PIZZA ${stepLabel} ${dist}m • ${sec}s • ${dm.earned || 0}`;
   }
 
+  _toggleFlight() {
+    const v=this.currentVehicle || '';
+    if (!v.includes('helicopter') && v !== 'mini_chopper') {
+      this._toast('SELECT A HELICOPTER TO FLY', 1800);
+      return;
+    }
+    this.flightMode = !this.flightMode;
+    const alt = (typeof FLIGHT !== 'undefined' && typeof FLIGHT.liftPerSec === 'number') ? FLIGHT.liftPerSec : 14;
+    if (this.flightMode) {
+      this.flightAltitude = Math.max(2, this.flightAltitude || 2);
+      if (this.car && this.car.chassis && this.car.chassis.position) {
+        this.car.chassis.position.y = Math.max(this.car.chassis.position.y, this.flightAltitude);
+      }
+      if (typeof this._toast === 'function') this._toast(`FLIGHT MODE ON (LIFT ${alt}/s)`, 1500);
+    } else {
+      this.flightAltitude = 0;
+      if (this.car && this.car.chassis && this.car.chassis.position) {
+        this.car.chassis.position.y = 0;
+      }
+      if (typeof this._toast === 'function') this._toast('FLIGHT MODE OFF', 1500);
+    }
+    this._updateHud();
+  }
+
+
+  _updateFlight(dt = 0, input = {}) {
+    if (!this.flightMode || !this.car || this.state !== 'play' || this.paused) return;
+    const safeDt = Math.min(Math.max(dt, 0), 0.05);
+    const cfg = typeof FLIGHT !== 'undefined' ? FLIGHT : { liftPerSec: 14, maxAltitude: 120, rotorSpeed: 12, forwardSpeed: 34 };
+    const chassis = this.car.chassis;
+    if (!chassis || !chassis.position) return;
+
+    const yawSpeed = 1.9;
+    const steerAxis = typeof input.steer === 'number' && Math.abs(input.steer) > 0.01
+      ? -input.steer
+      : ((input.left ? 1 : 0) - (input.right ? 1 : 0));
+    chassis.rotation.y += steerAxis * yawSpeed * safeDt;
+
+    const boostMul = input.nos ? 1.55 : 1.0;
+    const fwdSpeed = (cfg.forwardSpeed || 34) * boostMul;
+    const moveDir = (input.forward ? 1 : 0) - (input.backward ? 1 : 0);
+    const heading = this.car.heading ?? chassis.rotation.y ?? 0;
+
+    chassis.position.x += Math.sin(heading) * moveDir * fwdSpeed * safeDt;
+    chassis.position.z += Math.cos(heading) * moveDir * fwdSpeed * safeDt;
+
+    const climbInput = (this.keys && this.keys.has('Space') ? 1 : 0) - (this.keys && this.keys.has('ShiftLeft') ? 1 : 0);
+    const liftRate = cfg.liftPerSec || 14;
+    const maxAlt = cfg.maxAltitude || 120;
+    this.flightAltitude = clamp((this.flightAltitude || 0) + climbInput * liftRate * safeDt, 0, maxAlt);
+    chassis.position.y = this.flightAltitude;
+    this.car.speed = moveDir * fwdSpeed;
+
+    if (Array.isArray(this.car.rotors)) {
+      const rSpd = (cfg.rotorSpeed || 12) * (input.nos ? 1.5 : 1.0);
+      for (let i = 0; i < this.car.rotors.length; i++) {
+        const r = this.car.rotors[i];
+        if (r && r.rotation) r.rotation.y += rSpd * safeDt;
+      }
+    }
+
+    if (this.camera && this.camera.position) {
+      const targetX = chassis.position.x - Math.sin(heading) * 11;
+      const targetY = chassis.position.y + 6.5;
+      const targetZ = chassis.position.z - Math.cos(heading) * 11;
+      this.camera.position.lerp(new THREE.Vector3(targetX, targetY, targetZ), Math.min(1, safeDt * 7));
+      this.camera.lookAt(chassis.position.x, chassis.position.y + 1.4, chassis.position.z);
+    }
+  }
+
+
+  _flightText() {
+    if (!this.flightMode) return 'ALT 0m';
+    return `ALT ${Math.round(this.flightAltitude || 0)}m`;
+  }
+
   _startMission(id) {
     this._clearMissionMarker();
     const missions = typeof MISSION_LIST !== 'undefined' ? MISSION_LIST : [];
@@ -1490,6 +1580,13 @@ _clearContinuousMarker() {
       const nVal = Math.ceil((this.car && typeof this.car.nitro === 'number') ? this.car.nitro : 100);
       nitroEl.textContent = `NOS ${nVal}%`;
       nitroEl.classList.toggle('active', nVal < 30);
+    }
+
+    const flightEl = document.getElementById('flight-hud');
+    if (flightEl && typeof this._flightText === 'function') {
+      flightEl.textContent = this._flightText();
+      flightEl.classList.toggle('active', Boolean(this.flightMode));
+      flightEl.classList.toggle('hidden', !this.flightMode);
     }
 
     const pizzaHud = document.getElementById('pizza-hud');
@@ -1921,6 +2018,9 @@ _updateMinimap() {
     this.effects.update(dt, this.car, speedFactor);
 
     this._updateCamera(dt);
+    if (this.flightMode && typeof this._updateFlight === 'function') {
+      this._updateFlight(dt, input);
+    }
     this._updateHud();
     this._updateMinimap();
     if (this._bloomPass && this.world && typeof this.world.lightPhase === 'number') {

@@ -287,6 +287,17 @@ export const VEHICLE_TYPES = {
   cruiser_bike: { label: 'Cruiser Bike', w: 1.02, h: 1.32, l: 2.35, speedMin: 17, speedMax: 26, spawnWeight: 6, colors: [0x0f172a, 0xd97706, 0xef4444] },
   dirt_bike: { label: 'Dirt Bike', w: 0.9, h: 1.38, l: 2.1, speedMin: 19, speedMax: 29, spawnWeight: 6, colors: [0xf97316, 0x22c55e, 0x3b82f6] },
   sport_bike: { label: 'Sport Bike', w: 0.92, h: 1.26, l: 2.18, speedMin: 24, speedMax: 35, spawnWeight: 6, colors: [0xff2a85, 0x00f5d4, 0xfacc15, 0xa855f7] },
+pulsar_bike: { label: 'Pulsar Bike', w: 0.94, h: 1.28, l: 2.15, speedMin: 21, speedMax: 32, spawnWeight: 6, colors: [0x1e3a8a, 0xef4444, 0xfacc15, 0x0f172a] },
+  enfield_bike: { label: 'Enfield Bike', w: 1.04, h: 1.34, l: 2.38, speedMin: 16, speedMax: 25, spawnWeight: 6, colors: [0x14532d, 0x7c2d12, 0x0f172a, 0xd97706] },
+  splendor_bike: { label: 'Splendor Bike', w: 0.86, h: 1.24, l: 2.02, speedMin: 14, speedMax: 22, spawnWeight: 6, colors: [0x0f172a, 0xdc2626, 0x2563eb, 0x64748b] },
+  scooter_bike: { label: 'Scooter Bike', w: 0.88, h: 1.26, l: 1.96, speedMin: 13, speedMax: 21, spawnWeight: 6, colors: [0xf8fafc, 0x38bdf8, 0xf59e0b, 0xec4899] },
+  hero_bike: { label: 'Hero Bike', w: 0.88, h: 1.25, l: 2.05, speedMin: 15, speedMax: 23, spawnWeight: 6, colors: [0xdc2626, 0x0f172a, 0x0284c7, 0xe2e8f0] },
+  mahindra_bike: { label: 'Mahindra Bike', w: 0.94, h: 1.28, l: 2.12, speedMin: 17, speedMax: 26, spawnWeight: 6, colors: [0xb91c1c, 0x1e293b, 0xf97316] },
+  honda_bike: { label: 'Honda Bike', w: 0.92, h: 1.27, l: 2.14, speedMin: 18, speedMax: 28, spawnWeight: 6, colors: [0xef4444, 0xf8fafc, 0x2563eb, 0x1e293b] },
+  tvs_bike: { label: 'TVS Bike', w: 0.92, h: 1.26, l: 2.10, speedMin: 18, speedMax: 28, spawnWeight: 6, colors: [0x22c55e, 0xfacc15, 0x0f172a, 0x38bdf8] },
+  helicopter: { label: 'Helicopter', w: 2.35, h: 2.65, l: 7.4, speedMin: 18, speedMax: 34, spawnWeight: 6, colors: [0x2563eb, 0xf8fafc, 0xf59e0b] },
+  army_helicopter: { label: 'Army Helicopter', w: 2.5, h: 2.8, l: 7.8, speedMin: 20, speedMax: 36, spawnWeight: 6, colors: [0x3f4d2b, 0x2f3a20, 0x4b5836] },
+  mini_chopper: { label: 'Mini Chopper', w: 1.85, h: 2.15, l: 5.4, speedMin: 16, speedMax: 30, spawnWeight: 6, colors: [0xf97316, 0x38bdf8, 0xfacc15] },
 };
 
 export const SURVIVAL = {
@@ -378,7 +389,7 @@ export const SHOP = {
     supercar: 2200,
     bus: 1800
   },
-  stock: ['bike','coupe','muscle','supercar','bus','hatchback','wagon','minivan','roadster','rally_car','drift_car','limousine','grand_tourer','suv_luxury','pickup','tow_truck','box_truck','ambulance','fire_truck','swat_van','cement_mixer','dump_truck','cruiser_bike','dirt_bike','sport_bike']
+  stock: ['bike','coupe','muscle','supercar','bus','hatchback','wagon','minivan','roadster','rally_car','drift_car','limousine','grand_tourer','suv_luxury','pickup','tow_truck','box_truck','ambulance','fire_truck','swat_van','cement_mixer','dump_truck','cruiser_bike','dirt_bike','sport_bike', '']
 };
 
 export const MISSION_LIST = [
@@ -415,3 +426,10 @@ export const LEVEL_TITLES = [
   'Metro Ace',
   'Meow Legend'
 ];
+
+export const FLIGHT = {
+  liftPerSec: 14,
+  maxAltitude: 120,
+  rotorSpeed: 12,
+  forwardSpeed: 34
+};
