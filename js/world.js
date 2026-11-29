@@ -3967,6 +3967,13 @@ _updatePedestrians(dt, playerPos) {
     this.playerPos = playerPos;
     this.currentWanted = wantedLevel || 0;
     this.playerY = playerPos.y || 0;
+    if (this.pedGroup) this.pedGroup.visible = !onFoot;
+    if (Array.isArray(this.storyNpcs)) {
+      for (const npc of this.storyNpcs) {
+        if (npc && npc.group) npc.group.visible = !onFoot;
+      }
+    }
+    if (this.parade && this.parade.group) this.parade.group.visible = !onFoot && this.parade.active;
 
     this._updateTrafficLights(safeDt);
     this._updateTraffic(safeDt, playerPos);

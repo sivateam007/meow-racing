@@ -1234,6 +1234,24 @@ User picked gang territories + combat/weapons upgrade and asked for graphics imp
 
 ---
 
+## Step 56 — Hide clutter HUD, no peds on foot, crosshair fix
+
+User asked to hide PKG / EVENT / DMG / the default mission banner, to have no people when they
+leave the vehicle ("only vehicle, no people, for me only"), and asked why a "+" showed in the middle.
+
+- index.html: `hud-packages`, `hud-event`, `hud-mission`, `hud-damage` now start hidden and stay
+  hidden until meaningful content exists; mission banner text is empty instead of the tutorial line.
+- game.js: damage chip forced hidden; mission chip only shown when a taxi job or mission has text;
+  crosshair only visible when `aiming && onFoot` and forced hidden on exiting the vehicle; `Z` only
+  toggles aim while on foot.
+- world.js: `pedGroup`, story NPCs and parade are hidden while `onFoot` and restored when driving.
+
+**Acceptance:** all five HUD elements hidden at start; peds/NPCs visible while driving, hidden on
+foot, restored after exiting; crosshair hidden while driving and after exit, visible only when aiming
+on foot; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

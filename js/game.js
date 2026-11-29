@@ -265,7 +265,7 @@ export class Game {
         this._petCat();
       } else if (e.code === 'KeyR') {
         this._reload();
-      } else if (e.code === 'KeyZ') {
+      } else if (e.code === 'KeyZ' && this.onFoot) {
         this.aiming = !this.aiming;
         const cross = document.getElementById('crosshair');
         if (cross) cross.classList.toggle('hidden', !this.aiming);
@@ -2520,6 +2520,7 @@ _enterFoot() {
 
   _exitFoot() {
     if (!this.onFoot) return;
+    this.aiming = false;
     const px = this.player && typeof this.player.x === 'number' ? this.player.x : 0;
     const pz = this.player && typeof this.player.z === 'number' ? this.player.z : 0;
     const pHeading = this.player && typeof this.player.heading === 'number' ? this.player.heading : 0;
@@ -3946,6 +3947,9 @@ _updateEnemies(dt = 0) {
       }
       monoBtn2.classList.toggle('hidden', !showMono);
     }
+    const crossEl = document.getElementById('crosshair');
+    if (crossEl) crossEl.classList.toggle('hidden', !(this.aiming && this.onFoot));
+
     const petBtn2 = document.getElementById('touch-pet');
     if (petBtn2) {
       petBtn2.classList.toggle('hidden', !this.onFoot);
@@ -4057,7 +4061,7 @@ _updateEnemies(dt = 0) {
     const dmgVal = document.getElementById('hud-damage-value');
     if (dmgEl && dmgVal) {
       const dmg = Math.round(this.car && typeof this.car.damage === 'number' ? this.car.damage : 0);
-      dmgEl.classList.toggle('hidden', dmg <= 0);
+      dmgEl.classList.add('hidden');
       dmgVal.textContent = `${dmg}%`;
     }
 
@@ -4101,7 +4105,7 @@ _updateEnemies(dt = 0) {
       const pPos = this.car && typeof this.car.getPosition === 'function'
         ? this.car.getPosition()
         : { x: 0, z: 0 };
-
+      let text = '';
       if (this.taxiMode) {
         if (this.taxiPassenger && this.taxiTarget) {
           const dist = Math.round(Math.hypot(pPos.x - this.taxiTarget.x, pPos.z - this.taxiTarget.z));
@@ -4111,17 +4115,17 @@ _updateEnemies(dt = 0) {
           const perM = (typeof TAXI !== 'undefined' && TAXI.farePerMeter) || 0.5;
           const estFare = Math.round(base + tripDist * perM);
           const etaSec = Math.max(1, Math.round(dist / 16));
-          missionEl.textContent = `DRIVE TO MARKER (${dist}m • ~${etaSec}s) - FARE $${estFare}`;
+          text = `DRIVE TO MARKER (${dist}m • ~${etaSec}s) - FARE $${estFare}`;
         } else if (typeof this._pickupHint === 'function') {
-          missionEl.textContent = this._pickupHint(pPos);
+          text = this._pickupHint(pPos);
         } else {
-          missionEl.textContent = 'DRIVE NEAR A PEDESTRIAN TO PICK UP';
+          text = 'DRIVE NEAR A PEDESTRIAN TO PICK UP';
         }
       } else if (this.activeMission && typeof this._missionText === 'function') {
-        missionEl.textContent = this._missionText();
-      } else {
-        missionEl.textContent = 'EARN COINS VIA TAXI • JOBS • OPEN SHOP - ALL VEHICLES FREE';
+        text = this._missionText();
       }
+      missionEl.textContent = text;
+      missionEl.classList.toggle('hidden', !text);
     }
   }
 
