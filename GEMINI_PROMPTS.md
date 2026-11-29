@@ -1038,6 +1038,23 @@ object, 160 outskirts props; all 5 new vehicle types built without errors (bikes
 
 ---
 
+## Step 46 — Drivable flyovers and bridges
+
+User asked to "make drive over flyover and bridges".
+
+- world.js `_buildVerticalCity()` now exposes `world.elevatedSurfaces` (7 segments): east/west
+  ramps 0→9 and 9→0, an east-west deck at y=9, north/south ramps and deck, plus the island bridge.
+  Visual ramp meshes were added for each sloped segment.
+- car.js gained `_surfaceHeightAt(x,z)` and follows the surface height in `update()`;
+  `this.car.elevatedSurfaces` is assigned from the world in game.js.
+- game.js `_resolveCollisions()` skips building/traffic/ped collisions while `car.position.y > 3`,
+  so the flyover passes cleanly above the city.
+
+**Acceptance:** 7 surfaces shared with the car; surface heights 0→3→6→9 across the ramp and
+9→6→3→0 on the exit; driving up the ramp raised the car y from 0 to 2.8 smoothly; zero errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

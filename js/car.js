@@ -21,6 +21,7 @@ export class Car {
     this.damage = 0;
     this.damageMul = 1;
     this.dentGroup = null;
+    this.elevatedSurfaces = [];
 
     this.speedLevel = 1;
     this.maxSpeed = CAR_CFG.maxSpeed;
@@ -732,6 +733,25 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
     this.chassis.rotation.set(0, 0, 0);
   }
 
+  _surfaceHeightAt(x, z) {
+    let best = 0;
+    const surfaces = Array.isArray(this.elevatedSurfaces) ? this.elevatedSurfaces : [];
+    for (const s of surfaces) {
+      if (!s) continue;
+      const dx = s.bx - s.ax;
+      const dz = s.bz - s.az;
+      const len2 = dx * dx + dz * dz;
+      if (len2 < 0.001) continue;
+      const t = clamp(((x - s.ax) * dx + (z - s.az) * dz) / len2, 0, 1);
+      const px = s.ax + dx * t;
+      const pz = s.az + dz * t;
+      if (Math.hypot(x - px, z - pz) > (s.width || 14) * 0.5 + 1.5) continue;
+      const y = (s.y0 || 0) + ((s.y1 || 0) - (s.y0 || 0)) * t;
+      if (y > best) best = y;
+    }
+    return best;
+  }
+
   update(dt, input = {}) {
     const safeDt = Math.min(dt, 0.05);
     const typeKeyNow = String(this.vehicleType || this.typeKey || '');
@@ -802,6 +822,9 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
 
     this.group.position.x += moveX;
     this.group.position.z += moveZ;
+    const groundY = this._surfaceHeightAt(this.group.position.x, this.group.position.z);
+    this.group.position.y += (groundY - this.group.position.y) * Math.min(1, safeDt * 6);
+    if (Math.abs(this.group.position.y - groundY) < 0.02) this.group.position.y = groundY;
     this.group.rotation.y = this.heading;
 
     this.steerAngle = lerp(this.steerAngle, -steerDir * 0.48, safeDt * 12);

@@ -571,6 +571,24 @@ const palettes = [
     const towerMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.3 });
     const glassMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.2, metalness: 0.6, transparent: true, opacity: 0.55 });
     const span = WORLD_CFG.halfSpan * 2 - 80;
+    this.elevatedSurfaces = [
+      { ax: -560, az: 0, bx: -500, bz: 0, width: 14, y0: 0, y1: 9, axis: 'x' },
+      { ax: -500, az: 0, bx: 500, bz: 0, width: 14, y0: 9, y1: 9, axis: 'x' },
+      { ax: 500, az: 0, bx: 560, bz: 0, width: 14, y0: 9, y1: 0, axis: 'x' },
+      { ax: 0, az: -560, bx: 0, bz: -500, width: 14, y0: 0, y1: 9, axis: 'z' },
+      { ax: 0, az: -500, bx: 0, bz: 500, width: 14, y0: 9, y1: 9, axis: 'z' },
+      { ax: 0, az: 500, bx: 0, bz: 560, width: 14, y0: 9, y1: 0, axis: 'z' },
+      { ax: 0, az: -840, bx: 0, bz: -900, width: 14, y0: 0, y1: 0, axis: 'z' }
+    ];
+    for (const s of this.elevatedSurfaces) {
+      if (s.y0 === s.y1) continue;
+      const len = Math.hypot(s.bx - s.ax, s.bz - s.az);
+      const ramp = new THREE.Mesh(new THREE.BoxGeometry(s.axis === 'z' ? 14 : len, 0.6, s.axis === 'z' ? len : 14), roadMat);
+      ramp.position.set((s.ax + s.bx) * 0.5, 4.6, (s.az + s.bz) * 0.5);
+      ramp.rotation.x = s.axis === 'z' ? (s.y1 > s.y0 ? -0.15 : 0.15) : 0;
+      ramp.rotation.z = s.axis === 'x' ? (s.y1 > s.y0 ? 0.15 : -0.15) : 0;
+      g.add(ramp);
+    }
     for (let axis = 0; axis < 2; axis++) {
       const deck = new THREE.Mesh(new THREE.BoxGeometry(axis === 0 ? span : 14, 0.7, axis === 0 ? 14 : span), roadMat);
       deck.position.set(0, 9, 0);

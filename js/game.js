@@ -76,6 +76,9 @@ export class Game {
     this.car = new Car(this.scene);
     if (typeof this.car.setSpeedLevel === 'function') this.car.setSpeedLevel(this.speedLevel);
     this.world = new World(this.scene, this.sunLight);
+    if (this.car && Array.isArray(this.world.elevatedSurfaces)) {
+      this.car.elevatedSurfaces = this.world.elevatedSurfaces;
+    }
     this.world.onHorn = (x, z) => {
       if (this.audio && typeof this.audio.horn === 'function') this.audio.horn();
       if (typeof this.world.scatterPeds === 'function') this.world.scatterPeds(x, z, 10, 2.2);
@@ -959,6 +962,7 @@ export class Game {
     }
 
     const pos = this.car.getPosition();
+    if (pos.y > 3) return;
     const radius = CAR_CFG.collisionRadius || 2.1;
 
     const colliders = this.world.getColliders ? this.world.getColliders() : [];
