@@ -1307,6 +1307,22 @@ driving; minimap drew taxi route; flyUp read true and altitude increased 16.8→
 
 ---
 
+## Step 60 — Chopper control verification and camera altitude fix
+
+Checked helicopter controls end-to-end. UP/DOWN buttons appear in flight; Space/Q work; left/right
+yaw and nose-relative forward were correct, but the **camera stayed at ground level** because the
+car group's y never rose — only the chassis did.
+
+- `_updateFlight()` now also sets `car.group.position.y = flightAltitude`, so `_updateCamera()`
+  follows the helicopter upward.
+- All three places that end flight (vehicle switch, auto non-heli, FLY toggle) now reset
+  `car.group.position.y = 0` alongside the chassis.
+
+**Acceptance:** climb raised altitude 0→19.5 and camera 5.7→25.8; left yaw +1.8, right yaw −1.7;
+forward at heading 0 moved z 0→−63.2; FLY toggle reset group/chassis y to 0; zero errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

@@ -367,6 +367,7 @@ export class Game {
               this.car.chassis.rotation.x = 0;
               this.car.chassis.rotation.z = 0;
             }
+            if (this.car.group && this.car.group.position) this.car.group.position.y = 0;
           }
         }
         const savedColor = CityStorage.get().vehicleColors[vType];
@@ -2205,6 +2206,7 @@ _clearFlightMissionMarker() {
         if (this.car.chassis && this.car.chassis.position) {
           this.car.chassis.position.y = 0;
         }
+        if (this.car.group && this.car.group.position) this.car.group.position.y = 0;
       }
     }
 
@@ -2247,6 +2249,7 @@ _clearFlightMissionMarker() {
         this.car.chassis.rotation.x = 0;
         this.car.chassis.rotation.z = 0;
       }
+      if (this.car && this.car.group && this.car.group.position) this.car.group.position.y = 0;
       if (typeof this._toast === 'function') this._toast('LANDED', 1500);
     }
     this._updateHud();
@@ -2322,6 +2325,7 @@ _updateFlight(dt = 0, input = {}) {
 
         this.flightAltitude = clamp(nextAlt, 0, maxAlt);
         chassis.position.y = Math.max(0, this.flightAltitude);
+        if (this.car.group && this.car.group.position) this.car.group.position.y = this.flightAltitude;
 
     const liftDir = this._liftRate > 0 ? 1 : (this._liftRate < 0 ? -1 : 0);
     this.car.speed = Math.abs(this._flightVel);
