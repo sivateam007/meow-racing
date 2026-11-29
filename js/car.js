@@ -600,6 +600,15 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
       this.chassis.add(wiper);
     }
 
+    // Reapply saved customization after the chassis was rebuilt.
+    this._part_rims = null;
+    if (this.finish) this.setFinish(this.finish);
+    if (this.partFlags) {
+      for (const part of Object.keys(this.partFlags)) {
+        if (this.partFlags[part]) this.setPart(part, true);
+      }
+    }
+
     // Night headlight beams (toggled by Game using the day/night phase).
     this.headlightBeams = [];
     if (typeof THREE !== 'undefined') {

@@ -2797,7 +2797,7 @@ _killEnemy(index) {
   this.combatKills = (this.combatKills || 0) + 1;
   if (typeof SURVIVAL !== 'undefined') this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.05);
   if (this.activeMission && this.activeMission.def && this.activeMission.def.type === 'combat') {
-    this.activeMission.progress = this.combatKills;
+    this.activeMission.progress = (this.combatKills || 0) - (this.activeMission.baseKills || 0);
     if (this.activeMission.progress >= (this.activeMission.target || 5)) {
       this._completeMission();
     }
@@ -2820,6 +2820,7 @@ _updateEnemies(dt = 0) {
   }
 
   let anyAlive = false;
+  this._playerHitCooldown = Math.max(0, (this._playerHitCooldown || 0) - safeDt);
   for (let i = 0; i < this.enemies.length; i++) {
     const en = this.enemies[i];
     if (!en || !en.alive) continue;
@@ -2843,17 +2844,16 @@ _updateEnemies(dt = 0) {
       }
     }
 
-    this._playerHitCooldown = Math.max(0, (this._playerHitCooldown || 0) - safeDt);
     if (dist <= (cfg.attackRange || 10) && en.attackCooldown <= 0 && (this._playerHitCooldown || 0) <= 0) {
       en.attackCooldown = 2.2;
       this._playerHitCooldown = 1.5;
       let incoming = cfg.damage || 8;
-    if (this.armor > 0) {
-      const absorbed = Math.min(this.armor, incoming);
-      this.armor -= absorbed;
-      incoming -= absorbed;
-    }
-    this.health = Math.max(0, (typeof this.health === 'number' ? this.health : 100) - incoming);
+      if (this.armor > 0) {
+        const absorbed = Math.min(this.armor, incoming);
+        this.armor -= absorbed;
+        incoming -= absorbed;
+      }
+      this.health = Math.max(0, (typeof this.health === 'number' ? this.health : 100) - incoming);
       if (this.player) this.player.health = this.health;
       if (typeof SURVIVAL !== 'undefined') this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.03);
       if (typeof this._updateHud === 'function') this._updateHud();
@@ -2897,8 +2897,9 @@ _updateEnemies(dt = 0) {
       if (!this.onFoot && typeof this._enterFoot === 'function') this._enterFoot();
       if (typeof this._spawnEnemies === 'function') this._spawnEnemies(Math.max(5, def.target || 5));
       this.activeMission = {
-        id: def.id, def, isReplay, progress: this.combatKills || 0,
-        target: def.target || 5, combat: true
+        id: def.id, def, isReplay, progress: 0,
+        target: def.target || 5, combat: true,
+        baseKills: this.combatKills || 0
       };
       this._updateHud();
       return;

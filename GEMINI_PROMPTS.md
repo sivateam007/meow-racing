@@ -1269,6 +1269,25 @@ showed `BIKE • LV2`; zero console errors.
 
 ---
 
+## Step 58 — Full code audit and logic fixes
+
+Full audit: all JS files pass `node --check`, no duplicate HTML IDs, no missing `getElementById`
+targets, no duplicate method definitions, and 43 runtime paths (all 22 mission types, transport,
+garage, combat, quality, weather, flyover, minimap) executed with zero console errors.
+
+Logic bugs found and fixed:
+- `_playerHitCooldown` was decremented once per enemy per frame — now decremented once per frame.
+- Combat missions used absolute `combatKills` as progress, so a player with prior kills finished
+  them instantly — now uses `baseKills` offset (turf already did this).
+- `Car.setVehicleType()` rebuilt the chassis but dropped saved finish and parts — now reapplies
+  `setFinish()` and all enabled `setPart()` flags, including rims.
+
+**Acceptance:** combat mission with 50 prior kills started at progress 0 and advanced to 1 after one
+kill; hit cooldown drained 1.5→1.45 with two enemies; vehicle switch preserved metallic finish
+(roughness 0.2) and 4 rims; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
