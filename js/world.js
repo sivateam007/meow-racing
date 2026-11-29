@@ -36,6 +36,7 @@ export class World {
     this.trafficLights = [];
     this.trafficPool = [];
     this.pedPool = [];
+    this.busStops = [];
 
     this._windowTextureCache = [];
     this._buildWindowTextures();
@@ -1570,6 +1571,29 @@ _buildStreetFurniture() {
         count += 1;
       }
     }
+
+    // Bus stops: shelter on the sidewalk, stop point in the adjacent traffic lane.
+    const shelterMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.6, metalness: 0.25 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55, metalness: 0.4 });
+    const signGeo = new THREE.BoxGeometry(0.7, 0.9, 0.1);
+    const roofGeo = new THREE.BoxGeometry(3.4, 0.16, 1.5);
+    const poleGeo2 = new THREE.CylinderGeometry(0.07, 0.07, 2.6, 8);
+    for (let si = 1; si < this.streetCoords.length - 1; si += 3) {
+      const sx = this.streetCoords[si];
+      const laneZ = sx + WORLD_CFG.laneOffset;
+      const shelterZ = sx + WORLD_CFG.roadWidth * 0.5 + WORLD_CFG.sidewalkWidth * 0.6;
+      const stopX = sx + 20;
+      const roof = new THREE.Mesh(roofGeo, roofMat);
+      roof.position.set(stopX, 2.7, shelterZ);
+      const poleA = new THREE.Mesh(poleGeo2, metalMat);
+      poleA.position.set(stopX - 1.5, 1.35, shelterZ);
+      const poleB = new THREE.Mesh(poleGeo2, metalMat);
+      poleB.position.set(stopX + 1.5, 1.35, shelterZ);
+      const sign = new THREE.Mesh(signGeo, shelterMat);
+      sign.position.set(stopX - 1.5, 3.4, shelterZ);
+      this.cityGroup.add(roof, poleA, poleB, sign);
+      this.busStops.push({ x: stopX, z: laneZ, shelterX: stopX, shelterZ, axis: 'x' });
+    }
   }
 
   _clearRoadColliders() {
@@ -2275,6 +2299,19 @@ const skinColors = [0xf1c27d, 0xe0ac69, 0x8d5524, 0xc68642, 0xffdbac];
       this._respawnPedestrian(ped, { x: 0, z: 0 }, true);
       this.pedPool.push(ped);
     }
+
+    // A few peds wait at each bus stop until a bus arrives.
+    for (let si = 0; si < this.busStops.length; si++) {
+      const stop = this.busStops[si];
+      for (let k = 0; k < 2; k++) {
+        const ped = this.pedPool[si * 2 + k];
+        if (!ped) continue;
+        ped.waiting = true;
+        ped.busStop = stop;
+        ped.root.position.set(stop.shelterX + (k ? 0.8 : -0.8), WORLD_CFG.sidewalkHeight, stop.shelterZ + 0.5);
+        ped.root.rotation.y = 0;
+      }
+    }
   }
 
 _respawnPedestrian(ped, playerPos, initial = false) {
@@ -2360,6 +2397,22 @@ _respawnPedestrian(ped, playerPos, initial = false) {
     ped.root.rotation.y = Math.atan2(ped.vx, ped.vz);
     ped.phase = Math.random() * Math.PI * 2;
     ped.dodgeOffsetX = 0; ped.dodgeOffsetZ = 0;
+    ped.scatterX = 0; ped.scatterZ = 0; ped.scatterTimer = 0;
+  }
+
+  scatterPeds(x, z, radius = 12, strength = 3.2) {
+    if (!Array.isArray(this.pedPool)) return;
+    for (const ped of this.pedPool) {
+      if (!ped || !ped.root || ped.waiting) continue;
+      const p = ped.root.position;
+      const dx = p.x - x;
+      const dz = p.z - z;
+      const d = Math.hypot(dx, dz);
+      if (d >= radius || d < 0.001) continue;
+      ped.scatterX = (dx / d) * strength;
+      ped.scatterZ = (dz / d) * strength;
+      ped.scatterTimer = 1.4;
+    }
   }
 
   _updateTrafficLights(dt) {
@@ -2449,7 +2502,36 @@ _respawnPedestrian(ped, playerPos, initial = false) {
 
       const redStop = this._isStoppedAtRedLight(agent);
       const blocked = this._hasTrafficAhead(agent);
-      const targetSpeed = redStop || blocked ? 0 : agent.baseSpeed;
+      let busWait = false;
+      if (agent.typeKey === 'bus') {
+        if (agent.busStopTimer > 0) {
+          agent.busStopTimer -= dt;
+          busWait = true;
+        } else if (Array.isArray(this.busStops)) {
+          if (agent.lastBusStop &&
+              Math.hypot(pos.x - agent.lastBusStop.x, pos.z - agent.lastBusStop.z) > 14) {
+            agent.lastBusStop = null;
+          }
+          for (const stop of this.busStops) {
+            const dx = pos.x - stop.x;
+            const dz = pos.z - stop.z;
+            if (Math.hypot(dx, dz) > 14) continue;
+            if (Math.abs(dx) < 6 && Math.abs(dz) < 2.5 && agent.lastBusStop !== stop) {
+              agent.busStopTimer = 2.5;
+              agent.lastBusStop = stop;
+              busWait = true;
+              this.scatterPeds(stop.shelterX, stop.shelterZ, 9, 1.8);
+              if (Array.isArray(this.pedPool)) {
+                for (const ped of this.pedPool) {
+                  if (ped.waiting && ped.busStop === stop) ped.waiting = false;
+                }
+              }
+              break;
+            }
+          }
+        }
+      }
+      const targetSpeed = redStop || blocked || busWait ? 0 : agent.baseSpeed;
       agent.currentSpeed = lerp(agent.currentSpeed, targetSpeed, dt * 6);
 
       if (!agent.turning && !redStop) {
@@ -2562,6 +2644,17 @@ _updatePedestrians(dt, playerPos) {
         continue;
       }
 
+      if (ped.waiting) {
+        ped.phase += dt * 1.1;
+        const wSwing = Math.sin(ped.phase) * 0.12;
+        ped.leftLeg.rotation.x = wSwing;
+        ped.rightLeg.rotation.x = -wSwing;
+        ped.leftArm.rotation.x = -wSwing * 0.5;
+        ped.rightArm.rotation.x = wSwing * 0.5;
+        ped.bodyPivot.position.y = Math.abs(Math.cos(ped.phase)) * 0.03;
+        continue;
+      }
+
       // ---- recycle far peds ----
       const dx = p.x - playerPos.x;
       const dz = p.z - playerPos.z;
@@ -2579,8 +2672,15 @@ _updatePedestrians(dt, playerPos) {
         dodgeX = (dx / dist) * s * PED_CFG.avoidStepDist * 4;
         dodgeZ = (dz / dist) * s * PED_CFG.avoidStepDist * 4;
       }
-      ped.dodgeOffsetX += (dodgeX - ped.dodgeOffsetX) * Math.min(1, dt * 6);
-      ped.dodgeOffsetZ += (dodgeZ - ped.dodgeOffsetZ) * Math.min(1, dt * 6);
+      let scatterX = 0;
+      let scatterZ = 0;
+      if ((ped.scatterTimer || 0) > 0) {
+        ped.scatterTimer = Math.max(0, ped.scatterTimer - dt);
+        scatterX = ped.scatterX || 0;
+        scatterZ = ped.scatterZ || 0;
+      }
+      ped.dodgeOffsetX += (dodgeX + scatterX - ped.dodgeOffsetX) * Math.min(1, dt * 6);
+      ped.dodgeOffsetZ += (dodgeZ + scatterZ - ped.dodgeOffsetZ) * Math.min(1, dt * 6);
 
       // ---- advance along the sidewalk ----
       const step = ped.speed * dt;
@@ -2767,6 +2867,16 @@ _updatePedestrians(dt, playerPos) {
     this._updatePedestrians(safeDt, playerPos);
     this._updateDayNight(safeDt);
     this._updatePolice(safeDt, playerPos, wantedLevel || 0, Boolean(onFoot));
+
+    if ((wantedLevel || 0) >= 2 && Array.isArray(this.policePool)) {
+      this._sirenScatterTimer = (this._sirenScatterTimer || 0) + safeDt;
+      if (this._sirenScatterTimer >= 1.6) {
+        this._sirenScatterTimer = 0;
+        for (const cop of this.policePool) {
+          if (cop && cop.mesh) this.scatterPeds(cop.mesh.position.x, cop.mesh.position.z, 15, 2.4);
+        }
+      }
+    }
     this._updateFuelStation(safeDt, playerPos);
     this._updateTrain(safeDt);
     this._updateTaxiMarker(safeDt);

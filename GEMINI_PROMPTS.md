@@ -787,6 +787,31 @@ heist/bounty mission chains; in-car radio; garage customization UI.
 
 ---
 
+## Step 34 — Bus stops, traffic tickets, heist/bounty chain, crowd reactions
+
+User picked improvements 2, 3, 4 and 6.
+
+**Bus stops:** world.js added `busStops` (7 shelters beside lanes) plus 14 waiting peds; buses
+stop for 2.5 s at a stop, release waiting peds via `scatterPeds`, and resume afterwards.
+
+**Traffic rules / penalties:** game.js detects pedestrian collisions (wanted +0.35, $40 fine,
+peds scatter) and red-light running (`_checkTrafficViolations`, wanted +0.55, $120 fine,
+10 s cooldown). Both use existing wanted/coins/HUD systems.
+
+**Missions:** config.js added 2 race variants (`r4_coastal_dash`, `r5_final_lap`) and a 3-mission
+heist chain (`h1_first_score`, `h2_bank_run`, `h3_big_score`). game.js handles `heist` as a
+two-stage mission: collect package (raises wanted), then escape to dropoff (lowers wanted).
+
+**Crowd reactions:** world.js added `scatterPeds(x,z,radius,strength)`; peds scatter from horn
+(`H`), police sirens when wanted >= 2, pedestrian hits and crashes.
+
+**Acceptance:** 7 bus stops / 14 waiting peds; bus arriving set 2.5 s timer and released 2 waiting
+peds; red-light ticket changed coins 5260→5140 and wanted 0→0.55; ped hit changed wanted
+0.544→0.894 and scattered 24 peds; heist started with 2 stages and completed; horn scattered a
+ped (timer 1.4); zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

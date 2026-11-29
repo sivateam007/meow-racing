@@ -53,6 +53,8 @@ export class Game {
     this._lastCarPos = null;
     this._distanceAccum = 0;
     this.collisionCooldown = 0;
+    this._pedHitCooldown = 0;
+    this._ticketCooldown = 0;
 
     this.keys = new Set();
     this.audio = new AudioManager();
@@ -188,6 +190,10 @@ export class Game {
         if (typeof this._toast === 'function') this._toast(on ? 'SOUND ON' : 'SOUND OFF', 1000);
       } else if (e.code === 'KeyH') {
         this.audio.horn();
+        if (this.world && typeof this.world.scatterPeds === 'function' && this.car) {
+          const p = this.car.getPosition ? this.car.getPosition() : { x: 0, z: 0 };
+          this.world.scatterPeds(p.x, p.z, 18, 2.8);
+        }
       } else if (e.code === 'KeyT') {
         this.taxiMode = !this.taxiMode;
         if (!this.taxiMode) {
@@ -778,6 +784,9 @@ export class Game {
     if (this.collisionCooldown > 0) {
       this.collisionCooldown = Math.max(0, this.collisionCooldown - dt);
     }
+    if (this._pedHitCooldown > 0) {
+      this._pedHitCooldown = Math.max(0, this._pedHitCooldown - dt);
+    }
 
     const pos = this.car.getPosition();
     const radius = CAR_CFG.collisionRadius || 2.1;
@@ -850,6 +859,44 @@ export class Game {
             this._onCrash({ x: (pos.x + tPos.x) * 0.5, y: 0.8, z: (pos.z + tPos.z) * 0.5 });
           }
         }
+      }
+    }
+
+    const peds = this.world && Array.isArray(this.world.pedPool) ? this.world.pedPool : [];
+    if (this._pedHitCooldown <= 0 && Math.abs(this.car.speed || 0) > 3) {
+      for (const ped of peds) {
+        if (!ped || !ped.root) continue;
+        const pp = ped.root.position;
+        const d = Math.hypot(pos.x - pp.x, pos.z - pp.z);
+        if (d < radius + 0.7) {
+          this._pedHitCooldown = 1.5;
+          this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.35);
+          this.coins = Math.max(0, (this.coins || 0) - 40);
+          if (typeof this._toast === 'function') this._toast('HIT PEDESTRIAN - $40 FINE', 1700);
+          if (typeof this.world.scatterPeds === 'function') this.world.scatterPeds(pp.x, pp.z, 11, 3.4);
+          break;
+        }
+      }
+    }
+  }
+
+  _checkTrafficViolations(dt) {
+    if (this._ticketCooldown > 0) this._ticketCooldown = Math.max(0, this._ticketCooldown - dt);
+    if (this.onFoot || !this.world || !Array.isArray(this.world.trafficLights)) return;
+    if (this._ticketCooldown > 0 || Math.abs(this.car.speed || 0) < 6) return;
+    const pos = this.car.getPosition();
+    const heading = this.car.heading || 0;
+    const alongZ = Math.abs(Math.cos(heading)) >= Math.abs(Math.sin(heading));
+    for (const light of this.world.trafficLights) {
+      const d = Math.hypot(pos.x - light.x, pos.z - light.z);
+      if (d > 6 || d < 1) continue;
+      const state = alongZ ? light.nsState : light.ewState;
+      if (state === 'red') {
+        this._ticketCooldown = 10;
+        this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.55);
+        this.coins = Math.max(0, (this.coins || 0) - 120);
+        if (typeof this._toast === 'function') this._toast('RED LIGHT TICKET - $120', 1900);
+        break;
       }
     }
   }
@@ -2405,6 +2452,18 @@ _updateEnemies(dt = 0) {
       this._updateHud();
       return;
     }
+    if (def.type === 'heist') {
+      const pt = this._pickMissionStreetPoint(pPos, 55);
+      const marker = this._createMissionRing(pt.x, pt.z, 0xfacc15);
+      this.activeMission = {
+        id: def.id, def, isReplay, progress: 0, target: 2,
+        timeLeft: def.timeLimit || null,
+        checkpointTarget: pt, marker, heist: true
+      };
+      if (typeof this._toast === 'function') this._toast('HEIST: COLLECT THE PACKAGE', 1900);
+      this._updateHud();
+      return;
+    }
     if (def.type === 'race') {
       const pt = this._pickMissionStreetPoint(pPos, 80);
       const marker = this._createMissionRing(pt.x, pt.z, 0xf97316);
@@ -2527,6 +2586,25 @@ _updateEnemies(dt = 0) {
         mState.progress = 0;
       } else {
         mState.progress += safeDt;
+      }
+    } else if (def.type === 'heist') {
+      if (mState.marker) mState.marker.rotation.y += safeDt * 2.5;
+      const target = mState.checkpointTarget;
+      if (target && Math.hypot(px - target.x, pz - target.z) <= 12) {
+        mState.progress += 1;
+        if (mState.marker && this.world && this.world.scene) {
+          this.world.scene.remove(mState.marker);
+          mState.marker = null;
+        }
+        if (mState.progress === 1) {
+          this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + (def.wanted || 1));
+          const escape = this._pickMissionStreetPoint({ x: px, z: pz }, 120);
+          mState.checkpointTarget = escape;
+          mState.marker = this._createMissionRing(escape.x, escape.z, 0x22c55e);
+          if (typeof this._toast === 'function') this._toast('PACKAGE SECURED - ESCAPE THE HEAT', 1900);
+        } else {
+          this.wanted = Math.max(0, (this.wanted || 0) - 1.5);
+        }
       }
     } else if (def.type === 'delivery' || def.type === 'sprint' || def.type === 'race') {
       if (mState.marker) {
@@ -2998,6 +3076,7 @@ _updateMinimap() {
       this.car.update(dt, input);
       if (this.state === 'play') {
         this._resolveCollisions(dt);
+      this._checkTrafficViolations(dt);
       }
     }
 
