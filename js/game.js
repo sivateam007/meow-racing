@@ -51,6 +51,7 @@ export class Game {
       gas: false,
       brake: false,
       nos: false,
+      flyThrottle: false
     };
 
     this._initScene();
@@ -188,6 +189,7 @@ export class Game {
 
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
+      if (e.code === 'KeyF') this.touchInput.flyThrottle = false;
     });
 
     window.addEventListener('blur', () => {
@@ -197,6 +199,7 @@ export class Game {
       this.touchInput.gas = false;
       this.touchInput.brake = false;
       this.touchInput.nos = false;
+      this.touchInput.flyThrottle = false;
     });
 
     const touchMap = [
@@ -263,12 +266,11 @@ export class Game {
         }
         const isHeliChoice = vType === 'helicopter' || vType === 'army_helicopter' || vType === 'mini_chopper';
         {
-          this.flightMode = false;
+          this.flightMode = isHeliChoice;
           this.flightAltitude = 0;
           this._flightVel = 0;
           this._flightYawRate = 0;
           if (this.car) {
-            if (isHeliChoice && !Array.isArray(this.car.rotors)) this.car.rotors = [];
             if (!isHeliChoice) this.car.rotors = [];
             if (this.car.chassis && this.car.chassis.position) {
               this.car.chassis.position.y = 0;
@@ -322,11 +324,15 @@ export class Game {
 
     const flyBtn = document.getElementById('touch-fly');
     if (flyBtn) {
-      flyBtn.addEventListener('click', (e) => {
+      const setThrottle = (value) => (e) => {
         e.preventDefault();
         e.stopPropagation();
-        this._toggleFlight();
-      });
+        this.touchInput.flyThrottle = value;
+      };
+      flyBtn.addEventListener('pointerdown', setThrottle(true));
+      flyBtn.addEventListener('pointerup', setThrottle(false));
+      flyBtn.addEventListener('pointercancel', setThrottle(false));
+      flyBtn.addEventListener('pointerleave', setThrottle(false));
     }
 
     const missionBtn = document.getElementById('touch-missions');
@@ -460,7 +466,7 @@ export class Game {
         if (pOv) pOv.classList.toggle('hidden', !this.paused);
       }
       if (e.code === 'KeyF') {
-        this._toggleFlight();
+        this.touchInput.flyThrottle = true;
       }
       if (e.code === 'KeyV') {
         const btn = document.getElementById('touch-speed');
@@ -569,7 +575,8 @@ export class Game {
       backward,
       left,
       right,
-      nos
+      nos,
+      flyThrottle: this.touchInput.flyThrottle
     };
   }
 
@@ -1529,7 +1536,10 @@ _updateFlight(dt = 0, input = {}) {
       chassis.position.z += Math.cos(heading) * this._flightVel * safeDt;
     }
 
-    const liftDir = 0;
+    const throttleUp = Boolean(this.touchInput && this.touchInput.flyThrottle)
+      || (typeof INPUT !== 'undefined' && Array.isArray(INPUT.flightUp)
+        && INPUT.flightUp.some((k) => this.keys && this.keys.has(k)));
+    const liftDir = throttleUp ? 1 : -0.55;
 
     const liftRate = cfg.liftPerSec || 14;
     const maxAlt = cfg.maxAltitude || 120;
