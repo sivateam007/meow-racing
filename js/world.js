@@ -2681,6 +2681,40 @@ const skinColors = [0xf1c27d, 0xe0ac69, 0x8d5524, 0xc68642, 0xffdbac];
     this.scene.add(group);
   }
 
+  findNearestEnterableVehicle(x, z, maxDist = 11) {
+    if (typeof x !== 'number' || typeof z !== 'number') return null;
+    let best = null;
+    let bestDist = maxDist;
+
+    if (Array.isArray(this.trafficPool)) {
+      for (let i = 0; i < this.trafficPool.length; i++) {
+        const agent = this.trafficPool[i];
+        const obj = agent && (agent.group || agent.mesh);
+        if (!obj || !obj.position || obj.visible === false) continue;
+        const d = Math.hypot(obj.position.x - x, obj.position.z - z);
+        if (d < bestDist) {
+          bestDist = d;
+          best = { kind: 'traffic', agent, obj, typeKey: agent.typeKey || 'coupe', dist: d };
+        }
+      }
+    }
+
+    if (Array.isArray(this.policePool)) {
+      for (let i = 0; i < this.policePool.length; i++) {
+        const cop = this.policePool[i];
+        const obj = cop && (cop.mesh || cop.group);
+        if (!obj || !obj.position || obj.visible === false) continue;
+        const d = Math.hypot(obj.position.x - x, obj.position.z - z);
+        if (d < bestDist) {
+          bestDist = d;
+          best = { kind: 'police', agent: cop, obj, typeKey: 'police', dist: d };
+        }
+      }
+    }
+
+    return best;
+  }
+
   _spawnPolice(wantedLevel = 0, playerPos = { x: 0, z: 0 }, onFoot = false) {
     if (!Array.isArray(this.policePool)) this.policePool = [];
     const targetCount = clamp(

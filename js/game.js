@@ -857,6 +857,29 @@ export class Game {
   }
 
   _updateCamera(dt) {
+    if (!this.camera) return;
+    if (this.onFoot && this.player && typeof THREE !== 'undefined') {
+      const safeDt = Math.min(Math.max(dt || 0, 0), 0.05);
+      const px = typeof this.player.x === 'number' ? this.player.x : 0;
+      const py = typeof this.player.y === 'number' ? this.player.y : 0;
+      const pz = typeof this.player.z === 'number' ? this.player.z : 0;
+      const heading = typeof this.player.heading === 'number' ? this.player.heading : 0;
+      const rightX = Math.cos(heading);
+      const rightZ = -Math.sin(heading);
+      const camX = px - Math.sin(heading) * 6.8 + rightX * 0.9;
+      const camZ = pz - Math.cos(heading) * 6.8 + rightZ * 0.9;
+      const camY = py + 3.6;
+
+      this.camera.up.set(0, 1, 0);
+      this.camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, safeDt * 10));
+      this.camera.lookAt(
+        px + Math.sin(heading) * 4.0,
+        py + 1.4,
+        pz + Math.cos(heading) * 4.0
+      );
+      return;
+    }
+    if (!this.car) return;
     const pos = this.car.getPosition();
     const heading = this.car.getHeading();
 
@@ -1945,6 +1968,19 @@ _updateFlight(dt = 0, input = {}) {
 
 _enterFoot() {
   if (this.onFoot || !this.car || !this.car.chassis) return;
+    if (this._enteredVehicle && this._enteredVehicle.obj) {
+      const prev = this._enteredVehicle;
+      if (prev.kind === 'traffic' && this.world && typeof this.world._respawnTrafficAgent === 'function') {
+        const refPos = this.car && typeof this.car.getPosition === 'function'
+          ? this.car.getPosition()
+          : { x: this.player?.x || 0, z: this.player?.z || 0 };
+        prev.obj.visible = true;
+        this.world._respawnTrafficAgent(prev.agent, refPos, false);
+      } else {
+        prev.obj.visible = true;
+      }
+      this._enteredVehicle = null;
+    }
   const pos = (typeof this.car.getPosition === 'function') ? this.car.getPosition() : { x: 0, z: 0 };
   const heading = typeof this.car.heading === 'number' ? this.car.heading : (this.car.chassis.rotation ? this.car.chassis.rotation.y : 0);
 
@@ -1971,44 +2007,71 @@ _enterFoot() {
   if (typeof this._updateHud === 'function') this._updateHud();
 }
 
-_exitFoot() {
-  if (!this.onFoot) return;
-  let nearestTraffic = null;
-  let bestDist = 7.5;
+  _exitFoot() {
+    if (!this.onFoot) return;
+    const px = this.player && typeof this.player.x === 'number' ? this.player.x : 0;
+    const pz = this.player && typeof this.player.z === 'number' ? this.player.z : 0;
+    const pHeading = this.player && typeof this.player.heading === 'number' ? this.player.heading : 0;
+    const maxDist = 11;
 
-  if (this.world && Array.isArray(this.world.trafficPool)) {
-    for (let i = 0; i < this.world.trafficPool.length; i++) {
-      const item = this.world.trafficPool[i];
-      const obj = item && (item.group || item.mesh);
-      if (!obj || !obj.position) continue;
-      const d = Math.hypot(obj.position.x - this.player.x, obj.position.z - this.player.z);
-      if (d < bestDist) {
-        bestDist = d;
-        nearestTraffic = item;
-      }
+    let best = null;
+    if (this.world && typeof this.world.findNearestEnterableVehicle === 'function') {
+      best = this.world.findNearestEnterableVehicle(px, pz, maxDist);
     }
-  }
 
-  if (nearestTraffic && this.car && this.car.chassis) {
-    const obj = nearestTraffic.group || nearestTraffic.mesh;
-    this.car.group.position.set(obj.position.x, 0, obj.position.z);
-    this.car.group.rotation.y = obj.rotation ? obj.rotation.y : 0;
-    this.car.heading = this.car.chassis.rotation.y;
-    this.car.speed = 0;
-  } else if (this.car && this.car.chassis) {
-    this.car.group.position.set(this.player.x + Math.sin(this.player.heading) * 2.5, 0, this.player.z + Math.cos(this.player.heading) * 2.5);
-    this.car.group.rotation.y = this.player.heading;
-    this.car.heading = this.player.heading;
-    this.car.speed = 0;
-  }
+    this._enteredVehicle = null;
 
-  if (this.player && this.player.mesh) {
-    this.player.mesh.visible = false;
+    if (best && best.obj && best.obj.position && this.car) {
+      const targetPos = best.obj.position;
+      const targetYaw = typeof best.agent?.heading === 'number'
+        ? best.agent.heading
+        : (best.obj.rotation ? best.obj.rotation.y : pHeading);
+      const nextType = best.typeKey || this.currentVehicle || 'coupe';
+
+      if (nextType && typeof VEHICLE_TYPES !== 'undefined' && VEHICLE_TYPES[nextType] && typeof this.car.setVehicleType === 'function') {
+        this.currentVehicle = nextType;
+        this.car.typeKey = nextType;
+        this.car.vehicleType = nextType;
+        this.car.setVehicleType(nextType);
+      }
+
+      if (this.car.group && this.car.group.position) {
+        this.car.group.position.set(targetPos.x || 0, 0, targetPos.z || 0);
+        this.car.group.rotation.y = targetYaw;
+      } else if (this.car.chassis && this.car.chassis.position) {
+        this.car.chassis.position.set(targetPos.x || 0, 0, targetPos.z || 0);
+        this.car.chassis.rotation.y = targetYaw;
+      }
+      this.car.heading = targetYaw;
+      this.car.speed = 0;
+
+      best.obj.visible = false;
+      this._enteredVehicle = { kind: best.kind, agent: best.agent, obj: best.obj };
+
+      if (typeof this._toast === 'function') {
+        this._toast(`ENTERED ${String(this.currentVehicle || nextType).toUpperCase()}`, 1400);
+      }
+    } else if (this.car) {
+      const spawnX = px + Math.sin(pHeading) * 2.5;
+      const spawnZ = pz + Math.cos(pHeading) * 2.5;
+      if (this.car.group && this.car.group.position) {
+        this.car.group.position.set(spawnX, 0, spawnZ);
+        this.car.group.rotation.y = pHeading;
+      } else if (this.car.chassis && this.car.chassis.position) {
+        this.car.chassis.position.set(spawnX, 0, spawnZ);
+        this.car.chassis.rotation.y = pHeading;
+      }
+      this.car.heading = pHeading;
+      this.car.speed = 0;
+      if (typeof this._toast === 'function') this._toast('ENTERED VEHICLE', 1300);
+    }
+
+    if (this.player && this.player.mesh) {
+      this.player.mesh.visible = false;
+    }
+    this.onFoot = false;
+    if (typeof this._updateHud === 'function') this._updateHud();
   }
-  this.onFoot = false;
-  if (typeof this._toast === 'function') this._toast('ENTERED VEHICLE', 1300);
-  if (typeof this._updateHud === 'function') this._updateHud();
-}
 
 _updateFoot(dt = 0, input = {}) {
   if (!this.onFoot || this.state !== 'play' || this.paused) return;
@@ -2066,13 +2129,6 @@ _updateFoot(dt = 0, input = {}) {
     this.player.rightLeg.rotation.x = -swing;
   }
 
-  if (this.camera && this.camera.position) {
-    const camX = this.player.x - Math.sin(this.player.heading) * 7.5;
-    const camY = 4.2;
-    const camZ = this.player.z - Math.cos(this.player.heading) * 7.5;
-    this.camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, safeDt * 9));
-    this.camera.lookAt(this.player.x + Math.sin(this.player.heading) * 3, 1.5, this.player.z + Math.cos(this.player.heading) * 3);
-  }
 }
 
 _shoot() {

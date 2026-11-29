@@ -658,6 +658,27 @@ dial steers on touch; dial hides when driving; zero console errors.
 
 ---
 
+## Step 28 — GTA-style on-foot camera and enter any nearby vehicle (Gemini)
+
+> Ask Gemini: "On foot the view is only on the car; make it GTA-like so we can take any
+> vehicle and do anything. Diagnose the real camera and vehicle-entry code, give a plan,
+> then labeled surgical patches."
+
+**Gemini's diagnosis:**
+- `_updateCamera()` always used `this.car.getPosition()`/`getHeading()` and was called every frame after `_updateFoot()` had set a foot camera, so the on-foot view snapped back to the car.
+- `_exitFoot()` only searched `world.trafficPool` within 7.5 units and never changed the driven vehicle type.
+
+**Applied patches:**
+- PATCH 1 — game.js: `_updateCamera()` starts with an on-foot third-person shoulder camera (6.8 behind, 0.9 to the side, y 3.6, look 4 ahead at 1.4) and returns before any car camera code.
+- PATCH 2 — game.js: removed the duplicate camera lerp block from `_updateFoot()`.
+- PATCH 3 — game.js: `_exitFoot()` now searches within 11 units via `world.findNearestEnterableVehicle()`, switches `car.setVehicleType(typeKey)`, updates `currentVehicle`/`typeKey`/`vehicleType`, hides the world vehicle, stores it in `_enteredVehicle`, toasts `ENTERED <TYPE>`, and keeps the old fallback.
+- PATCH 4 — game.js: `_enterFoot()` restores/respawns `_enteredVehicle` before stepping out.
+- PATCH 5 — world.js: added `findNearestEnterableVehicle(x, z, maxDist = 11)` scanning `trafficPool` and `policePool`.
+
+**Acceptance:** camera stayed 6.9 units from the player and 165.6 from the car after moving the player 120 units away; entering a traffic car hid it and changed the vehicle type; entering a police car set `currentVehicle = 'police'`; exiting restored the world vehicle (`visible = true`); zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
