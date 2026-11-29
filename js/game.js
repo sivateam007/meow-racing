@@ -146,6 +146,7 @@ export class Game {
     if ('useLegacyLights' in this.renderer) {
       this.renderer.useLegacyLights = false;
     }
+    this._setQuality(this.profile.quality || 'high', true);
 
     if (!this.canvas && this.renderer.domElement) {
       document.body.appendChild(this.renderer.domElement);
@@ -841,6 +842,30 @@ export class Game {
         this._applyLayoutPreset(btn.getAttribute('data-layout'));
       };
     });
+    panel?.querySelectorAll('[data-quality]').forEach((btn) => {
+      btn.onclick = () => this._setQuality(btn.getAttribute('data-quality'));
+    });
+  }
+
+  _setQuality(level = 'high', silent = false) {
+    const chosen = ['low', 'med', 'high'].includes(level) ? level : 'high';
+    this.quality = chosen;
+    this._qualityBloom = chosen === 'low' ? 0 : (chosen === 'med' ? 0.35 : 1);
+    if (this.renderer) {
+      const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
+      this.renderer.setPixelRatio(chosen === 'low' ? 1 : (chosen === 'med' ? Math.min(dpr, 1.25) : Math.min(dpr, 2)));
+      if (this.renderer.shadowMap) this.renderer.shadowMap.enabled = chosen !== 'low';
+    }
+    if (this._bloomPass) this._bloomPass.strength *= this._qualityBloom;
+    if (this.world && Array.isArray(this.world.pedPool)) {
+      for (let i = 0; i < this.world.pedPool.length; i++) {
+        const ped = this.world.pedPool[i];
+        if (!ped || !ped.root) continue;
+        ped.root.visible = chosen === 'low' ? (i % 3 === 0) : (chosen === 'med' ? (i % 2 === 0) : true);
+      }
+    }
+    if (typeof CityStorage.save === 'function') CityStorage.save({ quality: chosen });
+    if (!silent && typeof this._toast === 'function') this._toast(`QUALITY: ${chosen.toUpperCase()}`, 1400);
   }
 
   _closeSettings() {
@@ -3901,7 +3926,7 @@ _updateMinimap() {
     if (this._bloomPass && this.world && typeof this.world.lightPhase === 'number') {
       const phase = ((this.world.lightPhase % 1) + 1) % 1;
       const dayLight = clamp(0.5 + 0.5 * Math.cos(phase * Math.PI * 2), 0, 1);
-      this._bloomPass.strength = 0.12 + 0.55 * (1 - dayLight);
+      this._bloomPass.strength = (0.12 + 0.55 * (1 - dayLight)) * (this._qualityBloom == null ? 1 : this._qualityBloom);
     }
     if (this.composer) {
       try { this.composer.render(); }

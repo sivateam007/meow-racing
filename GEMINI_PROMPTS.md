@@ -1055,6 +1055,25 @@ User asked to "make drive over flyover and bridges".
 
 ---
 
+## Step 47 — Traffic-free ramps, rain/weather and quality settings
+
+User picked traffic-free flyover lanes and rain + quality toggle.
+
+- **Traffic-free ramps:** `_updateTraffic()` now detects agents inside any sloped elevated surface
+  (with a 3-unit margin) and respawns them away, so ramp entrances stay clear.
+- **Rain/weather:** `world.weather` cycles every 95–55 s; 700 falling `THREE.Points` follow the
+  player, a wet-road overlay fades in to 0.24 opacity, and occasional lightning flashes boost
+  sun intensity. Toggleable internally via `world.weather.raining`.
+- **Quality settings:** Settings panel gained LOW/MED/HIGH buttons calling `_setQuality()`.
+  LOW = pixel ratio 1, shadows off, bloom off, 1/3 of peds; MED = 1.25 DPR, 0.35 bloom, 1/2
+  peds; HIGH = full. Saved in `CityStorage.quality`, applied on startup (silent).
+
+**Acceptance:** 0 traffic agents on any of 4 ramps after an update; rain points/overlay visible
+with opacity 0.06 after 0.5 s; low quality gave pixelRatio 1, shadows off, 54 ped meshes shown vs
+160 on high; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

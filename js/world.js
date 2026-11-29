@@ -39,6 +39,8 @@ export class World {
     this.pedPool = [];
     this.busStops = [];
     this.collectibles = [];
+    this.weather = { raining: false, timer: 0, flash: 0 };
+    this._baseSunIntensity = sunLight ? sunLight.intensity : 1;
 
     this._windowTextureCache = [];
     this._buildWindowTextures();
@@ -410,6 +412,7 @@ const palettes = [
     this._addEnvironmentReflections();
     this._buildSkyDome();
     this._addSkyClouds();
+    this._buildRain();
     this._buildOpenWorld();
     this._buildVerticalCity();
     this._buildDistricts();
@@ -740,6 +743,71 @@ const palettes = [
           pr.group.visible = false;
         }
       }
+    }
+  }
+
+  _buildRain() {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    const count = 700;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = (Math.random() * 2 - 1) * 70;
+      positions[i * 3 + 1] = Math.random() * 34;
+      positions[i * 3 + 2] = (Math.random() * 2 - 1) * 70;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({ color: 0x93c5fd, size: 0.22, transparent: true, opacity: 0.7, depthWrite: false });
+    this.rainPoints = new THREE.Points(geo, mat);
+    this.rainPoints.visible = false;
+    this.scene.add(this.rainPoints);
+    this.wetOverlay = new THREE.Mesh(
+      new THREE.PlaneGeometry(1500, 1500),
+      new THREE.MeshBasicMaterial({ color: 0x0c4a6e, transparent: true, opacity: 0, depthWrite: false })
+    );
+    this.wetOverlay.rotation.x = -Math.PI * 0.5;
+    this.wetOverlay.position.y = 0.07;
+    this.wetOverlay.visible = false;
+    this.scene.add(this.wetOverlay);
+  }
+
+  _updateRain(dt, playerPos) {
+    if (!this.rainPoints || !this.wetOverlay) return;
+    const w = this.weather;
+    w.timer += dt;
+    if (w.timer > (w.raining ? 55 : 95) && Math.random() < 0.35) {
+      w.raining = !w.raining;
+      w.timer = 0;
+    }
+    if (w.raining) {
+      this.rainPoints.visible = true;
+      this.wetOverlay.visible = true;
+      this.rainPoints.position.set(playerPos.x || 0, 0, playerPos.z || 0);
+      const pos = this.rainPoints.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        let y = pos.getY(i) - dt * 26;
+        if (y < 0) {
+          y = 30 + Math.random() * 6;
+          pos.setX(i, (Math.random() * 2 - 1) * 70);
+          pos.setZ(i, (Math.random() * 2 - 1) * 70);
+        }
+        pos.setY(i, y);
+      }
+      pos.needsUpdate = true;
+      this.wetOverlay.material.opacity = Math.min(0.24, this.wetOverlay.material.opacity + dt * 0.12);
+      if (Math.random() < dt * 0.035) w.flash = 0.22;
+    } else {
+      this.wetOverlay.material.opacity = Math.max(0, this.wetOverlay.material.opacity - dt * 0.1);
+      if (this.wetOverlay.material.opacity <= 0.005) {
+        this.rainPoints.visible = false;
+        this.wetOverlay.visible = false;
+      }
+    }
+    if (w.flash > 0) {
+      w.flash = Math.max(0, w.flash - dt);
+      if (this.sunLight) this.sunLight.intensity = this._baseSunIntensity + w.flash * 4;
+    } else if (this.sunLight && this.sunLight.intensity !== this._baseSunIntensity) {
+      this.sunLight.intensity = this._baseSunIntensity;
     }
   }
 
@@ -3097,8 +3165,25 @@ _respawnPedestrian(ped, playerPos, initial = false) {
   }
 
   _updateTraffic(dt, playerPos) {
+    const ramps = (this.elevatedSurfaces || []).filter((s) => s.y0 !== s.y1);
     for (const agent of this.trafficPool) {
       const pos = agent.group.position;
+      let onRamp = false;
+      for (const s of ramps) {
+        const dx = s.bx - s.ax;
+        const dz = s.bz - s.az;
+        const len2 = dx * dx + dz * dz;
+        if (len2 < 0.001) continue;
+        const t = ((pos.x - s.ax) * dx + (pos.z - s.az) * dz) / len2;
+        if (t < -0.05 || t > 1.05) continue;
+        const px = s.ax + dx * Math.max(0, Math.min(1, t));
+        const pz = s.az + dz * Math.max(0, Math.min(1, t));
+        if (Math.hypot(pos.x - px, pos.z - pz) < (s.width || 14) * 0.5 + 3) { onRamp = true; break; }
+      }
+      if (onRamp) {
+        this._respawnTrafficAgent(agent, playerPos, false);
+        continue;
+      }
       const distToPlayer = Math.hypot(pos.x - playerPos.x, pos.z - playerPos.z);
       if (distToPlayer > TRAFFIC_CFG.recycleDist) {
         this._respawnTrafficAgent(agent, playerPos, false);
@@ -3540,6 +3625,7 @@ _updatePedestrians(dt, playerPos) {
     this._updateBillboards(safeDt);
     const dayLightNow = 0.5 + 0.5 * Math.cos((this.time / WORLD_CFG.dayCycleDurationSec) * Math.PI * 2);
     this._updateCityLife(safeDt, dayLightNow);
+    this._updateRain(safeDt, playerPos);
     if (this.harbourCrane && this.harbourCrane.arm) this.harbourCrane.arm.rotation.y += safeDt * 0.3;
     if (Array.isArray(this.storyNpcs)) {
       for (const npc of this.storyNpcs) {
