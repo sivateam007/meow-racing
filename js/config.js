@@ -430,7 +430,10 @@ export const MISSION_LIST = [
   { id: 'pz3_pizza_legend', name: 'Pizza Legend', type: 'pizza', minLevel: 6, reward: 650, xp: 320, orders: 5, orderTime: 36, description: 'Deliver 5 pizzas before the city goes cold.' },
   { id: 'f1_air_delivery', name: 'Sky Drop', type: 'flight', flightTask: 'delivery', minLevel: 2, reward: 400, xp: 180, timeLimit: 95, description: 'Pick up at airport and drop at marker.' },
   { id: 'f2_aerial_checkpoints', name: 'Rotor Rings', type: 'flight', flightTask: 'checkpoints', checkpointCount: 4, minLevel: 4, reward: 700, xp: 320, timeLimit: 110, description: 'Fly through 4 aerial rings.' },
-  { id: 'f3_skyline_run', name: 'Skyline Patrol', type: 'flight', flightTask: 'checkpoints', checkpointCount: 6, minLevel: 7, reward: 1200, xp: 600, timeLimit: 130, description: 'Fly through 6 high-altitude rings.' }
+  { id: 'f3_skyline_run', name: 'Skyline Patrol', type: 'flight', flightTask: 'checkpoints', checkpointCount: 6, minLevel: 7, reward: 1200, xp: 600, timeLimit: 130, description: 'Fly through 6 high-altitude rings.' },
+  { id: 'w1_street_clear', name: 'Street Clear', type: 'combat', target: 5, minLevel: 3, reward: 400, xp: 180, description: 'Defeat 5 hostile street targets.' },
+  { id: 'w2_gun_run', name: 'Gun Run', type: 'combat', target: 10, minLevel: 5, reward: 800, xp: 360, description: 'Defeat 10 hostile targets across the city.' },
+  { id: 'w3_city_war', name: 'City War', type: 'combat', target: 20, minLevel: 8, reward: 1600, xp: 700, description: 'Defeat 20 hostile targets in high-heat zones.' }
 ];
 
 ;
@@ -463,3 +466,25 @@ throttleRates: [0, 0.35, 0.7, 1],
   cameraDist: 18.5,
   cameraHeight: 7.5,
 };
+
+
+export const WEAPONS = {
+  fists: { damage: 8, range: 3, cooldown: 0.4, ammo: Infinity, price: 0 },
+  pistol: { damage: 24, range: 40, cooldown: 0.25, ammo: 12, price: 300 },
+  smg: { damage: 14, range: 55, cooldown: 0.1, ammo: 45, price: 900 },
+  rifle: { damage: 40, range: 90, cooldown: 0.5, ammo: 8, price: 1800 }
+};
+
+export const ENEMIES = {
+  health: 60,
+  damage: 8,
+  speed: 3.2,
+  attackRange: 10,
+  spawnCount: 5,
+  respawnSec: 20
+};
+
+// Append inside MISSION_LIST array before closing bracket:
+// { id: 'w1_street_clear', name: 'Street Clear', type: 'combat', target: 5, minLevel: 3, reward: 400, xp: 180, description: 'Defeat 5 hostile street targets.' },
+// { id: 'w2_gun_run', name: 'Gun Run', type: 'combat', target: 10, minLevel: 5, reward: 800, xp: 360, description: 'Defeat 10 hostile targets across the city.' },
+// { id: 'w3_city_war', name: 'City War', type: 'combat', target: 20, minLevel: 8, reward: 1600, xp: 700, description: 'Defeat 20 hostile targets in high-heat zones.' }

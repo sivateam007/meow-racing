@@ -408,6 +408,7 @@ const palettes = [
     this._buildPizzaShops();
     this._buildStarkTower();
     this._addHelipads();
+    this._buildGunStore();
     this._addNightGlow();
     this._addCityBillboards();
     this._clearRoadColliders();
@@ -1427,6 +1428,82 @@ _addHelipads() {
       buildPadAt(hospBlock.x, WORLD_CFG.sidewalkHeight || 0, hospBlock.z);
     }
   }
+
+_buildGunStore() {
+  if (!this.cityGroup || !Array.isArray(this.blockCenters) || typeof THREE === 'undefined') return;
+  const idx = Math.min(this.blockCenters.length - 1, Math.floor(this.blockCenters.length * 0.62));
+  const b = this.blockCenters[idx];
+  if (!b) return;
+
+  this.gunStorePos = { x: b.x, z: b.z };
+  const grp = new THREE.Group();
+  grp.position.set(b.x, WORLD_CFG.sidewalkHeight || 0, b.z);
+
+  const shop = new THREE.Mesh(
+    new THREE.BoxGeometry(10, 4.2, 8),
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7, metalness: 0.3 })
+  );
+  shop.position.y = 2.1;
+  shop.castShadow = true;
+  shop.receiveShadow = true;
+
+  const neon = new THREE.Mesh(
+    new THREE.BoxGeometry(6.2, 1.0, 0.25),
+    new THREE.MeshBasicMaterial({ color: 0xf97316 })
+  );
+  neon.position.set(0, 4.5, 4.1);
+
+  const marker = new THREE.Mesh(
+    new THREE.RingGeometry(2.4, 3.1, 24),
+    new THREE.MeshBasicMaterial({ color: 0xf97316, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+  );
+  marker.rotation.x = -Math.PI * 0.5;
+  marker.position.set(0, 0.14, 6.2);
+
+  grp.add(shop, neon, marker);
+  this.cityGroup.add(grp);
+  if (Array.isArray(this.colliders)) {
+    this.colliders.push({ x: b.x, z: b.z, halfW: 5.1, halfD: 4.1, height: 4.3 });
+  }
+}
+
+_buildGarage() {
+  if (!this.cityGroup || !Array.isArray(this.blockCenters) || typeof THREE === 'undefined') return;
+  const idx = Math.min(this.blockCenters.length - 1, Math.floor(this.blockCenters.length * 0.68));
+  const b = this.blockCenters[idx];
+  if (!b) return;
+
+  this.garagePos = { x: b.x, z: b.z };
+  const grp = new THREE.Group();
+  grp.position.set(b.x, WORLD_CFG.sidewalkHeight || 0, b.z);
+
+  const bay = new THREE.Mesh(
+    new THREE.BoxGeometry(12, 4.4, 10),
+    new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.65, metalness: 0.35 })
+  );
+  bay.position.y = 2.2;
+  bay.castShadow = true;
+  bay.receiveShadow = true;
+
+  const sign = new THREE.Mesh(
+    new THREE.BoxGeometry(6.5, 1.0, 0.25),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+  );
+  sign.position.set(0, 4.7, 5.1);
+
+  const marker = new THREE.Mesh(
+    new THREE.RingGeometry(2.6, 3.3, 24),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
+  );
+  marker.rotation.x = -Math.PI * 0.5;
+  marker.position.set(0, 0.14, 7.2);
+
+  grp.add(bay, sign, marker);
+  this.cityGroup.add(grp);
+  if (Array.isArray(this.colliders)) {
+    this.colliders.push({ x: b.x, z: b.z, halfW: 6.1, halfD: 5.1, height: 4.5 });
+  }
+}
 
   _clearRoadColliders() {
     const half = (WORLD_CFG.roadWidth || 14) * 0.5 + 0.5;

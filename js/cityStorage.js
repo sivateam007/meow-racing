@@ -13,6 +13,8 @@ const DEFAULT_PROFILE = {
   layout: 'compact',
   speedLevel: 1,
   vehicleColors: {},
+  ownedWeapons: ['fists'],
+  currentWeapon: 'fists',
   missionsCompleted: [],
   activeMission: null,
   xp: 0,
@@ -64,6 +66,11 @@ function sanitize(raw) {
   p.faresCompleted = Math.floor(num(raw.faresCompleted));
   p.deliveriesCompleted = Math.floor(num(raw.deliveriesCompleted));
   p.bestPizzaRun = Math.floor(num(raw.bestPizzaRun));
+  p.ownedWeapons = Array.isArray(raw.ownedWeapons)
+    ? Array.from(new Set(raw.ownedWeapons.filter((w) => typeof w === 'string')))
+    : ['fists'];
+  if (!p.ownedWeapons.includes('fists')) p.ownedWeapons.push('fists');
+  p.currentWeapon = typeof raw.currentWeapon === 'string' ? raw.currentWeapon : 'fists';
   p.racesWon = Math.floor(num(raw.racesWon));
   p.bestTimeSec = num(raw.bestTimeSec);
   p.lastPlayed = num(raw.lastPlayed);

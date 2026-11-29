@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import anime from 'animejs';
-import { WORLD_CFG, CAR_CFG, SPEED_LEVELS, FLIGHT, COLORS, INPUT, SURVIVAL, FUEL, PIZZA, TRAIN, TAXI, SHOP, VEHICLE_TYPES, MISSION_LIST, LEVEL_TITLES, clamp, lerp } from './config.js';
+import { WORLD_CFG, CAR_CFG, SPEED_LEVELS, FLIGHT, COLORS, INPUT, SURVIVAL, FUEL, PIZZA, TRAIN, TAXI, SHOP, VEHICLE_TYPES, MISSION_LIST, LEVEL_TITLES, WEAPONS, ENEMIES, clamp, lerp } from './config.js';
 import Car from './car.js';
 import World from './world.js';
 import Effects from './effects.js';
@@ -34,6 +34,14 @@ export class Game {
     this.faresCompleted = this.profile.faresCompleted || 0;
     this.activeMission = null;
     this.throttleLevel = 0;
+    this.onFoot = false;
+    this.player = { x: 0, y: 0, z: 0, heading: 0, health: 100, mesh: null };
+    this.weapon = 'fists';
+    this.ammo = { fists: Infinity, pistol: 12, smg: 45, rifle: 8 };
+    this._fireCooldown = 0;
+    this.enemies = [];
+    this._enemyRespawnTimer = 0;
+    this.combatKills = 0;
     this.flightMode = false;
     this.flightAltitude = 0;
     this.rideMode = null;
@@ -344,6 +352,93 @@ export class Game {
         }
       });
     }
+    const footBtn = document.getElementById('touch-foot');
+    if (footBtn) {
+      footBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (this.onFoot && typeof this._exitFoot === 'function') this._exitFoot();
+        else if (typeof this._enterFoot === 'function') this._enterFoot();
+      });
+    }
+
+    const gunBtn = document.getElementById('touch-gun');
+    if (gunBtn) {
+      gunBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const panel = document.getElementById('gun-store-panel');
+        if (panel) panel.classList.toggle('hidden');
+      });
+    }
+
+    const garageBtn = document.getElementById('touch-garage');
+    if (garageBtn) {
+      garageBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const panel = document.getElementById('garage-panel');
+        if (panel) panel.classList.toggle('hidden');
+      });
+    }
+
+    const fireBtn = document.getElementById('touch-fire');
+    if (fireBtn) {
+      fireBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof this._shoot === 'function') this._shoot();
+      });
+    }
+
+    document.querySelectorAll('[data-weapon]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.weapon;
+        if (!key || typeof WEAPONS === 'undefined' || !WEAPONS[key]) return;
+        const spec = WEAPONS[key];
+        const prof = (typeof CityStorage !== 'undefined' && CityStorage.get) ? CityStorage.get() : {};
+        const coins = typeof prof.coins === 'number' ? prof.coins : (this.coins || 0);
+        const owned = Array.isArray(prof.ownedWeapons) ? prof.ownedWeapons.slice() : ['fists'];
+
+        if (!owned.includes(key) && (spec.price || 0) > 0) {
+          if (coins < spec.price) {
+            if (typeof this._toast === 'function') this._toast('NOT ENOUGH CASH', 1300);
+            return;
+          }
+          if (typeof CityStorage !== 'undefined' && typeof CityStorage.addCoins === 'function') {
+            CityStorage.addCoins(-spec.price);
+          }
+          owned.push(key);
+        }
+
+        this.weapon = key;
+        if (this.ammo && key !== 'fists') {
+          this.ammo[key] = spec.ammo || 12;
+        }
+        if (typeof CityStorage !== 'undefined' && typeof CityStorage.save === 'function') {
+          CityStorage.save({ ownedWeapons: owned, currentWeapon: key });
+        }
+        if (typeof CityStorage !== 'undefined' && CityStorage.get) this.coins = CityStorage.get().coins;
+        if (typeof this._toast === 'function') this._toast(`EQUIPPED ${key.toUpperCase()}`, 1300);
+        if (typeof this._updateHud === 'function') this._updateHud();
+      });
+    });
+
+    document.querySelectorAll('[data-spawn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const vKey = btn.dataset.spawn === 'current' ? (this.currentVehicle || 'coupe') : btn.dataset.spawn;
+        if (!this.car || typeof this.car.setVehicleType !== 'function') return;
+        this.car.setVehicleType(vKey);
+        const base = this.onFoot && this.player
+          ? { x: this.player.x + Math.sin(this.player.heading || 0) * 3, z: this.player.z + Math.cos(this.player.heading || 0) * 3 }
+          : (this.car.chassis && this.car.chassis.position ? this.car.chassis.position : { x: 0, z: 0 });
+        if (this.car.chassis && this.car.chassis.position) {
+          this.car.group.position.set(base.x || 0, 0, base.z || 0);
+        }
+        if (typeof this._toast === 'function') this._toast(`SPAWNED ${vKey.toUpperCase()}`, 1400);
+      });
+    });
+
     const missionBtn = document.getElementById('touch-missions');
     if (missionBtn) {
       missionBtn.addEventListener('click', (e) => {
@@ -1679,6 +1774,319 @@ _updateFlight(dt = 0, input = {}) {
     }
   }
 
+  _ensurePlayerMesh() {
+  if (this.player && this.player.mesh) return this.player.mesh;
+  if (!this.scene || typeof THREE === 'undefined') return null;
+
+  const group = new THREE.Group();
+  const torso = new THREE.Mesh(
+    new THREE.BoxGeometry(0.55, 0.72, 0.3),
+    new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.65 })
+  );
+  torso.position.y = 1.05;
+  torso.castShadow = true;
+
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.22, 10, 10),
+    new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.7 })
+  );
+  head.position.y = 1.62;
+  head.castShadow = true;
+
+  group.add(torso, head);
+  this.scene.add(group);
+  this.player.mesh = group;
+  return group;
+}
+
+_enterFoot() {
+  if (this.onFoot || !this.car || !this.car.chassis) return;
+  const pos = (typeof this.car.getPosition === 'function') ? this.car.getPosition() : { x: 0, z: 0 };
+  const heading = typeof this.car.heading === 'number' ? this.car.heading : (this.car.chassis.rotation ? this.car.chassis.rotation.y : 0);
+
+  this.player.x = (pos.x || 0) + Math.cos(heading) * 2.2;
+  this.player.y = 0;
+  this.player.z = (pos.z || 0) - Math.sin(heading) * 2.2;
+  this.player.heading = heading;
+  this.player.health = typeof this.health === 'number' ? this.health : 100;
+
+  const mesh = this._ensurePlayerMesh();
+  if (mesh) {
+    mesh.position.set(this.player.x, 0, this.player.z);
+    mesh.rotation.y = this.player.heading;
+    mesh.visible = true;
+  }
+
+  this.flightMode = false;
+  this.throttleLevel = 0;
+  this.onFoot = true;
+  if (typeof this._spawnEnemies === 'function' && (!Array.isArray(this.enemies) || this.enemies.length === 0)) {
+    this._spawnEnemies(5);
+  }
+  if (typeof this._toast === 'function') this._toast('ON FOOT — USE GAS/REV/STEER & FIRE', 1500);
+  if (typeof this._updateHud === 'function') this._updateHud();
+}
+
+_exitFoot() {
+  if (!this.onFoot) return;
+  let nearestTraffic = null;
+  let bestDist = 7.5;
+
+  if (this.world && Array.isArray(this.world.trafficPool)) {
+    for (let i = 0; i < this.world.trafficPool.length; i++) {
+      const item = this.world.trafficPool[i];
+      const obj = item && (item.group || item.mesh);
+      if (!obj || !obj.position) continue;
+      const d = Math.hypot(obj.position.x - this.player.x, obj.position.z - this.player.z);
+      if (d < bestDist) {
+        bestDist = d;
+        nearestTraffic = item;
+      }
+    }
+  }
+
+  if (nearestTraffic && this.car && this.car.chassis) {
+    const obj = nearestTraffic.group || nearestTraffic.mesh;
+    this.car.group.position.set(obj.position.x, 0, obj.position.z);
+    this.car.group.rotation.y = obj.rotation ? obj.rotation.y : 0;
+    this.car.heading = this.car.chassis.rotation.y;
+    this.car.speed = 0;
+  } else if (this.car && this.car.chassis) {
+    this.car.group.position.set(this.player.x + Math.sin(this.player.heading) * 2.5, 0, this.player.z + Math.cos(this.player.heading) * 2.5);
+    this.car.group.rotation.y = this.player.heading;
+    this.car.heading = this.player.heading;
+    this.car.speed = 0;
+  }
+
+  if (this.player && this.player.mesh) {
+    this.player.mesh.visible = false;
+  }
+  this.onFoot = false;
+  if (typeof this._toast === 'function') this._toast('ENTERED VEHICLE', 1300);
+  if (typeof this._updateHud === 'function') this._updateHud();
+}
+
+_updateFoot(dt = 0, input = {}) {
+  if (!this.onFoot || this.state !== 'play' || this.paused) return;
+  const safeDt = Math.min(Math.max(dt, 0), 0.05);
+  this._fireCooldown = Math.max(0, (this._fireCooldown || 0) - safeDt);
+
+  const steerRaw = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+  const steerVal = Math.abs(steerRaw) > 0
+    ? steerRaw
+    : (typeof input.steer === 'number' && Math.abs(input.steer) > 0.02 ? -input.steer : 0);
+  this.player.heading += steerVal * 2.8 * safeDt;
+
+  const moveDir = (input.forward ? 1 : 0) - (input.backward ? 1 : 0);
+  const walkSpeed = input.nos ? 11.5 : 6.2;
+  const nextX = this.player.x + Math.sin(this.player.heading) * moveDir * walkSpeed * safeDt;
+  const nextZ = this.player.z + Math.cos(this.player.heading) * moveDir * walkSpeed * safeDt;
+
+  let blocked = false;
+  if (this.world && Array.isArray(this.world.colliders)) {
+        for (let i = 0; i < this.world.colliders.length; i++) {
+          const cc = this.world.colliders[i];
+          if (!cc) continue;
+          const wdt = Math.abs((cc.maxX || 0) - (cc.minX || 0));
+          const dep = Math.abs((cc.maxZ || 0) - (cc.minZ || 0));
+          if (wdt < 3 && dep < 3) continue;
+          if (nextX > (cc.minX || 0) - 0.45 && nextX < (cc.maxX || 0) + 0.45 &&
+              nextZ > (cc.minZ || 0) - 0.45 && nextZ < (cc.maxZ || 0) + 0.45) {
+            blocked = true;
+            break;
+          }
+        }
+      }
+
+  if (!blocked) {
+    this.player.x = nextX;
+    this.player.z = nextZ;
+  }
+
+  const mesh = this._ensurePlayerMesh();
+  if (mesh) {
+    mesh.position.set(this.player.x, 0, this.player.z);
+    mesh.rotation.y = this.player.heading;
+    mesh.visible = true;
+  }
+
+  if (this.camera && this.camera.position) {
+    const camX = this.player.x - Math.sin(this.player.heading) * 7.5;
+    const camY = 4.2;
+    const camZ = this.player.z - Math.cos(this.player.heading) * 7.5;
+    this.camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, safeDt * 9));
+    this.camera.lookAt(this.player.x + Math.sin(this.player.heading) * 3, 1.5, this.player.z + Math.cos(this.player.heading) * 3);
+  }
+}
+
+_shoot() {
+  if (!this.onFoot || this.state !== 'play' || this.paused) return;
+  if ((this._fireCooldown || 0) > 0) return;
+
+  const wKey = this.weapon || 'fists';
+  const cfg = (typeof WEAPONS !== 'undefined' && WEAPONS[wKey]) ? WEAPONS[wKey] : { damage: 8, range: 3, cooldown: 0.4, ammo: Infinity };
+  const curAmmo = wKey === 'fists' ? Infinity : (this.ammo && typeof this.ammo[wKey] === 'number' ? this.ammo[wKey] : 0);
+
+  if (wKey !== 'fists' && curAmmo <= 0) {
+    this.weapon = 'fists';
+    if (typeof this._toast === 'function') this._toast('OUT OF AMMO — SWITCHED TO FISTS', 1400);
+    if (typeof this._updateHud === 'function') this._updateHud();
+    return;
+  }
+
+  this._fireCooldown = cfg.cooldown || 0.3;
+  if (wKey !== 'fists' && this.ammo) {
+    this.ammo[wKey] = Math.max(0, curAmmo - 1);
+  }
+
+  const fx = Math.sin(this.player.heading || 0);
+  const fz = Math.cos(this.player.heading || 0);
+  const range = cfg.range || 10;
+
+  if (Array.isArray(this.enemies)) {
+    for (let i = 0; i < this.enemies.length; i++) {
+      const en = this.enemies[i];
+      if (!en || !en.alive) continue;
+      const dx = en.x - this.player.x;
+      const dz = en.z - this.player.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist <= range && dist > 0.001) {
+        const dot = (dx / dist) * fx + (dz / dist) * fz;
+        if (dot > 0.65 || wKey === 'fists') {
+          this._damageEnemy(i, cfg.damage || 10);
+          break;
+        }
+      }
+    }
+  }
+  if (typeof this._updateHud === 'function') this._updateHud();
+}
+
+  _spawnEnemies(count = 5) {
+  if (!this.scene || typeof THREE === 'undefined') return;
+  const baseCfg = typeof ENEMIES !== 'undefined' ? ENEMIES : { health: 60, damage: 8, speed: 3.2, attackRange: 10 };
+  const spawnCount = Math.max(1, count || baseCfg.spawnCount || 5);
+  const centers = (this.world && Array.isArray(this.world.blockCenters) && this.world.blockCenters.length > 0)
+    ? this.world.blockCenters
+    : [{ x: 24, z: 24 }, { x: -24, z: 36 }, { x: 48, z: -24 }];
+
+  for (let i = 0; i < spawnCount; i++) {
+    const b = centers[(i * 7 + 3) % centers.length];
+    const group = new THREE.Group();
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(0.56, 0.75, 0.32),
+      new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.65 })
+    );
+    body.position.y = 1.05;
+    body.castShadow = true;
+
+    const head = new THREE.Mesh(
+      new THREE.SphereGeometry(0.22, 10, 10),
+      new THREE.MeshStandardMaterial({ color: 0xe0ac69, roughness: 0.7 })
+    );
+    head.position.y = 1.62;
+    head.castShadow = true;
+
+    group.add(body, head);
+    group.position.set(b.x || 0, 0, b.z || 0);
+    this.scene.add(group);
+
+    this.enemies.push({
+      x: b.x || 0,
+      z: b.z || 0,
+      hp: baseCfg.health || 60,
+      alive: true,
+      attackCooldown: 0,
+      mesh: group
+    });
+  }
+}
+
+_damageEnemy(index, dmg = 10) {
+  const en = Array.isArray(this.enemies) ? this.enemies[index] : null;
+  if (!en || !en.alive) return;
+  en.hp -= dmg;
+  if (en.hp <= 0) {
+    this._killEnemy(index);
+  }
+}
+
+_killEnemy(index) {
+  const en = Array.isArray(this.enemies) ? this.enemies[index] : null;
+  if (!en || !en.alive) return;
+  en.alive = false;
+  en.hp = 0;
+  if (en.mesh) en.mesh.visible = false;
+  this.combatKills = (this.combatKills || 0) + 1;
+  if (this.activeMission && this.activeMission.def && this.activeMission.def.type === 'combat') {
+    this.activeMission.progress = this.combatKills;
+    if (this.activeMission.progress >= (this.activeMission.target || 5)) {
+      this._completeMission();
+    }
+  }
+  if (typeof CityStorage !== 'undefined' && typeof CityStorage.addCoins === 'function') {
+    CityStorage.addCoins(35);
+  }
+  if (typeof this._toast === 'function') this._toast('TARGET DOWN +$35', 1100);
+}
+
+_updateEnemies(dt = 0) {
+  const safeDt = Math.min(Math.max(dt, 0), 0.05);
+  const cfg = typeof ENEMIES !== 'undefined' ? ENEMIES : { health: 60, damage: 8, speed: 3.2, attackRange: 10, respawnSec: 20 };
+
+  if (!Array.isArray(this.enemies) || this.enemies.length === 0) {
+    this._spawnEnemies(cfg.spawnCount || 5);
+    return;
+  }
+
+  let anyAlive = false;
+  for (let i = 0; i < this.enemies.length; i++) {
+    const en = this.enemies[i];
+    if (!en || !en.alive) continue;
+    anyAlive = true;
+    en.attackCooldown = Math.max(0, (en.attackCooldown || 0) - safeDt);
+
+    const dx = (this.player ? this.player.x : 0) - en.x;
+    const dz = (this.player ? this.player.z : 0) - en.z;
+    const dist = Math.hypot(dx, dz);
+
+    if (dist > 0.01) {
+      const yaw = Math.atan2(dx, dz);
+      if (en.mesh && en.mesh.rotation) en.mesh.rotation.y = yaw;
+      if (dist > 2.2) {
+        const moveStep = (cfg.speed || 3.2) * safeDt;
+        en.x += (dx / dist) * moveStep;
+        en.z += (dz / dist) * moveStep;
+      }
+      if (en.mesh && en.mesh.position) {
+        en.mesh.position.set(en.x, 0, en.z);
+      }
+    }
+
+    if (dist <= (cfg.attackRange || 10) && en.attackCooldown <= 0) {
+      en.attackCooldown = 1.1;
+      this.health = Math.max(0, (typeof this.health === 'number' ? this.health : 100) - (cfg.damage || 8));
+      if (this.player) this.player.health = this.health;
+      if (typeof this._updateHud === 'function') this._updateHud();
+    }
+  }
+
+  if (!anyAlive) {
+    this._enemyRespawnTimer = (this._enemyRespawnTimer || 0) + safeDt;
+    if (this._enemyRespawnTimer >= (cfg.respawnSec || 20)) {
+      this._enemyRespawnTimer = 0;
+      for (let i = 0; i < this.enemies.length; i++) {
+        const en = this.enemies[i];
+        if (!en) continue;
+        en.hp = cfg.health || 60;
+        en.alive = true;
+        en.attackCooldown = 0;
+        if (en.mesh) en.mesh.visible = true;
+      }
+    }
+  }
+}
+
   _startMission(id) {
     this._clearMissionMarker();
     const missions = typeof MISSION_LIST !== 'undefined' ? MISSION_LIST : [];
@@ -1689,6 +2097,16 @@ _updateFlight(dt = 0, input = {}) {
     const isReplay = Array.isArray(prof.missionsCompleted) && prof.missionsCompleted.includes(def.id);
     const pPos = this.car && typeof this.car.getPosition === 'function' ? this.car.getPosition() : { x: 0, z: 0 };
 
+    if (def.type === 'combat') {
+      if (!this.onFoot && typeof this._enterFoot === 'function') this._enterFoot();
+      if (typeof this._spawnEnemies === 'function') this._spawnEnemies(Math.max(5, def.target || 5));
+      this.activeMission = {
+        id: def.id, def, isReplay, progress: this.combatKills || 0,
+        target: def.target || 5, combat: true
+      };
+      this._updateHud();
+      return;
+    }
     if (def.type === 'flight') {
       this._startFlightMission(def);
       this.activeMission = {
@@ -1914,6 +2332,13 @@ _updateFlight(dt = 0, input = {}) {
       flightEl.textContent = `ALT ${altRounded}M • ${labels[lvlIdx]} • ${vState}`;
       flightEl.classList.toggle('active', Boolean(this.flightMode));
     }
+    const weaponEl = document.getElementById('hud-weapon');
+    if (weaponEl) {
+      const wk = this.weapon || 'fists';
+      const am = wk === 'fists' ? '∞' : (typeof this.ammo?.[wk] === 'number' ? this.ammo[wk] : 0);
+      weaponEl.textContent = `WEAPON: ${wk.toUpperCase()} • ${am}`;
+    }
+
     const pizzaHud = document.getElementById('pizza-hud');
     if (pizzaHud) {
       const pizzaPos = this.car && typeof this.car.getPosition === 'function' ? this.car.getPosition() : { x: 0, z: 0 };
@@ -2231,6 +2656,9 @@ _updateMinimap() {
 
     if (this.rideMode) {
       this._updateRide(dt, input);
+    } else if (this.onFoot) {
+      this._updateFoot(dt, input);
+      if (typeof this._updateEnemies === 'function') this._updateEnemies(dt);
     } else if (!this.flightMode) {
       this.car.update(dt, input);
       if (this.state === 'play') {
