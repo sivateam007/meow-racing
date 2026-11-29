@@ -679,6 +679,18 @@ dial steers on touch; dial hides when driving; zero console errors.
 
 ---
 
+## Step 29 — Hide GUN/GARAGE HUD buttons and AIR vehicles in shop
+
+> User requested: "hide the gun and garage and in shop hide the air vehicle".
+
+**Applied (manual surgical edits):**
+- index.html: added `hidden` to `#touch-gun` and `#touch-garage`.
+- index.html: added `hidden` to the `AIR` shop tab and to the three `data-category="air"` vehicle buttons (`helicopter`, `army_helicopter`, `mini_chopper`). `.hidden` uses `display:none !important`, so the shop's category filter cannot reveal them.
+
+**Acceptance:** GUN/GARAGE not visible; shop panel opens with 53 visible vehicles and no AIR tab or air vehicles; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
