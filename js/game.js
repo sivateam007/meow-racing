@@ -212,8 +212,6 @@ export class Game {
     });
 
     const touchMap = [
-      { id: 'touch-left', key: 'left' },
-      { id: 'touch-right', key: 'right' },
       { id: 'touch-gas', key: 'gas' },
       { id: 'touch-brake', key: 'brake' },
       { id: 'touch-nos', key: 'nos' },
@@ -448,6 +446,55 @@ export class Game {
         if (typeof this._toast === 'function') this._toast(`SPAWNED ${vKey.toUpperCase()}`, 1400);
       });
     });
+
+    const steerDial = document.getElementById('steer-dial');
+    const steerKnob = document.getElementById('steer-knob');
+    if (steerDial) {
+      let activePointerId = null;
+      let currentAngle = 0;
+      const updateDial = (clientX, clientY) => {
+        const rect = steerDial.getBoundingClientRect();
+        const width = Math.max(1, rect.width);
+        const cx = rect.left + rect.width * 0.5;
+        const cy = rect.top + rect.height * 0.5;
+        const angle = Math.atan2(clientY - cy, clientX - cx);
+        currentAngle = angle;
+        const norm = clamp((clientX - rect.left) / width * 2 - 1, -1, 1);
+        if (this.touchInput) this.touchInput.steer = norm;
+        if (steerKnob) {
+          const pct = norm * 42;
+          steerKnob.style.transform = `translateX(${pct}%)`;
+        }
+      };
+      const resetDial = () => {
+        activePointerId = null;
+        if (this.touchInput) this.touchInput.steer = 0;
+        if (steerKnob) steerKnob.style.transform = 'translate(-50%, -50%)';
+      };
+      steerDial.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        activePointerId = e.pointerId;
+        try { steerDial.setPointerCapture(e.pointerId); } catch (_) {}
+        steerDial.classList.add('active');
+        updateDial(e.clientX, e.clientY);
+      });
+      steerDial.addEventListener('pointermove', (e) => {
+        if (activePointerId !== e.pointerId) return;
+        e.preventDefault();
+        updateDial(e.clientX, e.clientY);
+      });
+      steerDial.addEventListener('pointerup', (e) => {
+        if (activePointerId !== e.pointerId) return;
+        e.preventDefault();
+        steerDial.classList.remove('active');
+        resetDial();
+      });
+      steerDial.addEventListener('pointercancel', () => {
+        steerDial.classList.remove('active');
+        resetDial();
+      });
+    }
 
     const missionBtn = document.getElementById('touch-missions');
     if (missionBtn) {
@@ -1789,23 +1836,93 @@ _updateFlight(dt = 0, input = {}) {
   if (!this.scene || typeof THREE === 'undefined') return null;
 
   const group = new THREE.Group();
-  const torso = new THREE.Mesh(
-    new THREE.BoxGeometry(0.55, 0.72, 0.3),
-    new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.65 })
-  );
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.7 });
+  const shirtMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.65 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75 });
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: 0x1e1b18, roughness: 0.85 });
+  const packMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 });
+
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.72, 0.3), shirtMat);
   torso.position.y = 1.05;
   torso.castShadow = true;
+  group.add(torso);
 
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.22, 10, 10),
-    new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.7 })
-  );
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.57, 0.08, 0.32), pantsMat);
+  belt.position.y = 0.72;
+  group.add(belt);
+
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.44, 0.18), packMat);
+  pack.position.set(0, 1.04, -0.24);
+  pack.castShadow = true;
+  group.add(pack);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), skinMat);
   head.position.y = 1.62;
   head.castShadow = true;
+  group.add(head);
 
-  group.add(torso, head);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.235, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
+  hair.position.set(0, 1.66, -0.02);
+  hair.rotation.x = -0.15;
+  group.add(hair);
+
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.08), skinMat);
+  nose.position.set(0, 1.59, 0.21);
+  group.add(nose);
+
+  const armGeo = new THREE.BoxGeometry(0.15, 0.56, 0.15);
+  const handGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+  const legGeo = new THREE.BoxGeometry(0.18, 0.66, 0.18);
+  const shoeGeo = new THREE.BoxGeometry(0.2, 0.12, 0.3);
+
+  const leftArm = new THREE.Group();
+  leftArm.position.set(-0.35, 1.28, 0);
+  const lArm = new THREE.Mesh(armGeo, shirtMat);
+  lArm.position.y = -0.26;
+  lArm.castShadow = true;
+  const lHand = new THREE.Mesh(handGeo, skinMat);
+  lHand.position.y = -0.56;
+  leftArm.add(lArm, lHand);
+  group.add(leftArm);
+
+  const rightArm = new THREE.Group();
+  rightArm.position.set(0.35, 1.28, 0);
+  const rArm = new THREE.Mesh(armGeo, shirtMat);
+  rArm.position.y = -0.26;
+  rArm.castShadow = true;
+  const rHand = new THREE.Mesh(handGeo, skinMat);
+  rHand.position.y = -0.56;
+  rightArm.add(rArm, rHand);
+  group.add(rightArm);
+
+  const leftLeg = new THREE.Group();
+  leftLeg.position.set(-0.14, 0.68, 0);
+  const lLeg = new THREE.Mesh(legGeo, pantsMat);
+  lLeg.position.y = -0.33;
+  lLeg.castShadow = true;
+  const lShoe = new THREE.Mesh(shoeGeo, shoeMat);
+  lShoe.position.set(0, -0.62, 0.05);
+  leftLeg.add(lLeg, lShoe);
+  group.add(leftLeg);
+
+  const rightLeg = new THREE.Group();
+  rightLeg.position.set(0.14, 0.68, 0);
+  const rLeg = new THREE.Mesh(legGeo, pantsMat);
+  rLeg.position.y = -0.33;
+  rLeg.castShadow = true;
+  const rShoe = new THREE.Mesh(shoeGeo, shoeMat);
+  rShoe.position.set(0, -0.62, 0.05);
+  rightLeg.add(rLeg, rShoe);
+  group.add(rightLeg);
+
   this.scene.add(group);
   this.player.mesh = group;
+  this.player.leftArm = leftArm;
+  this.player.rightArm = rightArm;
+  this.player.leftLeg = leftLeg;
+  this.player.rightLeg = rightLeg;
+  this.player.phase = 0;
   return group;
 }
 
@@ -1918,6 +2035,16 @@ _updateFoot(dt = 0, input = {}) {
     mesh.position.set(this.player.x, 0, this.player.z);
     mesh.rotation.y = this.player.heading;
     mesh.visible = true;
+  }
+
+  const isMoving = (typeof moveDir !== 'undefined' ? Math.abs(moveDir) : 1) > 0.01;
+  if (this.player.leftArm && this.player.rightArm && this.player.leftLeg && this.player.rightLeg) {
+    this.player.phase = (this.player.phase || 0) + (walkSpeed ? safeDt * 7.5 : safeDt * 1.2);
+    const swing = Math.sin(this.player.phase) * 0.6;
+    this.player.leftArm.rotation.x = -swing * 0.9;
+    this.player.rightArm.rotation.x = swing * 0.9;
+    this.player.leftLeg.rotation.x = swing;
+    this.player.rightLeg.rotation.x = -swing;
   }
 
   if (this.camera && this.camera.position) {
