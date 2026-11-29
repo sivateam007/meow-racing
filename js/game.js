@@ -33,6 +33,7 @@ export class Game {
     this.speedLevel = this.profile.speedLevel ?? 1;
     this.faresCompleted = this.profile.faresCompleted || 0;
     this.activeMission = null;
+    this.throttleLevel = 0;
     this.flightMode = false;
     this.flightAltitude = 0;
     this.rideMode = null;
@@ -267,6 +268,7 @@ export class Game {
         const isHeliChoice = vType === 'helicopter' || vType === 'army_helicopter' || vType === 'mini_chopper';
         {
           this.flightMode = isHeliChoice;
+          this.throttleLevel = 0;
           this.flightAltitude = 0;
           this._flightVel = 0;
           this._flightYawRate = 0;
@@ -324,17 +326,24 @@ export class Game {
 
     const flyBtn = document.getElementById('touch-fly');
     if (flyBtn) {
-      const setThrottle = (value) => (e) => {
+      flyBtn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        this.touchInput.flyThrottle = value;
-      };
-      flyBtn.addEventListener('pointerdown', setThrottle(true));
-      flyBtn.addEventListener('pointerup', setThrottle(false));
-      flyBtn.addEventListener('pointercancel', setThrottle(false));
-      flyBtn.addEventListener('pointerleave', setThrottle(false));
+        const labels = (typeof FLIGHT !== 'undefined' && Array.isArray(FLIGHT.throttleLabels))
+          ? FLIGHT.throttleLabels
+          : ['IDLE', 'LOW', 'MED', 'HIGH'];
+        this.throttleLevel = ((typeof this.throttleLevel === 'number' ? this.throttleLevel : 0) + 1) % labels.length;
+        if (this.throttleLevel > 0) {
+          this.flightMode = true;
+        }
+        if (typeof this._toast === 'function') {
+          this._toast(`ROTOR THROTTLE: ${labels[this.throttleLevel]}`, 1400);
+        }
+        if (typeof this._updateHud === 'function') {
+          this._updateHud();
+        }
+      });
     }
-
     const missionBtn = document.getElementById('touch-missions');
     if (missionBtn) {
       missionBtn.addEventListener('click', (e) => {
@@ -465,9 +474,21 @@ export class Game {
         const pOv = document.getElementById('pause-overlay');
         if (pOv) pOv.classList.toggle('hidden', !this.paused);
       }
-      if (e.code === 'KeyF') {
-        this.touchInput.flyThrottle = true;
+    if (e.code === 'KeyF' && !e.repeat) {
+      const labels = (typeof FLIGHT !== 'undefined' && Array.isArray(FLIGHT.throttleLabels))
+        ? FLIGHT.throttleLabels
+        : ['IDLE', 'LOW', 'MED', 'HIGH'];
+      this.throttleLevel = ((typeof this.throttleLevel === 'number' ? this.throttleLevel : 0) + 1) % labels.length;
+      if (this.throttleLevel > 0) {
+        this.flightMode = true;
       }
+      if (typeof this._toast === 'function') {
+        this._toast(`ROTOR THROTTLE: ${labels[this.throttleLevel]}`, 1400);
+      }
+      if (typeof this._updateHud === 'function') {
+        this._updateHud();
+      }
+    }
       if (e.code === 'KeyV') {
         const btn = document.getElementById('touch-speed');
         if (btn) btn.click();
@@ -1536,16 +1557,19 @@ _updateFlight(dt = 0, input = {}) {
       chassis.position.z += Math.cos(heading) * this._flightVel * safeDt;
     }
 
-    const throttleUp = Boolean(this.touchInput && this.touchInput.flyThrottle)
-      || (typeof INPUT !== 'undefined' && Array.isArray(INPUT.flightUp)
-        && INPUT.flightUp.some((k) => this.keys && this.keys.has(k)));
-    const liftDir = throttleUp ? 1 : -0.55;
+        const rates = Array.isArray(cfg.throttleRates) ? cfg.throttleRates : [0, 0.35, 0.7, 1];
+        const lvlIdx = clamp(Math.round(typeof this.throttleLevel === 'number' ? this.throttleLevel : 0), 0, rates.length - 1);
+        const climbRate = rates[lvlIdx] || 0;
+        const descendFactor = input && input.backward ? (typeof cfg.descendRate === 'number' ? cfg.descendRate : 0.6) : 0;
+        const netLift = climbRate - descendFactor;
 
-    const liftRate = cfg.liftPerSec || 14;
-    const maxAlt = cfg.maxAltitude || 120;
-    const nextAlt = clamp((this.flightAltitude || 0) + liftDir * liftRate * safeDt, 0, maxAlt);
-    this.flightAltitude = Math.max(0, nextAlt);
-    chassis.position.y = Math.max(0, this.flightAltitude);
+        const liftPerSec = typeof cfg.liftPerSec === 'number' ? cfg.liftPerSec : 14;
+        const maxAlt = typeof cfg.maxAltitude === 'number' ? cfg.maxAltitude : 120;
+        const nextAlt = clamp((this.flightAltitude || 0) + netLift * liftPerSec * safeDt, 0, maxAlt);
+        this.flightAltitude = nextAlt;
+        chassis.position.y = Math.max(0, nextAlt);
+
+    const liftDir = netLift > 0 ? 1 : (netLift < 0 ? -1 : 0);
     this.car.speed = Math.abs(this._flightVel);
 
     const targetPitch = clamp(-this._flightVel * 0.0075, -0.2, 0.2);
@@ -1807,12 +1831,15 @@ _updateFlight(dt = 0, input = {}) {
     }
 
     const flightEl = document.getElementById('flight-hud');
-    if (flightEl && typeof this._flightText === 'function') {
-      flightEl.textContent = this._flightText();
+    if (flightEl) {
+      const labels = (typeof FLIGHT !== 'undefined' && Array.isArray(FLIGHT.throttleLabels))
+        ? FLIGHT.throttleLabels
+        : ['IDLE', 'LOW', 'MED', 'HIGH'];
+      const lvlIdx = clamp(Math.round(typeof this.throttleLevel === 'number' ? this.throttleLevel : 0), 0, labels.length - 1);
+      const altRounded = Math.round(this.flightAltitude || 0);
+      flightEl.textContent = `ALT ${altRounded}m • ${labels[lvlIdx]}`;
       flightEl.classList.toggle('active', Boolean(this.flightMode));
-      flightEl.classList.toggle('hidden', !this.flightMode);
     }
-
     const pizzaHud = document.getElementById('pizza-hud');
     if (pizzaHud) {
       const pizzaPos = this.car && typeof this.car.getPosition === 'function' ? this.car.getPosition() : { x: 0, z: 0 };

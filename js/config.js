@@ -454,5 +454,8 @@ export const FLIGHT = {
   liftPerSec: 14,
   maxAltitude: 120,
   rotorSpeed: 12,
+throttleRates: [0, 0.35, 0.7, 1],
+  descendRate: 1.3,
+  throttleLabels: ['IDLE', 'LOW', 'MED', 'HIGH'],
   forwardSpeed: 34
 };
