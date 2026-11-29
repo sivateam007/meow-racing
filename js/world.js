@@ -590,9 +590,9 @@ const palettes = [
       { ax: 0, az: 500, bx: 0, bz: 560, width: 14, y0: 9, y1: 0, axis: 'z' },
       { ax: 0, az: -840, bx: 0, bz: -900, width: 14, y0: 0, y1: 0, axis: 'z' },
       { ax: 172, az: -150, bx: 150, bz: -150, width: 10, y0: 0, y1: 14, axis: 'x' },
-      { ax: 133, az: -150, bx: 167, bz: -150, width: 28, y0: 14, y1: 14, axis: 'x' },
+      { ax: 133, az: -150, bx: 167, bz: -150, width: 28, y0: 14, y1: 14, axis: 'x', closed: true },
       { ax: -128, az: 150, bx: -150, bz: 150, width: 10, y0: 0, y1: 14, axis: 'x' },
-      { ax: -167, az: 150, bx: -133, bz: 150, width: 28, y0: 14, y1: 14, axis: 'x' },
+      { ax: -167, az: 150, bx: -133, bz: 150, width: 28, y0: 14, y1: 14, axis: 'x', closed: true },
       { ax: -500, az: 8, bx: 500, bz: 8, width: 8, y0: 16, y1: 16, axis: 'x' }
     ];
     this.parkingEntries = [{ x: 172, z: -150 }, { x: -128, z: 150 }];

@@ -749,7 +749,7 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
       const y = (s.y0 || 0) + ((s.y1 || 0) - (s.y0 || 0)) * t;
       // Only snap to a layer the car is already on or approaching. This keeps
       // ground traffic under the deck instead of teleporting it up to y=9.
-      if (y > 1 && Math.abs(currentY - y) > 3.2) continue;
+      if (y > 1 && Math.abs(currentY - y) > 5) continue;
       if (y > best) best = y;
     }
     return best;
@@ -764,15 +764,23 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
       const dz = s.bz - s.az;
       const len2 = dx * dx + dz * dz;
       if (len2 < 0.001) continue;
-      const t = clamp(((x - s.ax) * dx + (z - s.az) * dz) / len2, 0, 1);
+      const tRaw = ((x - s.ax) * dx + (z - s.az) * dz) / len2;
+      const t = clamp(tRaw, 0, 1);
       const px = s.ax + dx * t;
       const pz = s.az + dz * t;
       const sy = (s.y0 || 0) + ((s.y1 || 0) - (s.y0 || 0)) * t;
-      if (Math.abs(sy - y) > 1.5) continue;
+      if (Math.abs(sy - y) > (s.closed ? 5 : 1.5)) continue;
       const crossX = x - px;
       const crossZ = z - pz;
       const cross = Math.hypot(crossX, crossZ);
       if (cross > (s.width || 14) * 0.5 + 6) continue;
+      if (s.closed && (tRaw < 0.03 || tRaw > 0.97)) {
+        const ct = clamp(tRaw, 0.03, 0.97);
+        return { x: s.ax + dx * ct, z: s.az + dz * ct };
+      }
+      // At ramp/deck transitions the neighbouring surface takes over; do not
+      // treat the endpoint as a side edge or the car gets braked forever.
+      if (!s.closed && (tRaw <= 0.03 || tRaw >= 0.97)) continue;
       const limit = (s.width || 14) * 0.5 - 1.2;
       if (cross <= limit) return null;
       const nx = crossX / (cross || 1);

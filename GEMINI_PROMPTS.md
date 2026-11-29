@@ -1179,6 +1179,26 @@ heist progressed 1→2→3→4 and completed, event HUD showed `MARKET FESTIVAL 
 
 ---
 
+## Step 53 — Fix ramp entrances that would not climb
+
+User reported that some flyover/ramp starts could not be driven up.
+
+Root causes found and fixed:
+- `_clampToElevated()` treated ramp endpoints as side edges and repeatedly braked the car at the
+  ramp→deck transition (east ramp stalled at speed 3). Endpoints of normal surfaces are now skipped;
+  the neighbouring deck takes over.
+- Parking deck surfaces lacked end walls, so the car drove off the roof and fell.
+- The layer tolerance was too tight for steep parking ramps (0→14 in 22 units), so the car was
+  dropped back to y=0 halfway up. Raised to 5 units (still below the 9-unit deck height, so driving
+  under the flyover stays at y=0).
+- Added `closed: true` parking decks with end clamping and a proximity guard so one garage's deck
+  cannot grab a car in another garage.
+
+**Acceptance:** all 6 tested ramps reached their top (4 flyover ramps y=9 at full speed 42; both
+garage ramps y=14 and stopped safely at deck ends); under-deck driving stayed y=0; zero errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
