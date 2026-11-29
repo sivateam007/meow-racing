@@ -1018,6 +1018,26 @@ mission switched to `fire_truck` with flame/smoke scene; zero console errors.
 
 ---
 
+## Step 45 — Vertical city, new districts, city life and more Indian vehicles
+
+User picked all four expansion ideas.
+
+- **Vertical city:** `world.verticalCity` — two elevated flyover decks at y=9 with pillars,
+  two 4-level parking structures with ramps, 8 taller downtown towers with rooftop helipads
+  and colliders.
+- **Districts:** 4 new districts (University U, Hospital H, Stadium T, Shopping Mall C) with
+  buildings, connector roads and minimap letters.
+- **City life:** 2 school zones and 1 market zone where traffic slows to 55%; market crowd
+  figures, a periodic 8-person parade, and shop signs that glow brighter at night.
+- **Vehicles:** 5 new VEHICLE_TYPES (auto_rickshaw, tempo_truck, delivery_van,
+  hero_honda_bike, yamaha_bike) with matching meshes in car.js/world.js and shop buttons.
+
+**Acceptance:** vertical city present, 4 districts, 2 school zones, 1 market zone, 2 signs, parade
+object, 160 outskirts props; all 5 new vehicle types built without errors (bikes 2 wheels, others
+4); zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

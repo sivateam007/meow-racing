@@ -322,6 +322,11 @@ hero_splendor_bike: { label: 'Hero Splendor Plus', w: 0.78, h: 1.15, l: 2.00, sp
   himalayan_450_bike: { label: 'RE Himalayan 450', w: 0.88, h: 1.32, l: 2.24, speedMin: 19, speedMax: 29, spawnWeight: 5, colors: [0x111827, 0xf8fafc, 0x64748b, 0x78350f] },
   hero_xpulse_bike: { label: 'Hero XPulse 200', w: 0.86, h: 1.28, l: 2.22, speedMin: 17, speedMax: 26, spawnWeight: 6, colors: [0x0284c7, 0x1e3a8a, 0xef4444, 0xf1f5f9] },
   ninja_zx10r_bike: { label: 'Kawasaki Ninja ZX-10R', w: 0.80, h: 1.16, l: 2.08, speedMin: 27, speedMax: 39, spawnWeight: 5, colors: [0x16a34a, 0x3f3f46, 0xf8fafc] },
+  auto_rickshaw: { label: 'Auto Rickshaw', w: 1.7, h: 2.0, l: 2.9, speedMin: 10, speedMax: 20, spawnWeight: 8, colors: [0x16a34a, 0xfacc15, 0xdc2626] },
+  tempo_truck: { label: 'Tempo', w: 1.9, h: 2.2, l: 3.8, speedMin: 12, speedMax: 24, spawnWeight: 7, colors: [0xf8fafc, 0x2563eb, 0xf97316] },
+  delivery_van: { label: 'Delivery Van', w: 2.1, h: 2.3, l: 4.6, speedMin: 14, speedMax: 26, spawnWeight: 6, colors: [0xfacc15, 0x1e40af, 0xf8fafc] },
+  hero_honda_bike: { label: 'Hero Honda Splendor', w: 0.84, h: 1.15, l: 2.05, speedMin: 15, speedMax: 25, spawnWeight: 7, colors: [0x1e293b, 0xb91c1c, 0x2563eb] },
+  yamaha_bike: { label: 'Yamaha FZ', w: 0.82, h: 1.16, l: 2.08, speedMin: 17, speedMax: 28, spawnWeight: 6, colors: [0x0f172a, 0xdc2626, 0x38bdf8] },
 };
 
 export const SURVIVAL = {

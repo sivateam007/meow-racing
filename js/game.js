@@ -3604,6 +3604,13 @@ _updateMinimap() {
       for (const st of this.world.metroStations) ctx.fillText('M', toX(st.x), toY(st.z));
     }
 
+    if (this.world && Array.isArray(this.world.districts)) {
+      for (const d of this.world.districts) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(d.short, toX(d.x), toY(d.z));
+      }
+    }
+
     // Bus stops (B)
     if (this.world && Array.isArray(this.world.busStops)) {
       ctx.fillStyle = '#60a5fa';

@@ -515,6 +515,28 @@ if (isHeli) {
       this.chassis.add(cargo);
     }
 
+    if (typeKey === 'auto_rickshaw') {
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(w * 1.02, 0.16, l * 0.55), this.accentMat);
+      canopy.position.set(0, wheelR + h * 0.9, 0.1);
+      this.chassis.add(canopy);
+      for (const side of [-1, 1]) {
+        for (const zz of [-0.5, 0.6]) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, h * 0.5, 0.08), this.accentMat);
+          post.position.set(side * w * 0.46, wheelR + h * 0.65, zz);
+          this.chassis.add(post);
+        }
+      }
+    }
+
+    if (typeKey === 'tempo_truck' || typeKey === 'delivery_van') {
+      const cargo = new THREE.Mesh(
+        new THREE.BoxGeometry(w * 0.98, h * 0.72, l * 0.5),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65 })
+      );
+      cargo.position.set(0, wheelR + lowerH + h * 0.32, l * 0.12);
+      this.chassis.add(cargo);
+    }
+
     if (['coupe', 'muscle', 'supercar', 'sports', 'roadster', 'rally_car', 'drift_car', 'grand_tourer'].includes(typeKey)) {
       const spoiler = new THREE.Mesh(new THREE.BoxGeometry(w * 0.94, 0.14, 0.5), this.accentMat);
       spoiler.position.set(0, roofY + 0.06, -l * 0.4);

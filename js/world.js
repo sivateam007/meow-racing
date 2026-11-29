@@ -411,6 +411,9 @@ const palettes = [
     this._buildSkyDome();
     this._addSkyClouds();
     this._buildOpenWorld();
+    this._buildVerticalCity();
+    this._buildDistricts();
+    this._buildCityLife();
     this._buildIsland();
     this._buildHarbour();
     this._buildCulDeSacs();
@@ -558,6 +561,168 @@ const palettes = [
       return;
     }
     prop.group.position.set(cx + maxR, -0.5, cz + maxR);
+  }
+
+  _buildVerticalCity() {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    const g = new THREE.Group();
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.9 });
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8 });
+    const towerMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.3 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.2, metalness: 0.6, transparent: true, opacity: 0.55 });
+    const span = WORLD_CFG.halfSpan * 2 - 80;
+    for (let axis = 0; axis < 2; axis++) {
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(axis === 0 ? span : 14, 0.7, axis === 0 ? 14 : span), roadMat);
+      deck.position.set(0, 9, 0);
+      g.add(deck);
+      for (let p = -span * 0.45; p <= span * 0.45; p += 90) {
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.2, 9, 10), pillarMat);
+        pillar.position.set(axis === 0 ? p : 0, 4.5, axis === 0 ? 0 : p);
+        g.add(pillar);
+      }
+    }
+    // Multi-storey parking decks with ramps
+    for (let k = 0; k < 2; k++) {
+      const px = (k ? 1 : -1) * 150;
+      const pz = k ? -150 : 150;
+      for (let level = 0; level < 4; level++) {
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(34, 0.6, 28), pillarMat);
+        slab.position.set(px, 2 + level * 4, pz);
+        g.add(slab);
+      }
+      const ramp = new THREE.Mesh(new THREE.BoxGeometry(10, 0.5, 38), roadMat);
+      ramp.position.set(px + 22, 7, pz);
+      ramp.rotation.x = -0.28;
+      g.add(ramp);
+    }
+    // Taller downtown towers + rooftop helipads
+    const blocks = this.blockCenters || [];
+    const mid = Math.floor(blocks.length * 0.5);
+    for (let i = 0; i < 8; i++) {
+      const b = blocks[mid - 40 + i * 10];
+      if (!b) continue;
+      const hgt = 58 + (i % 4) * 10;
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(16, hgt, 15), towerMat);
+      tower.position.set(b.x, hgt * 0.5, b.z);
+      tower.castShadow = true;
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(16.4, hgt * 0.82, 15.4), glassMat);
+      glass.position.copy(tower.position);
+      g.add(tower, glass);
+      if (i % 3 === 0) {
+        const pad = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, 0.4, 18), roadMat);
+        pad.position.set(b.x, hgt + 0.3, b.z);
+        g.add(pad);
+      }
+      if (Array.isArray(this.colliders)) {
+        this.colliders.push({ minX: b.x - 8, maxX: b.x + 8, minZ: b.z - 8, maxZ: b.z + 8 });
+      }
+    }
+    this.scene.add(g);
+    this.verticalCity = { flyoverY: 9, parking: [{ x: 150, z: -150 }, { x: -150, z: 150 }] };
+  }
+
+  _buildDistricts() {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    const edge = WORLD_CFG.halfSpan - WORLD_CFG.roadWidth * 0.5;
+    const defs = [
+      { name: 'UNIVERSITY', short: 'U', x: -edge - 90, z: 120, color: 0x2563eb, count: 6 },
+      { name: 'HOSPITAL', short: 'H', x: edge + 90, z: -120, color: 0xdc2626, count: 5 },
+      { name: 'STADIUM', short: 'T', x: 140, z: edge + 90, color: 0x16a34a, count: 3 },
+      { name: 'SHOPPING MALL', short: 'C', x: -140, z: -edge - 90, color: 0xa855f7, count: 4 }
+    ];
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.92 });
+    this.districts = [];
+    for (const d of defs) {
+      const g = new THREE.Group();
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(150, 0.5, 120), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 }));
+      g.add(pad);
+      const wallMat = new THREE.MeshStandardMaterial({ color: d.color, roughness: 0.65 });
+      for (let i = 0; i < d.count; i++) {
+        const hgt = 10 + (i % 3) * 6;
+        const b = new THREE.Mesh(new THREE.BoxGeometry(22, hgt, 20), wallMat);
+        b.position.set(-50 + (i % 3) * 48, hgt * 0.5, -35 + Math.floor(i / 3) * 55);
+        b.castShadow = true;
+        g.add(b);
+      }
+      if (d.short === 'T') {
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(38, 42, 12, 20), wallMat);
+        bowl.position.y = 6;
+        g.add(bowl);
+      }
+      g.position.set(d.x, 0, d.z);
+      this.scene.add(g);
+      const conn = new THREE.Mesh(new THREE.PlaneGeometry(12, 90), roadMat);
+      conn.rotation.x = -Math.PI * 0.5;
+      if (Math.abs(d.x) > Math.abs(d.z)) conn.rotation.z = Math.PI * 0.5;
+      conn.position.set(d.x * 0.78, 0.05, d.z * 0.78);
+      this.scene.add(conn);
+      this.districts.push({ name: d.name, short: d.short, x: d.x, z: d.z });
+    }
+  }
+
+  _buildCityLife() {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    const signMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.8 });
+    const fenceMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
+    this.schoolZones = [];
+    this.marketZones = [];
+    this.shopSigns = [];
+    const S = this.streetCoords;
+    for (let i = 0; i < 2; i++) {
+      const x = S[4 + i * 6];
+      const z = S[6 + i * 5];
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(6, 1.2, 0.3), signMat);
+      sign.position.set(x, 3.2, z);
+      this.scene.add(sign);
+      this.schoolZones.push({ x, z, radius: 38 });
+      this.shopSigns.push(sign);
+    }
+    const mx = S[11];
+    const mz = S[9];
+    for (let i = 0; i < 10; i++) {
+      const fig = new THREE.Mesh(
+        new THREE.BoxGeometry(0.6, 1.2, 0.5),
+        new THREE.MeshStandardMaterial({ color: [0xf43f5e, 0x38bdf8, 0xa855f7, 0x22c55e][i % 4], roughness: 0.75 })
+      );
+      fig.position.set(mx + (i % 5 - 2) * 3.5, 0.8, mz + Math.floor(i / 5) * 4 - 2);
+      this.scene.add(fig);
+    }
+    this.marketZones.push({ x: mx, z: mz, radius: 30 });
+
+    const parade = new THREE.Group();
+    for (let i = 0; i < 8; i++) {
+      const p = new THREE.Mesh(
+        new THREE.BoxGeometry(0.6, 1.3, 0.5),
+        new THREE.MeshStandardMaterial({ color: [0xef4444, 0xfacc15, 0x22d3ee, 0xa855f7][i % 4], roughness: 0.7 })
+      );
+      p.position.set(i * 2.5, 0.9, 0);
+      parade.add(p);
+    }
+    parade.position.set(S[2], 0, S[2]);
+    parade.visible = false;
+    this.scene.add(parade);
+    this.parade = { group: parade, t: 0, active: false, startZ: S[2] };
+  }
+
+  _updateCityLife(dt, dayLight) {
+    if (Array.isArray(this.shopSigns)) {
+      for (const s of this.shopSigns) {
+        if (s && s.material) s.material.emissiveIntensity = 0.25 + (1 - dayLight) * 0.9;
+      }
+    }
+    if (this.parade) {
+      const pr = this.parade;
+      if (!pr.active) {
+        pr.t += dt;
+        if (pr.t > 110) { pr.t = 0; pr.active = true; pr.group.visible = true; pr.group.position.set(this.streetCoords[2], 0, this.streetCoords[2]); }
+      } else {
+        pr.group.position.z += dt * 3.2;
+        if (pr.group.position.z > this.streetCoords[this.streetCoords.length - 2]) {
+          pr.active = false;
+          pr.group.visible = false;
+        }
+      }
+    }
   }
 
   _buildIsland() {
@@ -2354,6 +2519,24 @@ if (typeKey.includes('helicopter') || typeKey === 'mini_chopper') {
     lower.receiveShadow = true;
     group.add(lower);
 
+    if (typeKey === 'auto_rickshaw') {
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(w * 1.02, 0.16, l * 0.5), bodyMat);
+      canopy.position.set(0, wheelR + lowerH + h * 0.45, 0.1);
+      group.add(canopy);
+      for (const side of [-1, 1]) {
+        for (const zz of [-0.5, 0.6]) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, h * 0.4, 0.08), bodyMat);
+          post.position.set(side * w * 0.45, wheelR + lowerH + h * 0.25, zz);
+          group.add(post);
+        }
+      }
+    }
+    if (typeKey === 'tempo_truck' || typeKey === 'delivery_van') {
+      const cargo = new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, h * 0.7, l * 0.5), darkMat);
+      cargo.position.set(0, wheelR + lowerH + h * 0.3, l * 0.12);
+      group.add(cargo);
+    }
+
     const hlGeo = new THREE.BoxGeometry(0.32, 0.18, 0.1);
     const tlGeo = new THREE.BoxGeometry(0.34, 0.16, 0.1);
     for (const side of [-1, 1]) {
@@ -2962,7 +3145,12 @@ _respawnPedestrian(ped, playerPos, initial = false) {
         agent._hornTimer = 0;
       }
 
-      const targetSpeed = redStop || blocked || busWait ? 0 : agent.baseSpeed;
+      let targetSpeed = redStop || blocked || busWait ? 0 : agent.baseSpeed;
+      if (targetSpeed > 0) {
+        for (const zone of (this.schoolZones || []).concat(this.marketZones || [])) {
+          if (Math.hypot(pos.x - zone.x, pos.z - zone.z) < zone.radius) { targetSpeed *= 0.55; break; }
+        }
+      }
       agent.currentSpeed = lerp(agent.currentSpeed, targetSpeed, dt * 6);
 
       if (!agent.turning && !redStop) {
@@ -3332,6 +3520,8 @@ _updatePedestrians(dt, playerPos) {
     this.updateCollectibles(safeDt, playerPos);
     this._updateSpeech(safeDt);
     this._updateBillboards(safeDt);
+    const dayLightNow = 0.5 + 0.5 * Math.cos((this.time / WORLD_CFG.dayCycleDurationSec) * Math.PI * 2);
+    this._updateCityLife(safeDt, dayLightNow);
     if (this.harbourCrane && this.harbourCrane.arm) this.harbourCrane.arm.rotation.y += safeDt * 0.3;
     if (Array.isArray(this.storyNpcs)) {
       for (const npc of this.storyNpcs) {
