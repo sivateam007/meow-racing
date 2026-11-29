@@ -1328,9 +1328,9 @@ _clearFlightMissionMarker() {
     this._clearFlightMissionMarker();
     if (!this.flightMode) {
       this.flightMode = true;
-      this.flightAltitude = 18;
+      this.flightAltitude = 8;
       if (this.car && this.car.chassis && this.car.chassis.position) {
-        this.car.chassis.position.y = 18;
+        this.car.chassis.position.y = 8;
       }
     }
     const span = (typeof WORLD_CFG !== 'undefined' && WORLD_CFG.gridSpan) ? WORLD_CFG.gridSpan : 1100;
@@ -1474,7 +1474,7 @@ _clearFlightMissionMarker() {
     this.flightMode = !this.flightMode;
     const alt = (typeof FLIGHT !== 'undefined' && typeof FLIGHT.liftPerSec === 'number') ? FLIGHT.liftPerSec : 14;
     if (this.flightMode) {
-      this.flightAltitude = 18;
+      this.flightAltitude = 8;
       this._flightVel = 0;
       this._flightYawRate = 0;
       if (this.car && this.car.chassis && this.car.chassis.position) {
