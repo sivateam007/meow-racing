@@ -415,6 +415,7 @@ const palettes = [
     this._buildRain();
     this._buildOpenWorld();
     this._buildVerticalCity();
+    this._buildMonorail();
     this._buildDistricts();
     this._buildCityLife();
     this._buildIsland();
@@ -581,8 +582,14 @@ const palettes = [
       { ax: 0, az: -560, bx: 0, bz: -500, width: 14, y0: 0, y1: 9, axis: 'z' },
       { ax: 0, az: -500, bx: 0, bz: 500, width: 14, y0: 9, y1: 9, axis: 'z' },
       { ax: 0, az: 500, bx: 0, bz: 560, width: 14, y0: 9, y1: 0, axis: 'z' },
-      { ax: 0, az: -840, bx: 0, bz: -900, width: 14, y0: 0, y1: 0, axis: 'z' }
+      { ax: 0, az: -840, bx: 0, bz: -900, width: 14, y0: 0, y1: 0, axis: 'z' },
+      { ax: 172, az: -150, bx: 150, bz: -150, width: 10, y0: 0, y1: 14, axis: 'x' },
+      { ax: 133, az: -150, bx: 167, bz: -150, width: 28, y0: 14, y1: 14, axis: 'x' },
+      { ax: -128, az: 150, bx: -150, bz: 150, width: 10, y0: 0, y1: 14, axis: 'x' },
+      { ax: -167, az: 150, bx: -133, bz: 150, width: 28, y0: 14, y1: 14, axis: 'x' },
+      { ax: -500, az: 8, bx: 500, bz: 8, width: 8, y0: 16, y1: 16, axis: 'x' }
     ];
+    this.parkingEntries = [{ x: 172, z: -150 }, { x: -128, z: 150 }];
     const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.7 });
     const dashMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
     const dashGeo = new THREE.BoxGeometry(3, 0.06, 0.35);
@@ -767,6 +774,10 @@ const palettes = [
   }
 
   _updateFlyover(dt) {
+    if (this.monorailTrain) {
+      this.monorailTrain.position.x += dt * 9;
+      if (this.monorailTrain.position.x > 500) this.monorailTrain.position.x = -500;
+    }
     if (Array.isArray(this.flyoverSignals)) {
       for (const sig of this.flyoverSignals) {
         sig.phase = (sig.phase + dt) % 9;
@@ -815,6 +826,39 @@ const palettes = [
         cop.group.rotation.y = Math.atan2(-dx, -dz);
       }
     }
+  }
+
+  _buildMonorail() {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    const g = new THREE.Group();
+    const beamMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5, metalness: 0.6 });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3, metalness: 0.8 });
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(1000, 1.4, 7), beamMat);
+    beam.position.set(0, 15.3, 8);
+    g.add(beam);
+    for (let p = -480; p <= 480; p += 120) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(100, 0.2, 0.3), railMat);
+      rail.position.set(p, 16.2, 8);
+      g.add(rail);
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.3, 16, 10), beamMat);
+      pillar.position.set(p, 8, 8);
+      g.add(pillar);
+    }
+    const train = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const car = new THREE.Mesh(new THREE.BoxGeometry(28, 3.4, 5), railMat);
+      car.position.x = i * 30;
+      train.add(car);
+    }
+    train.position.set(-480, 18, 8);
+    g.add(train);
+    this.scene.add(g);
+    this.monorailTrain = train;
+    this.monorailStations = [
+      { x: -300, z: 8, y: 16, name: 'WEST SKY' },
+      { x: 0, z: 8, y: 16, name: 'CENTRAL SKY' },
+      { x: 300, z: 8, y: 16, name: 'EAST SKY' }
+    ];
   }
 
   _buildDistricts() {

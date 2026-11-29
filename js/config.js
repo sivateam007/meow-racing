@@ -470,6 +470,10 @@ export const MISSION_LIST = [
   { id: 't2_skyline_duel', name: 'Skyline Duel', type: 'rooftop', minLevel: 8, reward: 900, xp: 460, timeLimit: 120, checkpointCount: 4, description: 'High-altitude checkpoint duel above the city.' },
   { id: 'ft1_flyover_fare', name: 'Flyover Fare', type: 'flyover_taxi', minLevel: 4, reward: 380, xp: 180, timeLimit: 100, description: 'Pick up at the west ramp and drop at the east ramp.' },
   { id: 'ft2_sky_cab', name: 'Sky Cab', type: 'flyover_taxi', minLevel: 8, reward: 820, xp: 400, timeLimit: 120, description: 'Premium elevated fare across the whole flyover.' },
+  { id: 'bd1_deck_breakdown', name: 'Deck Breakdown', type: 'breakdown', minLevel: 4, reward: 320, xp: 150, timeLimit: 90, work: 5, description: 'Reach the stalled car on the flyover and clear it.' },
+  { id: 'bd2_traffic_clear', name: 'Traffic Clear', type: 'breakdown', minLevel: 7, reward: 680, xp: 330, timeLimit: 110, work: 7, description: 'Clear a major upper-deck obstruction.' },
+  { id: 'dr1_sky_delivery', name: 'Sky Delivery', type: 'drone', minLevel: 5, reward: 400, xp: 190, timeLimit: 90, description: 'Launch a drone from the Sky Metro and deliver the package.' },
+  { id: 'dr2_air_express', name: 'Air Express', type: 'drone', minLevel: 9, reward: 850, xp: 420, timeLimit: 110, description: 'Express drone delivery across the city.' },
 ];
 
 export const LEVEL_TITLES = [

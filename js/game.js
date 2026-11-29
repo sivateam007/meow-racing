@@ -243,6 +243,8 @@ export class Game {
         else this._enterShop();
       } else if (e.code === 'KeyY') {
         this._talkNearestNpc();
+      } else if (e.code === 'KeyK') {
+        this._useMonorail();
       }
     });
 
@@ -507,6 +509,8 @@ export class Game {
 
     const talkBtn = document.getElementById('touch-talk');
     if (talkBtn) talkBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this._talkNearestNpc(); });
+    const monoBtn = document.getElementById('touch-monorail');
+    if (monoBtn) monoBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this._useMonorail(); });
     const dialogueNext = document.getElementById('dialogue-next');
     if (dialogueNext) dialogueNext.addEventListener('click', () => this._advanceDialogue());
     const dialogueClose = document.getElementById('dialogue-close');
@@ -988,7 +992,7 @@ export class Game {
     }
 
     const pos = this.car.getPosition();
-    if (pos.y > 3) return;
+    if (pos.y > 0.8) return;
     const radius = CAR_CFG.collisionRadius || 2.1;
 
     const colliders = this.world.getColliders ? this.world.getColliders() : [];
@@ -1317,6 +1321,10 @@ _clearMissionMarker() {
     if (this._missionScene && this.world && this.world.scene) {
       this.world.scene.remove(this._missionScene);
       this._missionScene = null;
+    }
+    if (this._drone && this.world && this.world.scene) {
+      this.world.scene.remove(this._drone);
+      this._drone = null;
     }
   }
 
@@ -2712,6 +2720,41 @@ _updateEnemies(dt = 0) {
       this._updateHud();
       return;
     }
+    if (def.type === 'breakdown') {
+      const bx = -300 + Math.random() * 600;
+      const marker = this._createMissionRing(bx, 0, 0xf97316);
+      if (this._missionScene && this.world && this.world.scene) this.world.scene.remove(this._missionScene);
+      this._missionScene = null;
+      if (this.world && this.world.scene && typeof THREE !== 'undefined') {
+        const stalled = new THREE.Mesh(
+          new THREE.BoxGeometry(4, 1.6, 2),
+          new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.6 })
+        );
+        stalled.position.set(bx, 9.8, 0);
+        this.world.scene.add(stalled);
+        this._missionScene = stalled;
+      }
+      this.activeMission = {
+        id: def.id, def, isReplay, progress: 0, target: 1,
+        timeLeft: def.timeLimit || null,
+        checkpointTarget: { x: bx, z: 0 }, marker,
+        breakdown: true, work: 0, workTarget: def.work || 5
+      };
+      if (typeof this._toast === 'function') this._toast('BREAKDOWN: CLEAR THE STALLED CAR', 1900);
+      this._updateHud();
+      return;
+    }
+    if (def.type === 'drone') {
+      const marker = this._createMissionRing(0, 0, 0xa855f7);
+      this.activeMission = {
+        id: def.id, def, isReplay, progress: 0, target: 2,
+        timeLeft: def.timeLimit || null,
+        checkpointTarget: { x: 0, z: 0 }, marker, drone: true
+      };
+      if (typeof this._toast === 'function') this._toast('DRONE: GO TO SKY METRO PLATFORM', 1900);
+      this._updateHud();
+      return;
+    }
     if (def.type === 'flyover_taxi') {
       const pickup = { x: -560, z: 0 };
       const marker = this._createMissionRing(pickup.x, pickup.z, 0xfacc15);
@@ -2915,6 +2958,57 @@ _updateEnemies(dt = 0) {
         mState.lastFareCount = curFares;
         mState.lastFares = this.taxiEarnings || 0;
       }
+    } else if (def.type === 'breakdown') {
+      if (mState.marker) mState.marker.rotation.y += safeDt * 2.2;
+      const target = mState.checkpointTarget;
+      const carY = this.car && this.car.group ? this.car.group.position.y : 0;
+      const d = target ? Math.hypot(px - target.x, pz - target.z) : Infinity;
+      if (d < 20 && carY > 6) {
+        mState.work = (mState.work || 0) + safeDt * 4;
+        if (mState.work >= (mState.workTarget || 5)) {
+          mState.progress = 1;
+          if (this._missionScene && this.world && this.world.scene) {
+            this.world.scene.remove(this._missionScene);
+            this._missionScene = null;
+          }
+          if (typeof this._toast === 'function') this._toast('DECK CLEARED', 1800);
+        }
+      }
+    } else if (def.type === 'drone') {
+      if (mState.marker) mState.marker.rotation.y += safeDt * 2.4;
+      const carY = this.car && this.car.group ? this.car.group.position.y : 0;
+      if (mState.progress === 0 && Math.hypot(px, pz) < 14 && carY > 6) {
+        mState.progress = 1;
+        if (mState.marker && this.world && this.world.scene) this.world.scene.remove(mState.marker);
+        mState.marker = null;
+        const pt = this._pickMissionStreetPoint({ x: px, z: pz }, 70);
+        mState.checkpointTarget = pt;
+        mState.marker = this._createMissionRing(pt.x, pt.z, 0xa855f7);
+        if (this.world && this.world.scene && typeof THREE !== 'undefined') {
+          const drone = new THREE.Mesh(
+            new THREE.BoxGeometry(1.2, 0.4, 1.2),
+            new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0e7490, emissiveIntensity: 0.8 })
+          );
+          drone.position.set(0, 12, 0);
+          this.world.scene.add(drone);
+          this._drone = drone;
+        }
+        if (typeof this._toast === 'function') this._toast('DRONE LAUNCHED - TRACKING DROP POINT', 1900);
+      } else if (mState.progress === 1 && this._drone && mState.checkpointTarget) {
+        const d = this._drone.position;
+        const t = mState.checkpointTarget;
+        const dx = t.x - d.x;
+        const dz = t.z - d.z;
+        const dist = Math.hypot(dx, dz) || 1;
+        const step = 26 * safeDt;
+        d.x += (dx / dist) * step;
+        d.z += (dz / dist) * step;
+        d.y = 14 + Math.sin((this.elapsedTime || 0) * 3) * 0.4;
+        if (dist < 4) {
+          mState.progress = 2;
+          if (typeof this._toast === 'function') this._toast('DRONE DELIVERY COMPLETE', 1900);
+        }
+      }
     } else if (def.type === 'flyover_taxi') {
       if (mState.marker) mState.marker.rotation.y += safeDt * 2.2;
       const target = mState.checkpointTarget;
@@ -3117,6 +3211,33 @@ _updateEnemies(dt = 0) {
     this._updateHud();
   }
 
+  _useMonorail() {
+    const stations = this.world && this.world.monorailStations;
+    if (!Array.isArray(stations) || !stations.length) return;
+    const p = this.onFoot && this.player ? this.player : this.car.getPosition();
+    let idx = -1;
+    let best = 12;
+    for (let i = 0; i < stations.length; i++) {
+      const d = Math.hypot(stations[i].x - p.x, stations[i].z - p.z);
+      if (d < best && Math.abs((p.y || 0) - stations[i].y) < 6) { best = d; idx = i; }
+    }
+    if (idx < 0) {
+      if (typeof this._toast === 'function') this._toast('NO MONORAIL PLATFORM NEARBY', 1500);
+      return;
+    }
+    const next = stations[(idx + 1) % stations.length];
+    if (this.onFoot && this.player) {
+      this.player.x = next.x;
+      this.player.z = next.z;
+      this.player.y = next.y;
+      if (this.player.mesh) this.player.mesh.position.set(next.x, next.y, next.z);
+    } else {
+      this.car.group.position.set(next.x, next.y, next.z);
+      this.car.speed = 0;
+    }
+    if (typeof this._toast === 'function') this._toast(`MONORAIL -> ${next.name}`, 1800);
+  }
+
   _useMetro() {
     const stations = this.world && this.world.metroStations;
     if (!Array.isArray(stations) || !stations.length) return;
@@ -3227,15 +3348,25 @@ _updateEnemies(dt = 0) {
     for (const booth of this.world.tollBooths) {
       if (Math.hypot(p.x - booth.x, p.z - booth.z) > 9) continue;
       this._tollCooldown = 8;
-      if (typeof CityStorage.addCoins === 'function') {
-        const prof = CityStorage.save({ coins: Math.max(0, (this.coins || 0) - 15) });
-        if (prof && typeof prof.coins === 'number') this.coins = prof.coins;
-      } else {
-        this.coins = Math.max(0, (this.coins || 0) - 15);
-      }
-      if (typeof this._toast === 'function') this._toast('FLYOVER TOLL - $15', 1500);
+      this._payFee(15, 'FLYOVER TOLL - $15');
       break;
     }
+    for (const entry of (this.world.parkingEntries || [])) {
+      if (Math.hypot(p.x - entry.x, p.z - entry.z) > 7) continue;
+      this._tollCooldown = 8;
+      this._payFee(5, 'PARKING - $5');
+      break;
+    }
+  }
+
+  _payFee(amount, message) {
+    if (typeof CityStorage.save === 'function') {
+      const prof = CityStorage.save({ coins: Math.max(0, (this.coins || 0) - amount) });
+      if (prof && typeof prof.coins === 'number') this.coins = prof.coins;
+    } else {
+      this.coins = Math.max(0, (this.coins || 0) - amount);
+    }
+    if (typeof this._toast === 'function') this._toast(message, 1500);
   }
 
   _collectPackage(index) {
@@ -3345,6 +3476,12 @@ _updateEnemies(dt = 0) {
     const timerPart = typeof mState.timeLeft === 'number' ? ` • ${Math.ceil(mState.timeLeft)}s` : '';
     const dailyTag = def.daily ? 'DAILY ' : '';
 
+    if (def.type === 'breakdown') {
+      return `BREAKDOWN: ${Math.floor(mState.work || 0)}/${mState.workTarget}s${timerPart}`;
+    }
+    if (def.type === 'drone') {
+      return mState.progress === 0 ? `DRONE: REACH SKY METRO${timerPart}` : `DRONE: EN ROUTE${timerPart}`;
+    }
     if (def.type === 'flyover_taxi') {
       return mState.progress === 0 ? `FLYOVER TAXI: PICK UP${timerPart}` : `FLYOVER TAXI: DROP OFF${timerPart}`;
     }
@@ -3450,6 +3587,14 @@ _updateEnemies(dt = 0) {
         if (Math.hypot(npc.x - hp.x, npc.z - hp.z) < 8) { showTalk = true; break; }
       }
       talkBtn2.classList.toggle('hidden', !showTalk);
+    }
+    const monoBtn2 = document.getElementById('touch-monorail');
+    if (monoBtn2 && this.world && Array.isArray(this.world.monorailStations)) {
+      let showMono = false;
+      for (const st of this.world.monorailStations) {
+        if (Math.hypot(st.x - hp.x, st.z - hp.z) < 12 && Math.abs((hp.y || 0) - st.y) < 8) { showMono = true; break; }
+      }
+      monoBtn2.classList.toggle('hidden', !showMono);
     }
     if (typeof this._updateVehicleButtons === 'function') this._updateVehicleButtons();
     const nitroEl = document.getElementById('hud-nitro');

@@ -1136,6 +1136,30 @@ moving toward player, SKYDECK station present, taxi mission progress 1→2 compl
 
 ---
 
+## Step 51 — Bug fixes plus garages, monorail, breakdown and drone jobs
+
+User reported that traffic below the flyover stopped the car on top and asked to fix all layer bugs,
+plus four more systems.
+
+- **Bug fixes:** `_resolveCollisions()` now skips collisions whenever car y > 0.8 (not just >3),
+  so ground traffic under the deck cannot block elevated driving. `_surfaceHeightAt()` uses the
+  car's current y to choose a layer, and `_clampToElevated()` ignores far-away surfaces.
+  Under-deck at (0,0) returns 0; on-deck returns 9.
+- **Drive-up garages:** 4 new elevated surfaces give each parking structure a ramp 0→14 and a
+  top deck; parking fee $5 at both entries. Heights verified 0 → 7.6 → 14.
+- **Monorail:** elevated track at y=16 with 3 platforms and a moving 3-car train; `K` key or
+  contextual MONO button teleports between platforms, preserving y=16.
+- **Breakdown jobs:** 2 missions placing a stalled car on the deck; stay near it at y>6 until the
+  clear timer finishes, then it is removed.
+- **Drone jobs:** 2 missions — reach the Sky Metro platform, launch a drone that flies to a drop
+  point automatically and completes the delivery.
+
+**Acceptance:** 12 elevated surfaces, 2 parking entries, 3 monorail stations, train present;
+monorail travel set y=16; garage ramp heights 0/7.6/14; breakdown and drone missions started and
+progressed; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
