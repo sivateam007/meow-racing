@@ -1565,12 +1565,12 @@ _updateFlight(dt = 0, input = {}) {
     const heading = chassis.rotation.y || 0;
     const groupPos = this.car.group && this.car.group.position ? this.car.group.position : null;
     if (groupPos) {
-      groupPos.x += Math.sin(heading) * this._flightVel * safeDt;
-      groupPos.z += Math.cos(heading) * this._flightVel * safeDt;
+      groupPos.x -= Math.sin(heading) * this._flightVel * safeDt;
+      groupPos.z -= Math.cos(heading) * this._flightVel * safeDt;
       this.car.group.rotation.y = heading;
     } else {
-      chassis.position.x += Math.sin(heading) * this._flightVel * safeDt;
-      chassis.position.z += Math.cos(heading) * this._flightVel * safeDt;
+      chassis.position.x -= Math.sin(heading) * this._flightVel * safeDt;
+      chassis.position.z -= Math.cos(heading) * this._flightVel * safeDt;
     }
 
         const rates = Array.isArray(cfg.throttleRates) ? cfg.throttleRates : [0, 0.35, 0.7, 1];
@@ -1635,8 +1635,8 @@ _updateFlight(dt = 0, input = {}) {
           const dist = cfgCamDist + speedRatio * 2.4 + altRatio * 1.5;
           const heightOffset = cfgCamHeight + altRatio * 1.8;
 
-          let desiredX = wx - Math.sin(camYaw) * dist;
-          let desiredZ = wz - Math.cos(camYaw) * dist;
+          let desiredX = wx + Math.sin(camYaw) * dist;
+          let desiredZ = wz + Math.cos(camYaw) * dist;
           let desiredY = Math.max(4.2, wy + heightOffset);
 
           if (this.world && Array.isArray(this.world.colliders)) {
@@ -1658,9 +1658,9 @@ _updateFlight(dt = 0, input = {}) {
 
           const velLead = clamp((this._flightVel || 0) * 0.14, -3.5, 5.5);
           const lookAhead = 4.5 + velLead;
-          const lookX = wx + Math.sin(heading) * lookAhead;
+          const lookX = wx - Math.sin(heading) * lookAhead;
           const lookY = wy + 1.6 + clamp((this._liftRate || 0) * 0.6, -0.8, 1.0);
-          const lookZ = wz + Math.cos(heading) * lookAhead;
+          const lookZ = wz - Math.cos(heading) * lookAhead;
           this.camera.lookAt(lookX, lookY, lookZ);
         }
     if (this.camera && typeof this.camera.fov === 'number') {

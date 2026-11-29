@@ -1627,27 +1627,27 @@ if (typeKey.includes('helicopter') || typeKey === 'mini_chopper') {
 
       const baseY = h * 0.45;
       const fuselage = new THREE.Mesh(new THREE.BoxGeometry(w, h * 0.52, l * 0.5), bodyMat);
-      fuselage.position.set(0, baseY, l * 0.06);
+      fuselage.position.set(0, baseY, -l * 0.06);
       fuselage.castShadow = true;
       group.add(fuselage);
 
       const cockpit = new THREE.Mesh(new THREE.BoxGeometry(w * 0.86, h * 0.42, l * 0.25), glassMat);
-      cockpit.position.set(0, baseY + h * 0.04, l * 0.33);
+      cockpit.position.set(0, baseY + h * 0.04, -l * 0.33);
       group.add(cockpit);
 
       const tail = new THREE.Mesh(new THREE.BoxGeometry(w * 0.24, h * 0.2, l * 0.5), bodyMat);
-      tail.position.set(0, baseY + h * 0.08, -l * 0.42);
+      tail.position.set(0, baseY + h * 0.08, l * 0.42);
       tail.castShadow = true;
       group.add(tail);
 
       for (const side of [-1, 1]) {
         const skid = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, l * 0.62), darkMat);
-        skid.position.set(side * (w * 0.44), 0.14, l * 0.04);
+        skid.position.set(side * (w * 0.44), 0.14, -l * 0.04);
         group.add(skid);
       }
 
       const mainRotor = new THREE.Group();
-      mainRotor.position.set(0, baseY + h * 0.34, l * 0.06);
+      mainRotor.position.set(0, baseY + h * 0.34, -l * 0.06);
       mainRotor.add(
         new THREE.Mesh(new THREE.BoxGeometry(l * 0.86, 0.06, 0.26), bladeMat),
         new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, l * 0.86), bladeMat)
@@ -1656,7 +1656,7 @@ if (typeKey.includes('helicopter') || typeKey === 'mini_chopper') {
       rotors.push(mainRotor);
 
       const tailRotor = new THREE.Group();
-      tailRotor.position.set(w * 0.18, baseY + h * 0.22, -l * 0.65);
+      tailRotor.position.set(w * 0.18, baseY + h * 0.22, l * 0.65);
       tailRotor.add(
         new THREE.Mesh(new THREE.BoxGeometry(0.06, h * 0.34, 0.14), bladeMat),
         new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, h * 0.34), bladeMat)
