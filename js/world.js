@@ -2407,7 +2407,7 @@ const skinColors = [0xf1c27d, 0xe0ac69, 0x8d5524, 0xc68642, 0xffdbac];
     }
   }
 
-  update(dt, playerPos = { x: 0, z: 0 }, wantedLevel = 0) {
+  update(dt, playerPos = { x: 0, z: 0 }, wantedLevel = 0, onFoot = false) {
     const safeDt = Math.min(dt, 0.05);
     this.time += safeDt;
 
@@ -2415,7 +2415,7 @@ const skinColors = [0xf1c27d, 0xe0ac69, 0x8d5524, 0xc68642, 0xffdbac];
     this._updateTraffic(safeDt, playerPos);
     this._updatePedestrians(safeDt, playerPos);
     this._updateDayNight(safeDt);
-    this._updatePolice(safeDt, playerPos, wantedLevel || 0);
+    this._updatePolice(safeDt, playerPos, wantedLevel || 0, Boolean(onFoot));
     this._updateFuelStation(safeDt, playerPos);
     this._updateTrain(safeDt);
     this._updateTaxiMarker(safeDt);
@@ -2681,7 +2681,7 @@ const skinColors = [0xf1c27d, 0xe0ac69, 0x8d5524, 0xc68642, 0xffdbac];
     this.scene.add(group);
   }
 
-  _spawnPolice(wantedLevel = 0, playerPos = { x: 0, z: 0 }) {
+  _spawnPolice(wantedLevel = 0, playerPos = { x: 0, z: 0 }, onFoot = false) {
     if (!Array.isArray(this.policePool)) this.policePool = [];
     const targetCount = clamp(
       Math.floor(wantedLevel) - 1,
@@ -2693,14 +2693,14 @@ const skinColors = [0xf1c27d, 0xe0ac69, 0x8d5524, 0xc68642, 0xffdbac];
       const built = this._createVehicleMesh('police', 0x0f172a);
       const mesh = built.group || built;
       const angle = (idx / Math.max(1, targetCount)) * Math.PI * 2;
-      const dist = 34 + idx * 7;
+      const dist = onFoot ? (92 + idx * 10) : (34 + idx * 7);
       mesh.position.set(
         clamp((playerPos.x || 0) + Math.cos(angle) * dist, -WORLD_CFG.halfSpan + 4, WORLD_CFG.halfSpan - 4),
         0,
         clamp((playerPos.z || 0) + Math.sin(angle) * dist, -WORLD_CFG.halfSpan + 4, WORLD_CFG.halfSpan - 4)
       );
       this.scene.add(mesh);
-      this.policePool.push({ mesh, heading: 0, speed: 26 });
+      this.policePool.push({ mesh, heading: 0, speed: onFoot ? 10 : 26 });
     }
     while (this.policePool.length > targetCount) {
       const removed = this.policePool.pop();
@@ -2708,8 +2708,8 @@ const skinColors = [0xf1c27d, 0xe0ac69, 0x8d5524, 0xc68642, 0xffdbac];
     }
   }
 
-  _updatePolice(dt, playerPos = { x: 0, z: 0 }, wantedLevel = 0) {
-    this._spawnPolice(wantedLevel, playerPos);
+  _updatePolice(dt, playerPos = { x: 0, z: 0 }, wantedLevel = 0, onFoot = false) {
+    this._spawnPolice(wantedLevel, playerPos, onFoot);
     if (!Array.isArray(this.policePool) || this.policePool.length === 0) return;
     const safeDt = Math.min(dt, 0.05);
     const px = playerPos.x || 0;
@@ -2726,7 +2726,8 @@ const skinColors = [0xf1c27d, 0xe0ac69, 0x8d5524, 0xc68642, 0xffdbac];
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       cop.heading += diff * Math.min(1, safeDt * 2.2);
-      const targetSpeed = dist > 60 ? 12 : dist > 12 ? 18 + wantedLevel : 8;
+      const baseSpeed = dist > 60 ? 12 : dist > 12 ? 18 + wantedLevel : 8;
+      const targetSpeed = onFoot ? Math.min(baseSpeed, Math.min(10, 8 + wantedLevel * 0.5)) : baseSpeed;
       cop.speed = lerp(cop.speed, targetSpeed, safeDt * 2);
       pos.x = clamp(pos.x - Math.sin(cop.heading) * cop.speed * safeDt, -spanLimit, spanLimit);
       pos.z = clamp(pos.z - Math.cos(cop.heading) * cop.speed * safeDt, -spanLimit, spanLimit);

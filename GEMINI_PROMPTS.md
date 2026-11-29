@@ -637,6 +637,27 @@ dial steers on touch; dial hides when driving; zero console errors.
 
 ---
 
+## Step 27 — Correct foot dial direction and slow on-foot police response (Gemini)
+
+> Ask Gemini: "The foot controls are inverted and cops arrive very quickly on foot.
+> Diagnose both and give a plan then labeled surgical patches."
+
+**Gemini's diagnosis:**
+- `footSteer` was not negated; dragging right increased heading and moved the player toward +X, which is screen-left from the chase camera.
+- Enemy attacks added `+0.25` wanted every 1.1 s per enemy (5 enemies), and shooting added `+0.12` per shot, so wanted hit max in seconds.
+- Cops spawned only 34–48 units away with speed up to 23 while a walker moves at 6.2.
+
+**Applied patches:**
+- PATCH 1 — game.js: `footSteer = Math.abs(nx) < 0.12 ? 0 : -nx` (drag right = screen right); `footMove` unchanged.
+- PATCH 2 — game.js: enemy attack wanted gain `0.25 → 0.03`; shooting gain `0.12 → 0.04`.
+- PATCH 3 — game.js/world.js: `world.update(dt, carPos, wanted, Boolean(this.onFoot))` → `update(..., onFoot = false)` → `_updatePolice(..., onFoot)` → `_spawnPolice(..., onFoot)`.
+- PATCH 4 — world.js: on-foot spawn distance `92 + idx*10` (vehicle mode keeps `34 + idx*7`).
+- PATCH 5 — world.js: on-foot police `targetSpeed = Math.min(baseSpeed, Math.min(10, 8 + wanted*0.5))`; spawn speed `onFoot ? 10 : 26`. Vehicle-mode behavior unchanged.
+
+**Acceptance:** measured drag-right gives heading −0.59 and dx −0.44 (screen right); on-foot cops spawn 85–111 units away at speed 10 and are still 65–91 units away after 3 s; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

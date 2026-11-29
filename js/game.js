@@ -471,7 +471,7 @@ export class Game {
         const ky = Math.sin(angle) * clampedDist;
         const nx = clamp(kx / maxR, -1, 1);
         const ny = clamp(-ky / maxR, -1, 1);
-        this.touchInput.footSteer = Math.abs(nx) < 0.12 ? 0 : nx;
+        this.touchInput.footSteer = Math.abs(nx) < 0.12 ? 0 : -nx;
         this.touchInput.footMove = Math.abs(ny) < 0.14 ? 0 : ny;
         if (footKnob) {
           footKnob.style.transform = `translate(calc(-50% + ${kx.toFixed(1)}px), calc(-50% + ${ky.toFixed(1)}px))`;
@@ -2078,7 +2078,7 @@ _updateFoot(dt = 0, input = {}) {
 _shoot() {
   if (!this.onFoot || this.state !== 'play' || this.paused) return;
   if (typeof SURVIVAL !== 'undefined') {
-    this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.12);
+    this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.04);
   }
   if ((this._fireCooldown || 0) > 0) return;
 
@@ -2240,7 +2240,7 @@ _updateEnemies(dt = 0) {
       en.attackCooldown = 1.1;
       this.health = Math.max(0, (typeof this.health === 'number' ? this.health : 100) - (cfg.damage || 8));
       if (this.player) this.player.health = this.health;
-      if (typeof SURVIVAL !== 'undefined') this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.25);
+      if (typeof SURVIVAL !== 'undefined') this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.03);
       if (typeof this._updateHud === 'function') this._updateHud();
     }
   }
@@ -2846,7 +2846,7 @@ _updateMinimap() {
     }
 
     const carPos = this.car.getPosition();
-    this.world.update(dt, carPos, this.wanted || 0);
+    this.world.update(dt, carPos, this.wanted || 0, Boolean(this.onFoot));
 
     if (this.state === 'play') {
       if (this._lastCarPos) {
