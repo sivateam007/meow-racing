@@ -1431,7 +1431,12 @@ _clearFlightMissionMarker() {
     if (typeof this._toast === 'function') this._toast(`AIR MISSION COMPLETE +${reward} • +${xpGain}XP`, 2200);
   }
 
-_updateVehicleButtons() {
+  _flightText() {
+    if (!this.flightMode) return 'ALT 0m';
+    return `ALT ${Math.round(this.flightAltitude || 0)}m`;
+  }
+
+  _updateVehicleButtons() {
     const curType = this.currentVehicle || (this.car && this.car.typeKey) || '';
     const isHeli = curType === 'helicopter' || curType === 'army_helicopter' || curType === 'mini_chopper';
 
@@ -1503,8 +1508,15 @@ _updateFlight(dt = 0, input = {}) {
     this._flightVel = lerp(this._flightVel || 0, targetSpeed, Math.min(1, safeDt * 5.2));
 
     const heading = chassis.rotation.y || 0;
-    chassis.position.x += Math.sin(heading) * this._flightVel * safeDt;
-    chassis.position.z += Math.cos(heading) * this._flightVel * safeDt;
+    const groupPos = this.car.group && this.car.group.position ? this.car.group.position : null;
+    if (groupPos) {
+      groupPos.x += Math.sin(heading) * this._flightVel * safeDt;
+      groupPos.z += Math.cos(heading) * this._flightVel * safeDt;
+      this.car.group.rotation.y = heading;
+    } else {
+      chassis.position.x += Math.sin(heading) * this._flightVel * safeDt;
+      chassis.position.z += Math.cos(heading) * this._flightVel * safeDt;
+    }
 
     const liftDir = throttle;
 
@@ -1513,7 +1525,7 @@ _updateFlight(dt = 0, input = {}) {
     const nextAlt = clamp((this.flightAltitude || 0) + liftDir * liftRate * safeDt, 0, maxAlt);
     this.flightAltitude = Math.max(0, nextAlt);
     chassis.position.y = Math.max(0, this.flightAltitude);
-    this.car.speed = this._flightVel;
+    this.car.speed = Math.abs(this._flightVel);
 
     const targetPitch = clamp(-this._flightVel * 0.0075, -0.2, 0.2);
     const targetRoll = clamp(this._flightYawRate * 0.13, -0.22, 0.22);
@@ -1535,11 +1547,14 @@ _updateFlight(dt = 0, input = {}) {
     }
 
     if (this.camera && this.camera.position) {
-      const desiredX = chassis.position.x - Math.sin(heading) * 12.5;
-      const desiredY = Math.max(2.6, chassis.position.y + 6.8);
-      const desiredZ = chassis.position.z - Math.cos(heading) * 12.5;
-      this.camera.position.lerp(new THREE.Vector3(desiredX, desiredY, desiredZ), Math.min(1, safeDt * 7.5));
-      this.camera.lookAt(chassis.position.x, chassis.position.y + 1.4, chassis.position.z);
+      const wx = groupPos ? groupPos.x : chassis.position.x;
+      const wz = groupPos ? groupPos.z : chassis.position.z;
+      const wy = chassis.position.y;
+      const desiredX = wx - Math.sin(heading) * 30;
+      const desiredY = Math.max(4, wy + 14);
+      const desiredZ = wz - Math.cos(heading) * 30;
+      this.camera.position.lerp(new THREE.Vector3(desiredX, desiredY, desiredZ), Math.min(1, safeDt * 12));
+      this.camera.lookAt(wx, wy + 1.8, wz);
     }
   }
 
@@ -2090,7 +2105,7 @@ _updateMinimap() {
 
     if (this.rideMode) {
       this._updateRide(dt, input);
-    } else {
+    } else if (!this.flightMode) {
       this.car.update(dt, input);
       if (this.state === 'play') {
         this._resolveCollisions(dt);
