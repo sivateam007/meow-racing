@@ -1543,6 +1543,16 @@ _updateFlight(dt = 0, input = {}) {
       : (typeof input.steer === 'number' && Math.abs(input.steer) > 0.02 ? -input.steer : 0);
     this._flightYawRate = lerp(this._flightYawRate || 0, steerAxis * 1.9, Math.min(1, safeDt * 10));
     chassis.rotation.y += this._flightYawRate * safeDt;
+    const hasSteerInput = Math.abs(yawRaw) > 0 || (typeof input.steer === 'number' && Math.abs(input.steer) > 0.02);
+    if (!hasSteerInput) {
+      const yawDamp = (typeof FLIGHT !== 'undefined' && typeof FLIGHT.yawDamp === 'number') ? FLIGHT.yawDamp : 8.5;
+      this._flightYawRate = lerp(this._flightYawRate || 0, 0, Math.min(1, safeDt * yawDamp));
+    }
+    const bankAngle = clamp(-(this._flightYawRate || 0) * 0.16, -0.26, 0.26);
+    chassis.rotation.z = lerp(chassis.rotation.z || 0, this.flightMode ? bankAngle : 0, Math.min(1, safeDt * 8));
+    if (!this.flightMode) {
+      chassis.rotation.x = lerp(chassis.rotation.x || 0, 0, Math.min(1, safeDt * 10));
+    }
     if (typeof this.car.heading === 'number') {
       this.car.heading = chassis.rotation.y;
     }
@@ -1565,23 +1575,36 @@ _updateFlight(dt = 0, input = {}) {
 
         const rates = Array.isArray(cfg.throttleRates) ? cfg.throttleRates : [0, 0.35, 0.7, 1];
         const lvlIdx = clamp(Math.round(typeof this.throttleLevel === 'number' ? this.throttleLevel : 0), 0, rates.length - 1);
-        const climbRate = rates[lvlIdx] || 0;
-        const descendFactor = input && input.backward ? (typeof cfg.descendRate === 'number' ? cfg.descendRate : 0.6) : 0;
-        const netLift = climbRate - descendFactor;
+        const targetClimb = rates[lvlIdx] || 0;
+        const descendFactor = input && input.backward ? (typeof cfg.descendRate === 'number' ? cfg.descendRate : 1.3) : 0;
+        const desiredLift = targetClimb - descendFactor;
+        const smoothRate = typeof cfg.throttleSmooth === 'number' ? cfg.throttleSmooth : 6.5;
 
+        this._liftRate = lerp(typeof this._liftRate === 'number' ? this._liftRate : 0, desiredLift, Math.min(1, safeDt * smoothRate));
         const liftPerSec = typeof cfg.liftPerSec === 'number' ? cfg.liftPerSec : 14;
         const maxAlt = typeof cfg.maxAltitude === 'number' ? cfg.maxAltitude : 120;
-        const nextAlt = clamp((this.flightAltitude || 0) + netLift * liftPerSec * safeDt, 0, maxAlt);
-        this.flightAltitude = nextAlt;
-        chassis.position.y = Math.max(0, nextAlt);
 
-    const liftDir = netLift > 0 ? 1 : (netLift < 0 ? -1 : 0);
+        let nextAlt = (this.flightAltitude || 0) + this._liftRate * liftPerSec * safeDt;
+        if (nextAlt <= 0) {
+          nextAlt = 0;
+          this._liftRate = 0;
+          if (lvlIdx === 0) {
+            this.throttleLevel = 0;
+          }
+        } else if (nextAlt >= maxAlt) {
+          nextAlt = maxAlt;
+          if (this._liftRate > 0) this._liftRate = 0;
+        }
+
+        this.flightAltitude = clamp(nextAlt, 0, maxAlt);
+        chassis.position.y = Math.max(0, this.flightAltitude);
+
+    const liftDir = this._liftRate > 0 ? 1 : (this._liftRate < 0 ? -1 : 0);
     this.car.speed = Math.abs(this._flightVel);
 
     const targetPitch = clamp(-this._flightVel * 0.0075, -0.2, 0.2);
     const targetRoll = clamp(this._flightYawRate * 0.13, -0.22, 0.22);
     chassis.rotation.x = lerp(chassis.rotation.x || 0, targetPitch, Math.min(1, safeDt * 8));
-    chassis.rotation.z = lerp(chassis.rotation.z || 0, targetRoll, Math.min(1, safeDt * 8));
 
     if (Array.isArray(this.car.rotors)) {
       const speedRatio = Math.min(1.5, Math.abs(this._flightVel) / Math.max(1, cfg.forwardSpeed || 34));
@@ -1601,10 +1624,16 @@ _updateFlight(dt = 0, input = {}) {
           const wx = groupPos ? groupPos.x : chassis.position.x;
           const wz = groupPos ? groupPos.z : chassis.position.z;
           const wy = Math.max(0, chassis.position.y || 0);
-          const yawLead = clamp((this._flightYawRate || 0) * 0.22, -0.35, 0.35);
+          const cfgCamDist = (typeof FLIGHT !== 'undefined' && typeof FLIGHT.cameraDist === 'number') ? FLIGHT.cameraDist : 18.5;
+          const cfgCamHeight = (typeof FLIGHT !== 'undefined' && typeof FLIGHT.cameraHeight === 'number') ? FLIGHT.cameraHeight : 7.5;
+
+          const speedRatio = Math.min(1, Math.abs(this._flightVel || 0) / Math.max(1, cfg.forwardSpeed || 34));
+          const altRatio = Math.min(1, wy / Math.max(1, cfg.maxAltitude || 120));
+          const yawLead = clamp((this._flightYawRate || 0) * 0.2, -0.32, 0.32);
           const camYaw = heading + yawLead;
-          const dist = 18.5;
-          const heightOffset = 7.5;
+
+          const dist = cfgCamDist + speedRatio * 2.4 + altRatio * 1.5;
+          const heightOffset = cfgCamHeight + altRatio * 1.8;
 
           let desiredX = wx - Math.sin(camYaw) * dist;
           let desiredZ = wz - Math.cos(camYaw) * dist;
@@ -1618,8 +1647,7 @@ _updateFlight(dt = 0, input = {}) {
               const cz = ((col.minZ || 0) + (col.maxZ || 0)) * 0.5;
               const hw = Math.abs((col.maxX || 0) - (col.minX || 0)) * 0.5;
               const hd = Math.abs((col.maxZ || 0) - (col.minZ || 0)) * 0.5;
-              const pad = 2.5;
-              if (Math.abs(desiredX - cx) <= hw + pad && Math.abs(desiredZ - cz) <= hd + pad) {
+              if (Math.abs(desiredX - cx) <= hw + 2.5 && Math.abs(desiredZ - cz) <= hd + 2.5) {
                 desiredY = Math.max(desiredY, wy + 11);
               }
             }
@@ -1628,9 +1656,10 @@ _updateFlight(dt = 0, input = {}) {
           this.camera.up.set(0, 1, 0);
           this.camera.position.lerp(new THREE.Vector3(desiredX, desiredY, desiredZ), Math.min(1, safeDt * 9));
 
-          const lookAhead = 4.5;
+          const velLead = clamp((this._flightVel || 0) * 0.14, -3.5, 5.5);
+          const lookAhead = 4.5 + velLead;
           const lookX = wx + Math.sin(heading) * lookAhead;
-          const lookY = wy + 1.6;
+          const lookY = wy + 1.6 + clamp((this._liftRate || 0) * 0.6, -0.8, 1.0);
           const lookZ = wz + Math.cos(heading) * lookAhead;
           this.camera.lookAt(lookX, lookY, lookZ);
         }
@@ -1880,7 +1909,9 @@ _updateFlight(dt = 0, input = {}) {
         : ['IDLE', 'LOW', 'MED', 'HIGH'];
       const lvlIdx = clamp(Math.round(typeof this.throttleLevel === 'number' ? this.throttleLevel : 0), 0, labels.length - 1);
       const altRounded = Math.round(this.flightAltitude || 0);
-      flightEl.textContent = `ALT ${altRounded}m • ${labels[lvlIdx]}`;
+      const lr = typeof this._liftRate === 'number' ? this._liftRate : 0;
+      const vState = lr > 0.08 ? 'CLIMB' : (lr < -0.08 ? 'DESC' : 'HOVER');
+      flightEl.textContent = `ALT ${altRounded}M • ${labels[lvlIdx]} • ${vState}`;
       flightEl.classList.toggle('active', Boolean(this.flightMode));
     }
     const pizzaHud = document.getElementById('pizza-hud');

@@ -457,5 +457,9 @@ export const FLIGHT = {
 throttleRates: [0, 0.35, 0.7, 1],
   descendRate: 1.3,
   throttleLabels: ['IDLE', 'LOW', 'MED', 'HIGH'],
-  forwardSpeed: 34
+  forwardSpeed: 34,
+  throttleSmooth: 6.5,
+  yawDamp: 8.5,
+  cameraDist: 18.5,
+  cameraHeight: 7.5,
 };
