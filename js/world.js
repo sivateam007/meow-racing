@@ -147,6 +147,12 @@ const palettes = [
     for (let i = 0; i < totalStreets; i++) {
       this.streetCoords.push(startCoord + i * pitch);
     }
+    this.intersections = [];
+    for (const ix of this.streetCoords) {
+      for (const iz of this.streetCoords) {
+        this.intersections.push({ ix, iz, key: `${ix.toFixed(1)},${iz.toFixed(1)}` });
+      }
+    }
 
     for (let bx = 0; bx < WORLD_CFG.blocksPerSide; bx++) {
       for (let bz = 0; bz < WORLD_CFG.blocksPerSide; bz++) {
@@ -3501,28 +3507,25 @@ _respawnPedestrian(ped, playerPos, initial = false) {
       agent.currentSpeed = lerp(agent.currentSpeed, targetSpeed, dt * 6);
 
       if (!agent.turning && !redStop) {
-        for (const ix of this.streetCoords) {
-          for (const iz of this.streetCoords) {
-            const key = `${ix.toFixed(1)},${iz.toFixed(1)}`;
-            if (key === agent.lastIntersectionKey) continue;
-            const dInter = Math.hypot(pos.x - ix, pos.z - iz);
-            if (dInter < 2.2 && Math.random() < TRAFFIC_CFG.turnProbability * dt * 12) {
-              agent.lastIntersectionKey = key;
-              const turnDir = Math.random() < 0.5 ? 1 : -1;
-              if (agent.axis === 'z') {
-                agent.axis = 'x';
-                agent.dir = turnDir;
-                agent.laneCoord = iz + turnDir * WORLD_CFG.laneOffset;
-                agent.turnTargetHeading = turnDir > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
-              } else {
-                agent.axis = 'z';
-                agent.dir = turnDir;
-                agent.laneCoord = ix + turnDir * WORLD_CFG.laneOffset;
-                agent.turnTargetHeading = turnDir > 0 ? 0 : Math.PI;
-              }
-              agent.turning = true;
-            }
+        for (const node of (this.intersections || [])) {
+          if (node.key === agent.lastIntersectionKey) continue;
+          const dInter = Math.hypot(pos.x - node.ix, pos.z - node.iz);
+          if (dInter >= 2.2) continue;
+          if (Math.random() >= TRAFFIC_CFG.turnProbability * dt * 12) continue;
+          agent.lastIntersectionKey = node.key;
+          const turnDir = Math.random() < 0.5 ? 1 : -1;
+          if (agent.axis === 'z') {
+            agent.axis = 'x';
+            agent.dir = turnDir;
+            agent.laneCoord = node.iz + turnDir * WORLD_CFG.laneOffset;
+            agent.turnTargetHeading = turnDir > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
+          } else {
+            agent.axis = 'z';
+            agent.dir = turnDir;
+            agent.laneCoord = node.ix + turnDir * WORLD_CFG.laneOffset;
+            agent.turnTargetHeading = turnDir > 0 ? 0 : Math.PI;
           }
+          agent.turning = true;
         }
       }
 

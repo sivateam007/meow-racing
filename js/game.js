@@ -998,6 +998,10 @@ export class Game {
     const colliders = this.world.getColliders ? this.world.getColliders() : [];
     for (let i = 0; i < colliders.length; i++) {
       const box = colliders[i];
+      if (!box || typeof box.minX !== 'number' || typeof box.maxX !== 'number' ||
+          typeof box.minZ !== 'number' || typeof box.maxZ !== 'number') continue;
+      if (box.maxX < pos.x - radius || box.minX > pos.x + radius ||
+          box.maxZ < pos.z - radius || box.minZ > pos.z + radius) continue;
       const closestX = clamp(pos.x, box.minX, box.maxX);
       const closestZ = clamp(pos.z, box.minZ, box.maxZ);
       const dx = pos.x - closestX;
