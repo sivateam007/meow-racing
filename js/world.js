@@ -398,6 +398,7 @@ const palettes = [
     this._addGroundAO();
     this._decorateBuildings();
     this._addStreetDetails();
+    this._buildStreetFurniture();
     this._buildRoadDetails();
     this._enhanceRoads();
     this._applySurfaceMaterials();
@@ -1504,6 +1505,72 @@ _buildGarage() {
     this.colliders.push({ x: b.x, z: b.z, halfW: 6.1, halfD: 5.1, height: 4.5 });
   }
 }
+
+_buildStreetFurniture() {
+    if (!this.cityGroup || typeof THREE === 'undefined') return;
+
+    const benchMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.78 });
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.75 });
+    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+    const binMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.7 });
+    const planterMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.85 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f6f3e, roughness: 0.8 });
+    const cactusMat = new THREE.MeshStandardMaterial({ color: 0x3f8c46, roughness: 0.75 });
+    const cargoMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.72, metalness: 0.35 });
+
+    const benchGeo = new THREE.BoxGeometry(1.8, 0.5, 0.6);
+    const poleGeo = new THREE.CylinderGeometry(0.08, 0.11, 4.4, 8);
+    const bulbGeo = new THREE.SphereGeometry(0.2, 8, 8);
+    const binGeo = new THREE.CylinderGeometry(0.32, 0.28, 0.82, 8);
+    const planterGeo = new THREE.BoxGeometry(1.2, 0.55, 1.2);
+    const shrubGeo = new THREE.SphereGeometry(0.62, 8, 8);
+    const cactusGeo = new THREE.CylinderGeometry(0.24, 0.28, 2.2, 8);
+    const cargoGeo = new THREE.BoxGeometry(6.0, 2.6, 2.4);
+
+    let count = 0;
+    const maxItems = 300;
+    const centers = Array.isArray(this.blockCenters) ? this.blockCenters : [];
+
+    for (let i = 0; i < centers.length && count < maxItems; i += 2) {
+      const b = centers[i];
+      if (!b) continue;
+
+      const bench = new THREE.Mesh(benchGeo, benchMat);
+      bench.position.set(b.x - 5.5, 0.28, b.z + 9.5);
+      const pole = new THREE.Mesh(poleGeo, metalMat);
+      pole.position.set(b.x + 6.5, 2.2, b.z + 9.5);
+      const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+      bulb.position.set(b.x + 6.5, 4.4, b.z + 9.5);
+      const bin = new THREE.Mesh(binGeo, binMat);
+      bin.position.set(b.x + 4.8, 0.44, b.z + 9.5);
+      this.cityGroup.add(bench, pole, bulb, bin);
+      count += 4;
+
+      if (i % 6 === 0 && count < maxItems) {
+        const planter = new THREE.Mesh(planterGeo, planterMat);
+        planter.position.set(b.x - 8.5, 0.3, b.z - 6.5);
+        const shrub = new THREE.Mesh(shrubGeo, leafMat);
+        shrub.position.set(b.x - 8.5, 0.9, b.z - 6.5);
+        this.cityGroup.add(planter, shrub);
+        count += 2;
+      }
+
+      if (i % 10 === 0 && count < maxItems) {
+        const cactus = new THREE.Mesh(cactusGeo, cactusMat);
+        cactus.position.set(b.x + 8.5, 1.15, b.z - 7.5);
+        this.cityGroup.add(cactus);
+        count += 1;
+      }
+
+      if (i % 12 === 0 && count < maxItems) {
+        const container = new THREE.Mesh(cargoGeo, cargoMat);
+        container.position.set(b.x, 1.35, b.z - 9.2);
+        container.rotation.y = (i % 24 === 0) ? 0 : Math.PI * 0.5;
+        this.cityGroup.add(container);
+        count += 1;
+      }
+    }
+  }
 
   _clearRoadColliders() {
     const half = (WORLD_CFG.roadWidth || 14) * 0.5 + 0.5;

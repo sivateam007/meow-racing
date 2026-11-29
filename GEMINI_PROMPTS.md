@@ -543,6 +543,30 @@ and chase, wanted level rises, gun/garage panels close cleanly, minimap follows 
 
 ---
 
+## Step 23 — Professional city districts and surfaces
+
+> LABEL PATCH 1 — config.js — `blocksPerSide: 20`, `fogDensity: 0.0012`,
+> skyline 650–850 (outside city).
+>
+> LABEL PATCH 2 — world.js — REPLACE facade palettes with realistic architectural tones
+> (concrete, brick, sandstone, limestone, glass, terracotta, charcoal, olive, teal, cream).
+>
+> LABEL PATCH 3 — world.js — REPLACEMENT for the main building block loop: district-aware
+> layouts (downtown glass towers, mid-rise brick/limestone, suburban houses with gabled roofs,
+> industrial warehouses) with varied heights/widths and valid colliders.
+>
+> LABEL PATCH 4 — world.js — ADD `_buildProfessionalRoads()`: asphalt texture, centre/edge
+> lines, stop lines, zebra crosswalks, manholes, curbs, arrows.
+>
+> LABEL PATCH 5 — world.js — ADD `_buildStreetFurniture()`: benches, bus stops, bollards,
+> signs, lamps, bins, planters, shrubs, cacti, cargo containers.
+>
+> LABEL PATCH 6 — css/style.css — cinematic grading and vignette.
+
+**Acceptance:** 20x20 city, realistic facades, enhanced roads, street furniture, zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

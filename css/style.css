@@ -1534,3 +1534,17 @@ body[data-layout="right"] .drive-pod-left {
   .steer-dial { width: 96px; height: 96px; }
   .steer-knob { width: 38px; height: 38px; margin-left:-19px; margin-top:-19px; }
 }
+/* === REALISM GRADING 2 === */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+  background: radial-gradient(circle at center, rgba(186, 230, 253, 0.03) 52%, rgba(28, 18, 12, 0.34) 100%);
+}
+
+canvas,
+#game-canvas {
+  filter: saturate(0.92) contrast(1.04) brightness(0.99);
+}
