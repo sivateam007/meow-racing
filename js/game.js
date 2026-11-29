@@ -60,7 +60,8 @@ export class Game {
       gas: false,
       brake: false,
       nos: false,
-      flyThrottle: false
+      flyThrottle: false,
+      footSteer: 0
     };
 
     this._initScene();
@@ -209,6 +210,7 @@ export class Game {
       this.touchInput.brake = false;
       this.touchInput.nos = false;
       this.touchInput.flyThrottle = false;
+      this.touchInput.footSteer = 0;
     });
 
     const touchMap = [
@@ -493,6 +495,51 @@ export class Game {
       steerDial.addEventListener('pointercancel', () => {
         steerDial.classList.remove('active');
         resetDial();
+      });
+    }
+
+    const footDial = document.getElementById('foot-dial');
+    const footKnob = document.getElementById('foot-knob');
+    if (footDial) {
+      let activePointerId = null;
+      const updateFootDial = (clientX, clientY) => {
+        const rect = footDial.getBoundingClientRect();
+        const width = Math.max(1, rect.width);
+        const height = Math.max(1, rect.height);
+        const nx = clamp((clientX - rect.left) / width * 2 - 1, -1, 1);
+        const ny = clamp((clientY - rect.top) / height * 2 - 1, -1, 1);
+        this.touchInput.footSteer = nx;
+        if (footKnob) {
+          footKnob.style.transform = `translate(calc(-50% + ${nx * 40}%), calc(-50% + ${ny * 40}%))`;
+        }
+      };
+      const resetFootDial = () => {
+        activePointerId = null;
+        this.touchInput.footSteer = 0;
+        if (footKnob) footKnob.style.transform = 'translate(-50%, -50%)';
+      };
+      footDial.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        activePointerId = e.pointerId;
+        try { footDial.setPointerCapture(e.pointerId); } catch (_) {}
+        footDial.classList.add('active');
+        updateFootDial(e.clientX, e.clientY);
+      });
+      footDial.addEventListener('pointermove', (e) => {
+        if (activePointerId !== e.pointerId) return;
+        e.preventDefault();
+        updateFootDial(e.clientX, e.clientY);
+      });
+      footDial.addEventListener('pointerup', (e) => {
+        if (activePointerId !== e.pointerId) return;
+        e.preventDefault();
+        footDial.classList.remove('active');
+        resetFootDial();
+      });
+      footDial.addEventListener('pointercancel', () => {
+        footDial.classList.remove('active');
+        resetFootDial();
       });
     }
 
@@ -1998,11 +2045,12 @@ _updateFoot(dt = 0, input = {}) {
   const safeDt = Math.min(Math.max(dt, 0), 0.05);
   this._fireCooldown = Math.max(0, (this._fireCooldown || 0) - safeDt);
 
-  const steerRaw = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+  const touchSteer = (typeof this.touchInput.footSteer === 'number') ? this.touchInput.footSteer : 0;
+  const steerRaw = (input.left ? 1 : 0) - (input.right ? 1 : 0) + touchSteer;
   const steerVal = Math.abs(steerRaw) > 0
     ? steerRaw
     : (typeof input.steer === 'number' && Math.abs(input.steer) > 0.02 ? -input.steer : 0);
-  this.player.heading += steerVal * 2.8 * safeDt;
+  this.player.heading += clamp(steerVal, -1, 1) * 2.8 * safeDt;
 
   const moveDir = (input.forward ? 1 : 0) - (input.backward ? 1 : 0);
   const walkSpeed = input.nos ? 11.5 : 6.2;
@@ -2466,6 +2514,10 @@ _updateEnemies(dt = 0) {
       speedBtn.setAttribute('aria-label', `Speed level ${idx + 1}: ${SPEED_LEVELS[idx].label}`);
     }
 
+    const footDial = document.getElementById('foot-dial');
+    if (footDial) {
+      footDial.classList.toggle('hidden', !this.onFoot);
+    }
     if (typeof this._updateVehicleButtons === 'function') this._updateVehicleButtons();
     const nitroEl = document.getElementById('hud-nitro');
     if (nitroEl) {

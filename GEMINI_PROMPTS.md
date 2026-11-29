@@ -567,6 +567,25 @@ and chase, wanted level rises, gun/garage panels close cleanly, minimap follows 
 
 ---
 
+## Step 24 — Circular foot control and improved on-foot player mesh
+
+> LABEL PATCH 1 — index.html — REPLACE the on-foot left/right buttons with a
+> circular `#foot-dial` containing `#foot-knob`.
+>
+> LABEL PATCH 2 — game.js — ADD pointerdown/move/up binding for the dial, mapping
+> horizontal drag to `this.touchInput.footSteer`; toggle dial visibility by `this.onFoot`.
+>
+> LABEL PATCH 3 — game.js — USE `footSteer` in `_updateFoot()` steering, clamped.
+>
+> LABEL PATCH 4 — game.js — REPLACE `_ensurePlayerMesh()` with a detailed on-foot
+> character: torso, belt, backpack, head, hair, nose, arms/hands, legs/shoes, plus
+> walk-cycle animation in `_updateFoot()`.
+
+**Acceptance:** on-foot player has visible arms/legs and walks with animation; circular
+dial steers on touch; dial hides when driving; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

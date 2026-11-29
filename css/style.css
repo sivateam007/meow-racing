@@ -1548,3 +1548,9 @@ canvas,
 #game-canvas {
   filter: saturate(0.92) contrast(1.04) brightness(0.99);
 }
+
+/* === FOOT DIAL === */
+.foot-dial { position: relative; width: 118px; height: 118px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, rgba(249,115,22,.22), rgba(15,23,42,.78)); border: 2px solid rgba(249,115,22,.45); backdrop-filter: blur(10px); box-shadow: 0 10px 24px rgba(0,0,0,.45), inset 0 0 18px rgba(249,115,22,.18); pointer-events: auto; touch-action: none; }
+.foot-knob { position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; margin-left: -22px; margin-top: -22px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fdba74, #f97316 60%, #7c2d12); border: 2px solid rgba(255,255,255,.7); transform: translate(-50%, -50%); }
+.foot-dial.active .foot-knob { box-shadow: 0 8px 22px rgba(249,115,22,.8); }
+.foot-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 9px; font-weight: 900; letter-spacing: .12em; color: rgba(254,215,170,.7); pointer-events: none; }
