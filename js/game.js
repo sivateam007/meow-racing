@@ -382,6 +382,16 @@ export class Game {
       });
     }
 
+    document.querySelectorAll('[data-close]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const id = btn.getAttribute('data-close');
+        const panel = id ? document.getElementById(id) : null;
+        if (panel) panel.classList.add('hidden');
+      });
+    });
+
     const fireBtn = document.getElementById('touch-fire');
     if (fireBtn) {
       fireBtn.addEventListener('click', (e) => {
@@ -1921,6 +1931,9 @@ _updateFoot(dt = 0, input = {}) {
 
 _shoot() {
   if (!this.onFoot || this.state !== 'play' || this.paused) return;
+  if (typeof SURVIVAL !== 'undefined') {
+    this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.12);
+  }
   if ((this._fireCooldown || 0) > 0) return;
 
   const wKey = this.weapon || 'fists';
@@ -1963,44 +1976,57 @@ _shoot() {
 }
 
   _spawnEnemies(count = 5) {
-  if (!this.scene || typeof THREE === 'undefined') return;
-  const baseCfg = typeof ENEMIES !== 'undefined' ? ENEMIES : { health: 60, damage: 8, speed: 3.2, attackRange: 10 };
-  const spawnCount = Math.max(1, count || baseCfg.spawnCount || 5);
-  const centers = (this.world && Array.isArray(this.world.blockCenters) && this.world.blockCenters.length > 0)
-    ? this.world.blockCenters
-    : [{ x: 24, z: 24 }, { x: -24, z: 36 }, { x: 48, z: -24 }];
+    if (!this.scene || typeof THREE === 'undefined') return;
+    const baseCfg = typeof ENEMIES !== 'undefined' ? ENEMIES : { health: 60, damage: 8, speed: 3.2, attackRange: 10, spawnCount: 5, respawnSec: 20 };
+    const spawnCount = Math.max(1, Math.min(6, count || baseCfg.spawnCount || 5));
+    const p = this.onFoot && this.player ? this.player : (this.car && typeof this.car.getPosition === 'function' ? this.car.getPosition() : { x: 0, z: 0 });
+    const col = this.world && Array.isArray(this.world.colliders) ? this.world.colliders : [];
 
-  for (let i = 0; i < spawnCount; i++) {
-    const b = centers[(i * 7 + 3) % centers.length];
-    const group = new THREE.Group();
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(0.56, 0.75, 0.32),
-      new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.65 })
-    );
-    body.position.y = 1.05;
-    body.castShadow = true;
+    for (let i = 0; i < spawnCount; i++) {
+      let x = (p.x || 0) + 24;
+      let z = (p.z || 0) + 12;
+      for (let t = 0; t < 16; t++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 18 + Math.random() * 30;
+        const cx = (p.x || 0) + Math.cos(a) * r;
+        const cz = (p.z || 0) + Math.sin(a) * r;
+        let blocked = false;
+        for (let cIdx = 0; cIdx < col.length; cIdx++) {
+          const cc = col[cIdx];
+          if (!cc) continue;
+          const wdt = Math.abs((cc.maxX || 0) - (cc.minX || 0));
+          const dep = Math.abs((cc.maxZ || 0) - (cc.minZ || 0));
+          if (wdt < 3 && dep < 3) continue;
+          if (cx > (cc.minX || 0) - 0.6 && cx < (cc.maxX || 0) + 0.6 &&
+              cz > (cc.minZ || 0) - 0.6 && cz < (cc.maxZ || 0) + 0.6) {
+            blocked = true;
+            break;
+          }
+        }
+        if (!blocked) { x = cx; z = cz; break; }
+      }
 
-    const head = new THREE.Mesh(
-      new THREE.SphereGeometry(0.22, 10, 10),
-      new THREE.MeshStandardMaterial({ color: 0xe0ac69, roughness: 0.7 })
-    );
-    head.position.y = 1.62;
-    head.castShadow = true;
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(0.56, 0.75, 0.32),
+        new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.65 })
+      );
+      body.position.y = 1.05;
+      body.castShadow = true;
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 10, 10),
+        new THREE.MeshStandardMaterial({ color: 0xe0ac69, roughness: 0.7 })
+      );
+      head.position.y = 1.62;
+      head.castShadow = true;
+      group.add(body, head);
+      group.position.set(x, 0, z);
+      if (this.scene) this.scene.add(group);
 
-    group.add(body, head);
-    group.position.set(b.x || 0, 0, b.z || 0);
-    this.scene.add(group);
-
-    this.enemies.push({
-      x: b.x || 0,
-      z: b.z || 0,
-      hp: baseCfg.health || 60,
-      alive: true,
-      attackCooldown: 0,
-      mesh: group
-    });
+      this.enemies.push({ x, z, hp: baseCfg.health || 60, alive: true, attackCooldown: 0, mesh: group });
+    }
   }
-}
+
 
 _damageEnemy(index, dmg = 10) {
   const en = Array.isArray(this.enemies) ? this.enemies[index] : null;
@@ -2018,6 +2044,7 @@ _killEnemy(index) {
   en.hp = 0;
   if (en.mesh) en.mesh.visible = false;
   this.combatKills = (this.combatKills || 0) + 1;
+  if (typeof SURVIVAL !== 'undefined') this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.05);
   if (this.activeMission && this.activeMission.def && this.activeMission.def.type === 'combat') {
     this.activeMission.progress = this.combatKills;
     if (this.activeMission.progress >= (this.activeMission.target || 5)) {
@@ -2067,6 +2094,7 @@ _updateEnemies(dt = 0) {
       en.attackCooldown = 1.1;
       this.health = Math.max(0, (typeof this.health === 'number' ? this.health : 100) - (cfg.damage || 8));
       if (this.player) this.player.health = this.health;
+      if (typeof SURVIVAL !== 'undefined') this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.25);
       if (typeof this._updateHud === 'function') this._updateHud();
     }
   }
@@ -2448,8 +2476,9 @@ _updateMinimap() {
     const span = (typeof WORLD_CFG !== 'undefined' && WORLD_CFG.gridSpan) ? WORLD_CFG.gridSpan : 1100;
     const halfSpan = span * 0.5;
 
-    const carPos = this.car && typeof this.car.getPosition === 'function'
-      ? this.car.getPosition() : { x: 0, z: 0 };
+    const carPos = this.onFoot && this.player
+      ? { x: this.player.x, z: this.player.z }
+      : (this.car && typeof this.car.getPosition === 'function' ? this.car.getPosition() : { x: 0, z: 0 });
     const outsideCity = Math.abs(carPos.x || 0) > halfSpan || Math.abs(carPos.z || 0) > halfSpan;
     const viewSpan = outsideCity ? 420 : span;
     const viewX = outsideCity ? (carPos.x || 0) : 0;

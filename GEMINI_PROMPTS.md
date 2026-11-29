@@ -527,6 +527,22 @@ buttons below pedals clear of HUD, zero console errors.
 
 ---
 
+## Step 22 — Phase 2 polish: on-foot, enemies, stores and wanted escalation
+
+> LABEL PATCH 1 — game.js — fix `_enterFoot()` to use `this.car.getPosition()` world coords.
+> LABEL PATCH 2 — game.js — fix `_exitFoot()` to set `this.car.group` world position/heading.
+> LABEL PATCH 3 — game.js — fix `_updateFoot()` collider check to use AABB `minX/maxX/minZ/maxZ`.
+> LABEL PATCH 4 — game.js — spawn enemies near the player with collider avoidance.
+> LABEL PATCH 5 — game.js — add close buttons to gun/garage panels and bind them.
+> LABEL PATCH 6 — game.js — wanted escalation when shooting and when enemies attack; police spawn via `World.update()`.
+> LABEL PATCH 7 — game.js — HUD weapon chip and minimap player marker when on foot.
+> LABEL PATCH 8 — css/style.css — side-panel styling and close buttons.
+
+**Acceptance:** enter/exit vehicle works, on-foot movement and shooting work, enemies spawn nearby
+and chase, wanted level rises, gun/garage panels close cleanly, minimap follows on-foot player.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
