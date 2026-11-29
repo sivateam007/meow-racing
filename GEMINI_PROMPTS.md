@@ -1357,6 +1357,24 @@ heading moved x −14.5 / z +43.8, exactly along the nose; zero console errors.
 
 ---
 
+## Step 63 — Air shop, helicopter building avoidance and air jobs
+
+User asked to open AIR in the shop, stop helicopters flying inside buildings/flyovers, and allow
+taxi/pizza jobs from the air.
+
+- Shop AIR tab and all 3 air vehicles are now visible/selectable; selecting one enters flight mode.
+- `_flightBlocked(x,z,alt)` checks normalized world colliders (both `{minX,...}` and
+  `{x,halfW,...}` formats) and elevated surfaces. Below a collider's height (+2) or a deck's top
+  (+2.5), movement is cancelled and forward speed dampened; above it, flight passes freely.
+- Takeoff toast now confirms taxi and pizza jobs work from the air; taxi/pizza logic already used
+  x/z only, so both remain active in flight mode.
+
+**Acceptance:** AIR tab and helicopter button visible; selecting helicopter set flight mode; low-altitude
+flight stopped at x −571.4 before building minX −568.8, high-altitude flight passed through to −544.8;
+taxi + pizza active while flying; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

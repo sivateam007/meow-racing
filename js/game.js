@@ -2236,7 +2236,7 @@ _clearFlightMissionMarker() {
       if (this.car && this.car.chassis && this.car.chassis.position) {
         this.car.chassis.position.y = this.flightAltitude;
       }
-      if (typeof this._toast === 'function') this._toast('TAKEOFF - GAS FORWARD / REV BACK', 1800);
+      if (typeof this._toast === 'function') this._toast('AIR MODE - TAXI & PIZZA JOBS WORK FROM SKY', 2200);
     } else {
       this.flightAltitude = 0;
       this._flightVel = 0;
@@ -2252,6 +2252,38 @@ _clearFlightMissionMarker() {
     this._updateHud();
   }
 
+
+  _flightBlocked(x, z, alt) {
+    if (!this.world) return false;
+    const cols = typeof this.world.getColliders === 'function'
+      ? this.world.getColliders() : (this.world.colliders || []);
+    for (const c of cols) {
+      if (!c) continue;
+      let minX, maxX, minZ, maxZ;
+      if (typeof c.minX === 'number' && typeof c.maxX === 'number') {
+        minX = c.minX; maxX = c.maxX; minZ = c.minZ; maxZ = c.maxZ;
+      } else if (typeof c.x === 'number' && typeof c.halfW === 'number') {
+        minX = c.x - c.halfW; maxX = c.x + c.halfW;
+        minZ = c.z - c.halfD; maxZ = c.z + c.halfD;
+      } else continue;
+      const height = typeof c.height === 'number' ? c.height : 26;
+      if (alt >= height + 2) continue;
+      if (x > minX - 2 && x < maxX + 2 && z > minZ - 2 && z < maxZ + 2) return true;
+    }
+    const surfaces = this.world.elevatedSurfaces || [];
+    for (const s of surfaces) {
+      if (!s) continue;
+      const top = Math.max(s.y0 || 0, s.y1 || 0);
+      if (alt >= top + 2.5) continue;
+      const dx = s.bx - s.ax;
+      const dz = s.bz - s.az;
+      const len2 = dx * dx + dz * dz;
+      if (len2 < 0.001) continue;
+      const t = clamp(((x - s.ax) * dx + (z - s.az) * dz) / len2, 0, 1);
+      if (Math.hypot(x - (s.ax + dx * t), z - (s.az + dz * t)) < (s.width || 14) * 0.5 + 3) return true;
+    }
+    return false;
+  }
 
 _updateFlight(dt = 0, input = {}) {
     if (!this.flightMode || !this.car || this.state !== 'play' || this.paused) return;
@@ -2286,13 +2318,24 @@ _updateFlight(dt = 0, input = {}) {
 
     const heading = this.car.heading || 0;
     const groupPos = this.car.group && this.car.group.position ? this.car.group.position : null;
+    const stepX = -Math.sin(heading) * this._flightVel * safeDt;
+    const stepZ = -Math.cos(heading) * this._flightVel * safeDt;
+    const alt = this.flightAltitude || 0;
     if (groupPos) {
-      groupPos.x -= Math.sin(heading) * this._flightVel * safeDt;
-      groupPos.z -= Math.cos(heading) * this._flightVel * safeDt;
+      if (!this._flightBlocked(groupPos.x + stepX, groupPos.z + stepZ, alt)) {
+        groupPos.x += stepX;
+        groupPos.z += stepZ;
+      } else {
+        this._flightVel *= 0.4;
+      }
       this.car.group.rotation.y = heading;
     } else {
-      chassis.position.x -= Math.sin(heading) * this._flightVel * safeDt;
-      chassis.position.z -= Math.cos(heading) * this._flightVel * safeDt;
+      if (!this._flightBlocked(chassis.position.x + stepX, chassis.position.z + stepZ, alt)) {
+        chassis.position.x += stepX;
+        chassis.position.z += stepZ;
+      } else {
+        this._flightVel *= 0.4;
+      }
     }
 
         const rates = Array.isArray(cfg.throttleRates) ? cfg.throttleRates : [0, 0.35, 0.7, 1];
