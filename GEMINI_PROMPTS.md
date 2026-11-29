@@ -1323,6 +1323,23 @@ forward at heading 0 moved z 0→−63.2; FLY toggle reset group/chassis y to 0;
 
 ---
 
+## Step 61 — Chopper centering, remove UP/DOWN buttons, stop stationary slide
+
+User asked the chopper to align to centre when turning, to keep only the FLY button (no UP/DOWN),
+and reported parked/stopped vehicles sliding sideways.
+
+- Removed `touch-up` / `touch-down` buttons from HTML, `touchMap` and `heliIds`; keyboard Space/Q
+  still control climb/descend.
+- `_updateCamera()` uses a much faster lerp (16 vs 8.5) while flying, so the chase camera re-centres
+  behind the nose immediately after turning; existing bank auto-level remains.
+- `_updateTraffic()` only lerps a car toward its lane when `currentSpeed > 0.4`, so stopped cars no
+  longer drift sideways.
+
+**Acceptance:** UP/DOWN elements absent, FLY still present; stopped traffic x 120.197→120.2 (no
+drift); camera after heading π/2 sat exactly at expected (10.2, 0) behind the nose; zero errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

@@ -295,8 +295,6 @@ export class Game {
       { id: 'touch-gas', key: 'gas' },
       { id: 'touch-brake', key: 'brake' },
       { id: 'touch-nos', key: 'nos' },
-      { id: 'touch-up', key: 'flyUp' },
-      { id: 'touch-down', key: 'flyDown' }
     ];
 
     for (const item of touchMap) {
@@ -1331,7 +1329,7 @@ _onCrash(worldPos) {
     const desiredY = pos.y + offY;
     const desiredZ = pos.z - offX * sinH + offZ * cosH;
 
-    const lerpFactor = Math.min(1, dt * CAR_CFG.cameraLerp);
+    const lerpFactor = Math.min(1, dt * (this.flightMode ? 16 : CAR_CFG.cameraLerp));
     this.camera.position.x += (desiredX - this.camera.position.x) * lerpFactor;
     this.camera.position.y += (desiredY - this.camera.position.y) * lerpFactor;
     this.camera.position.z += (desiredZ - this.camera.position.z) * lerpFactor;
@@ -2210,12 +2208,11 @@ _clearFlightMissionMarker() {
       }
     }
 
-    const heliIds = ['touch-fly', 'flight-hud', 'touch-up', 'touch-down'];
+    const heliIds = ['touch-fly', 'flight-hud'];
     for (let i = 0; i < heliIds.length; i++) {
       const el = document.getElementById(heliIds[i]);
       if (!el) continue;
-      const liftOnly = el.id === 'touch-up' || el.id === 'touch-down';
-      el.classList.toggle('hidden', liftOnly ? !(isHeli && this.flightMode) : !isHeli);
+      el.classList.toggle('hidden', !isHeli);
     }
 
     const steerGroup = document.getElementById('steer-buttons');

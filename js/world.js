@@ -3642,12 +3642,13 @@ _respawnPedestrian(ped, playerPos, initial = false) {
       }
 
       const step = agent.currentSpeed * dt;
+      const moving = agent.currentSpeed > 0.4;
       if (agent.axis === 'z') {
         pos.z += agent.dir * step;
-        pos.x = lerp(pos.x, agent.laneCoord, Math.min(1, dt * 8));
+        if (moving) pos.x = lerp(pos.x, agent.laneCoord, Math.min(1, dt * 8));
       } else {
         pos.x += agent.dir * step;
-        pos.z = lerp(pos.z, agent.laneCoord, Math.min(1, dt * 8));
+        if (moving) pos.z = lerp(pos.z, agent.laneCoord, Math.min(1, dt * 8));
       }
 
       agent.group.rotation.y = agent.heading;
