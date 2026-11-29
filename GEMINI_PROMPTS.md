@@ -858,6 +858,27 @@ chase missions; pedestrian dialogue; dynamic billboards; controller/gamepad mapp
 
 ---
 
+## Step 37 — Taxi upgrades, pursuit chases, ped dialogue, billboards, gamepad
+
+User picked ideas 2, 3, 4, 5 and 6.
+
+- **Taxi meter upgrades:** new shop button `data-upgrade=taxi` costs $400 per level; fares get
+  +15% per level plus a 20% night bonus; HUD shows `TAXI ... LVn`; saved in `CityStorage`.
+- **Pursuit missions:** `c1_police_chase`, `c2_high_speed_escape`, `c3_city_siege` — survive
+  under wanted 3/4/5 for 60/85/110 s; wanted is cleared on success.
+- **Pedestrian dialogue:** `world.showPedSpeech(ped,text)` draws a canvas sprite bubble above a
+  ped; horn and periodic nearby chatter trigger phrases; `_updateSpeech()` disposes sprites.
+- **Dynamic billboards:** 8 roadside canvas-textured boards cycle six messages every 3 s via
+  `_buildDynamicBillboards()` / `_updateBillboards()`.
+- **Gamepad mapping:** `navigator.getGamepads()` polling maps left stick to L/R, RT/LT to
+  gas/brake, RB to NOS; A/B/X/Y/A+buttons handle FOOT/FIRE/HORN/RIDE/PAUSE with edge detection.
+
+**Acceptance:** meter upgrade 6210→5810 coins and LV1; pursuit started wanted 3 / target 60 s;
+8 billboards advanced their message index after 3.1 s; speech sprite added and removed after 3 s;
+simulated gamepad axes/buttons produced correct `padInput`; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

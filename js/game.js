@@ -33,6 +33,7 @@ export class Game {
     this.controlLayout = this.profile.layout || 'compact';
     this.speedLevel = this.profile.speedLevel ?? 1;
     this.faresCompleted = this.profile.faresCompleted || 0;
+    this.taxiLevel = this.profile.taxiLevel || 0;
     this.activeMission = null;
     this.throttleLevel = 0;
     this.onFoot = false;
@@ -60,6 +61,8 @@ export class Game {
 
     this.keys = new Set();
     this.audio = new AudioManager();
+    this.padInput = { left: false, right: false, gas: false, brake: false, nos: false };
+    this._padPrev = {};
     this.touchInput = {
       left: false,
       right: false,
@@ -195,6 +198,16 @@ export class Game {
         if (this.world && typeof this.world.scatterPeds === 'function' && this.car) {
           const p = this.car.getPosition ? this.car.getPosition() : { x: 0, z: 0 };
           this.world.scatterPeds(p.x, p.z, 18, 2.8);
+          let near = null;
+          let bestD = 12;
+          for (const ped of (this.world.pedPool || [])) {
+            if (!ped || !ped.root || ped.waiting || ped.boarding) continue;
+            const d = Math.hypot(ped.root.position.x - p.x, ped.root.position.z - p.z);
+            if (d < bestD) { bestD = d; near = ped; }
+          }
+          if (near && typeof this.world.showPedSpeech === 'function') {
+            this.world.showPedSpeech(near, 'WATCH OUT!');
+          }
         }
       } else if (e.code === 'KeyT') {
         this.taxiMode = !this.taxiMode;
@@ -355,6 +368,26 @@ export class Game {
     });
 
 
+
+    document.querySelectorAll('[data-upgrade]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const kind = btn.getAttribute('data-upgrade');
+        if (kind !== 'taxi') return;
+        const cost = 400 * ((this.taxiLevel || 0) + 1);
+        if ((this.coins || 0) < cost) {
+          if (typeof this._toast === 'function') this._toast(`NEED $${cost} FOR METER UPGRADE`, 1500);
+          return;
+        }
+        this.coins -= cost;
+        this.taxiLevel = (this.taxiLevel || 0) + 1;
+        if (typeof CityStorage.save === 'function') CityStorage.save({ taxiLevel: this.taxiLevel, coins: this.coins });
+        btn.textContent = `UPGRADE METER - $${400 * (this.taxiLevel + 1)}`;
+        if (typeof this._toast === 'function') this._toast(`TAXI METER LV ${this.taxiLevel} - FARES +15%`, 1800);
+        this._updateHud();
+      });
+    });
 
     document.querySelectorAll('[data-part]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
@@ -796,14 +829,48 @@ export class Game {
     });
   }
 
+  _pollGamepad() {
+    const pi = this.padInput;
+    if (!navigator.getGamepads) {
+      for (const k in pi) pi[k] = false;
+      return;
+    }
+    const pads = navigator.getGamepads();
+    let gp = null;
+    for (const p of (pads || [])) { if (p && p.connected) { gp = p; break; } }
+    if (!gp) {
+      for (const k in pi) pi[k] = false;
+      this._padPrev = {};
+      return;
+    }
+    const ax = gp.axes[0] || 0;
+    const ay = gp.axes[1] || 0;
+    pi.left = ax < -0.35;
+    pi.right = ax > 0.35;
+    pi.gas = Boolean(gp.buttons[7] && gp.buttons[7].pressed) || ay < -0.4;
+    pi.brake = Boolean(gp.buttons[6] && gp.buttons[6].pressed) || ay > 0.4;
+    pi.nos = Boolean(gp.buttons[5] && gp.buttons[5].pressed);
+    const pressed = (i) => Boolean(gp.buttons[i] && gp.buttons[i].pressed);
+    const edge = (name, on, fn) => {
+      if (on && !this._padPrev[name]) fn();
+      this._padPrev[name] = on;
+    };
+    edge('foot', pressed(0), () => { const b = document.getElementById('touch-foot'); if (b) b.click(); });
+    edge('fire', pressed(1), () => { const b = document.getElementById('touch-fire'); if (b) b.click(); });
+    edge('horn', pressed(2), () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyH', bubbles: true })));
+    edge('ride', pressed(3), () => this._tryRide());
+    edge('pause', pressed(9), () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP', bubbles: true })));
+  }
+
   _readInput() {
     const hasCode = (list) => Array.isArray(list) && list.some((code) => this.keys.has(code));
 
-    const forward = hasCode(INPUT.forward) || this.touchInput.gas;
-    const backward = hasCode(INPUT.backward) || this.touchInput.brake;
-    const left = hasCode(INPUT.left) || this.touchInput.left;
-    const right = hasCode(INPUT.right) || this.touchInput.right;
-    const nos = hasCode(INPUT.nos) || this.touchInput.nos;
+    const pad = this.padInput || {};
+    const forward = hasCode(INPUT.forward) || this.touchInput.gas || pad.gas;
+    const backward = hasCode(INPUT.backward) || this.touchInput.brake || pad.brake;
+    const left = hasCode(INPUT.left) || this.touchInput.left || pad.left;
+    const right = hasCode(INPUT.right) || this.touchInput.right || pad.right;
+    const nos = hasCode(INPUT.nos) || this.touchInput.nos || pad.nos;
 
     return {
       forward,
@@ -2625,7 +2692,7 @@ _updateEnemies(dt = 0) {
         ? (def.target || 300)
         : def.type === 'taxi'
           ? (def.fareCount || 1)
-          : def.type === 'survive'
+          : (def.type === 'survive' || def.type === 'pursuit')
             ? (def.timeLimit || 45)
             : totalCheckpoints,
       timeLeft: def.timeLimit || null,
@@ -2636,6 +2703,11 @@ _updateEnemies(dt = 0) {
       checkpointTarget: pt,
       marker
     };
+
+    if (def.type === 'pursuit') {
+      this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + (def.wanted || 3));
+      if (typeof this._toast === 'function') this._toast('PURSUIT: SURVIVE THE CHASE', 1900);
+    }
 
     if (typeof CityStorage !== 'undefined' && CityStorage.save) {
       CityStorage.save({ activeMission: def.id });
@@ -2694,7 +2766,7 @@ _updateEnemies(dt = 0) {
         mState.lastFareCount = curFares;
         mState.lastFares = this.taxiEarnings || 0;
       }
-    } else if (def.type === 'survive') {
+    } else if (def.type === 'survive' || def.type === 'pursuit') {
       if (typeof this._lastCrashTime === 'number' && (this.elapsedTime || 0) - this._lastCrashTime < 0.25) {
         mState.progress = 0;
       } else {
@@ -2799,6 +2871,7 @@ _updateEnemies(dt = 0) {
       this.coins = (this.coins || 0) + reward;
     }
 
+    if (def.type === 'pursuit') this.wanted = 0;
     this.activeMission = null;
     if (typeof this._toast === 'function') {
       this._toast(`MISSION COMPLETE +${reward} • +${xpGain}XP`, 2200);
@@ -2980,8 +3053,8 @@ _updateEnemies(dt = 0) {
         taxiEl.classList.remove('active');
       } else {
         taxiEl.textContent = this.taxiPassenger
-          ? `TAXI: FARE • $${earned}`
-          : `TAXI: ON • $${earned}`;
+          ? `TAXI: FARE • $${earned} • LV${this.taxiLevel || 0}`
+          : `TAXI: ON • $${earned} • LV${this.taxiLevel || 0}`;
         taxiEl.classList.add('active');
       }
     }
@@ -3233,6 +3306,7 @@ _updateMinimap() {
     const rawDt = (now - this.lastTime) / 1000;
     this.lastTime = now;
     const dt = clamp(rawDt, 0.001, 0.05);
+    this._pollGamepad();
 
     const input = this.state === 'play'
       ? this._readInput()
@@ -3338,7 +3412,9 @@ _updateMinimap() {
             this.taxiTarget.x - (this.taxiPickupPos ? this.taxiPickupPos.x : pPos.x),
             this.taxiTarget.z - (this.taxiPickupPos ? this.taxiPickupPos.z : pPos.z)
           );
-          const fare = Math.round((TAXI.fareBase || 35) + tripDist * (TAXI.farePerMeter || 0.5));
+          const meterBonus = 1 + (this.taxiLevel || 0) * 0.15;
+          const nightBonus = (this.world && typeof this.world.lightPhase === 'number' && this.world.lightPhase > 0.5) ? 1.2 : 1;
+          const fare = Math.round(((TAXI.fareBase || 35) + tripDist * (TAXI.farePerMeter || 0.5)) * meterBonus * nightBonus);
           this.taxiEarnings = (this.taxiEarnings || 0) + fare;
           if (typeof this._endFare === 'function') this._endFare(fare);
           else {
@@ -3376,6 +3452,23 @@ _updateMinimap() {
       wanted: this.wanted || 0,
       type: this.currentVehicle || ''
     });
+
+    this._pedChatTimer = (this._pedChatTimer || 0) + dt;
+    if (this._pedChatTimer > 6 && this.world && typeof this.world.showPedSpeech === 'function' && this.state === 'play') {
+      this._pedChatTimer = 0;
+      const p = this.onFoot && this.player ? this.player : this.car.getPosition();
+      let near = null;
+      let bestD = 9;
+      for (const ped of (this.world.pedPool || [])) {
+        if (!ped || !ped.root || ped.waiting || ped.boarding) continue;
+        const d = Math.hypot(ped.root.position.x - p.x, ped.root.position.z - p.z);
+        if (d < bestD) { bestD = d; near = ped; }
+      }
+      if (near) {
+        const lines = ['NICE RIDE!', 'TAXI!', 'HELLO!', 'SLOW DOWN!', 'MEOW!'];
+        this.world.showPedSpeech(near, lines[Math.floor(Math.random() * lines.length)]);
+      }
+    }
 
     this._updateCamera(dt);
     if (this.flightMode && typeof this._updateFlight === 'function') {

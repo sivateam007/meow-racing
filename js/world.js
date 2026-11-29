@@ -400,6 +400,7 @@ const palettes = [
     this._decorateBuildings();
     this._addStreetDetails();
     this._buildStreetFurniture();
+    this._buildDynamicBillboards();
     this._buildRoadDetails();
     this._enhanceRoads();
     this._applySurfaceMaterials();
@@ -1507,6 +1508,57 @@ _buildGarage() {
   }
 }
 
+  _buildDynamicBillboards() {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    this.billboards = [];
+    this._billboardMessages = ['MEOW CITY', 'FREE VEHICLES', 'TAXI - PRESS T', 'PIZZA HOT', 'NIGHT DRIVE', 'SHOP OPEN'];
+    const streets = Array.isArray(this.streetCoords) && this.streetCoords.length ? this.streetCoords : [0];
+    for (let i = 0; i < 8; i++) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      const tex = new THREE.CanvasTexture(canvas);
+      const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.2), mat);
+      const s = streets[(i * 3 + 2) % streets.length];
+      const along = s + 26 + (i % 2) * 30;
+      const side = i % 2 ? -1 : 1;
+      mesh.position.set(along, 6 + (i % 3) * 2.4, s + side * (WORLD_CFG.roadWidth * 0.5 + 2));
+      mesh.rotation.y = i % 2 ? Math.PI : 0;
+      this.scene.add(mesh);
+      const b = { ctx, tex, mesh, idx: i % this._billboardMessages.length, t: i * 0.4 };
+      this._drawBillboard(b);
+      this.billboards.push(b);
+    }
+  }
+
+  _drawBillboard(b) {
+    const msg = this._billboardMessages[b.idx % this._billboardMessages.length];
+    b.ctx.fillStyle = '#0b1220';
+    b.ctx.fillRect(0, 0, 512, 128);
+    b.ctx.strokeStyle = '#22d3ee';
+    b.ctx.lineWidth = 8;
+    b.ctx.strokeRect(4, 4, 504, 120);
+    b.ctx.fillStyle = '#f8fafc';
+    b.ctx.font = '900 52px sans-serif';
+    b.ctx.textAlign = 'center';
+    b.ctx.textBaseline = 'middle';
+    b.ctx.fillText(msg, 256, 68);
+    b.tex.needsUpdate = true;
+  }
+
+  _updateBillboards(dt) {
+    if (!Array.isArray(this.billboards)) return;
+    for (const b of this.billboards) {
+      b.t += dt;
+      if (b.t < 3) continue;
+      b.t = 0;
+      b.idx = (b.idx + 1) % this._billboardMessages.length;
+      this._drawBillboard(b);
+    }
+  }
+
 _buildStreetFurniture() {
     if (!this.cityGroup || typeof THREE === 'undefined') return;
 
@@ -2402,6 +2454,45 @@ _respawnPedestrian(ped, playerPos, initial = false) {
     if (ped.root) ped.root.visible = true;
   }
 
+  showPedSpeech(ped, text) {
+    if (!ped || !ped.root || typeof THREE === 'undefined') return;
+    if (!Array.isArray(this._activeSpeeches)) this._activeSpeeches = [];
+    if (this._activeSpeeches.length >= 4) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'rgba(8,15,30,0.86)';
+    ctx.fillRect(0, 0, 256, 64);
+    ctx.strokeStyle = '#7dd3fc';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, 252, 60);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(text).slice(0, 16), 128, 34);
+    const tex = new THREE.CanvasTexture(canvas);
+    const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    spr.scale.set(2.4, 0.6, 1);
+    spr.position.set(0, 2.4, 0);
+    ped.root.add(spr);
+    this._activeSpeeches.push({ ped, spr, tex, time: 2.6 });
+  }
+
+  _updateSpeech(dt) {
+    if (!Array.isArray(this._activeSpeeches) || !this._activeSpeeches.length) return;
+    for (let i = this._activeSpeeches.length - 1; i >= 0; i--) {
+      const s = this._activeSpeeches[i];
+      s.time -= dt;
+      if (s.time > 0) continue;
+      if (s.spr.parent) s.spr.parent.remove(s.spr);
+      if (s.spr.material) s.spr.material.dispose();
+      if (s.tex) s.tex.dispose();
+      this._activeSpeeches.splice(i, 1);
+    }
+  }
+
   scatterPeds(x, z, radius = 12, strength = 3.2) {
     if (!Array.isArray(this.pedPool)) return;
     for (const ped of this.pedPool) {
@@ -2904,6 +2995,8 @@ _updatePedestrians(dt, playerPos) {
     this._updateTrafficLights(safeDt);
     this._updateTraffic(safeDt, playerPos);
     this._updatePedestrians(safeDt, playerPos);
+    this._updateSpeech(safeDt);
+    this._updateBillboards(safeDt);
     this._updateDayNight(safeDt);
     this._updatePolice(safeDt, playerPos, wantedLevel || 0, Boolean(onFoot));
 
