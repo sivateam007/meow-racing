@@ -1094,6 +1094,25 @@ progress advanced 1 → 2 → 3 and completed; zero console errors.
 
 ---
 
+## Step 49 — Flyover tolls, night lighting, rooftop races, emergency priority
+
+User picked tolls/night lighting, rooftop races and emergency priority.
+
+- **Tolls:** 4 booths at ramp approaches; `_checkToll()` charges $15 on entry with an 8 s
+  cooldown (no ticket system — just the toll).
+- **Night lighting:** 18 lamp posts with glowing bulbs along the flyover decks; bulb emissive
+  intensity rises automatically as daylight fades.
+- **Rooftop races:** new `rooftop` missions (`t1_rooftop_sprint`, `t2_skyline_duel`) with 3–4
+  checkpoints along the upper deck, requiring the car to stay above y=6.
+- **Emergency priority:** when driving ambulance/fire truck, nearby traffic slows to 25% and
+  shifts lanes; flyover signals near the emergency vehicle turn green.
+
+**Acceptance:** 4 booths, 18 lights, 5 signals, 6 upper-deck vehicles; toll charged 7022→7007 with
+8 s cooldown; rooftop mission progressed 1→2→3 and completed; emergency slowed nearby traffic;
+zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

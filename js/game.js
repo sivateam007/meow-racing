@@ -55,6 +55,7 @@ export class Game {
     this._distanceAccum = 0;
     this.collisionCooldown = 0;
     this._pedHitCooldown = 0;
+    this._tollCooldown = 0;
     this._playerHitCooldown = 0;
 
     this.keys = new Set();
@@ -2711,6 +2712,20 @@ _updateEnemies(dt = 0) {
       this._updateHud();
       return;
     }
+    if (def.type === 'rooftop') {
+      const n = Math.max(2, def.checkpointCount || 3);
+      const points = [];
+      for (let i = 0; i < n; i++) points.push({ x: -400 + i * (800 / (n - 1)), z: 0 });
+      const marker = this._createMissionRing(points[0].x, points[0].z, 0xf97316);
+      this.activeMission = {
+        id: def.id, def, isReplay, progress: 0, target: n,
+        timeLeft: def.timeLimit || null,
+        checkpoints: points, checkpointTarget: points[0], marker, rooftop: true
+      };
+      if (typeof this._toast === 'function') this._toast('ROOFTOP RACE - CLIMB THE FLYOVER', 2000);
+      this._updateHud();
+      return;
+    }
     if (def.type === 'ambulance' || def.type === 'fire') {
       const need = def.type === 'ambulance' ? 'ambulance' : 'fire_truck';
       if (typeof VEHICLE_TYPES !== 'undefined' && VEHICLE_TYPES[need] && this.car && typeof this.car.setVehicleType === 'function') {
@@ -2887,6 +2902,20 @@ _updateEnemies(dt = 0) {
         mState.progress += curFares - (mState.lastFareCount || 0);
         mState.lastFareCount = curFares;
         mState.lastFares = this.taxiEarnings || 0;
+      }
+    } else if (def.type === 'rooftop') {
+      if (mState.marker) mState.marker.rotation.y += safeDt * 2.6;
+      const target = mState.checkpointTarget;
+      const carY = this.car && this.car.group ? this.car.group.position.y : 0;
+      if (target && carY > 6 && Math.hypot(px - target.x, pz - target.z) < 14) {
+        mState.progress += 1;
+        if (mState.marker && this.world && this.world.scene) this.world.scene.remove(mState.marker);
+        mState.marker = null;
+        if (mState.progress < mState.target && Array.isArray(mState.checkpoints)) {
+          const nextPt = mState.checkpoints[mState.progress];
+          mState.checkpointTarget = nextPt;
+          mState.marker = this._createMissionRing(nextPt.x, nextPt.z, 0xf97316);
+        }
       }
     } else if (def.type === 'flyover') {
       if (mState.marker) mState.marker.rotation.y += safeDt * 2.4;
@@ -3158,6 +3187,26 @@ _updateEnemies(dt = 0) {
     }
   }
 
+  _checkToll(dt) {
+    if (this._tollCooldown > 0) this._tollCooldown = Math.max(0, this._tollCooldown - dt);
+    if (this.onFoot || !this.world || !Array.isArray(this.world.tollBooths)) return;
+    if (this._tollCooldown > 0 || Math.abs(this.car.speed || 0) < 2) return;
+    const p = this.car.getPosition();
+    if (p.y > 3) return;
+    for (const booth of this.world.tollBooths) {
+      if (Math.hypot(p.x - booth.x, p.z - booth.z) > 9) continue;
+      this._tollCooldown = 8;
+      if (typeof CityStorage.addCoins === 'function') {
+        const prof = CityStorage.save({ coins: Math.max(0, (this.coins || 0) - 15) });
+        if (prof && typeof prof.coins === 'number') this.coins = prof.coins;
+      } else {
+        this.coins = Math.max(0, (this.coins || 0) - 15);
+      }
+      if (typeof this._toast === 'function') this._toast('FLYOVER TOLL - $15', 1500);
+      break;
+    }
+  }
+
   _collectPackage(index) {
     if (!this.collectedPackages) this.collectedPackages = new Set();
     if (this.collectedPackages.has(index)) return;
@@ -3265,6 +3314,9 @@ _updateEnemies(dt = 0) {
     const timerPart = typeof mState.timeLeft === 'number' ? ` • ${Math.ceil(mState.timeLeft)}s` : '';
     const dailyTag = def.daily ? 'DAILY ' : '';
 
+    if (def.type === 'rooftop') {
+      return `ROOFTOP ${Math.floor(mState.progress || 0)}/${mState.target} - STAY ABOVE${timerPart}`;
+    }
     if (def.type === 'flyover') {
       const labels = ['ENTER WEST RAMP', 'REACH UPPER DECK', 'DESCEND EAST RAMP', 'COMPLETE'];
       return `FLYOVER ${Math.floor(mState.progress || 0)}/3: ${labels[Math.min(3, Math.floor(mState.progress || 0))]}${timerPart}`;
@@ -3820,7 +3872,10 @@ _updateMinimap() {
 
     const carPos = this.car.getPosition();
     const activePos = this.onFoot && this.player ? { x: this.player.x, z: this.player.z } : carPos;
+    this.world.emergencyActive = !this.onFoot && ['ambulance', 'fire_truck'].includes(String(this.currentVehicle || ''));
+    this.world.emergencyPos = activePos;
     this.world.update(dt, activePos, this.wanted || 0, Boolean(this.onFoot));
+    this._checkToll(dt);
 
     if (this.state === 'play') {
       if (this._lastCarPos) {

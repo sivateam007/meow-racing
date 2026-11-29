@@ -466,6 +466,8 @@ export const MISSION_LIST = [
   { id: 'e4_blaze_control', name: 'Blaze Control', type: 'fire', minLevel: 8, reward: 780, xp: 380, timeLimit: 150, work: 9, description: 'Hold position at a major fire until it is out.' },
   { id: 'v1_flyover_run', name: 'Flyover Run', type: 'flyover', minLevel: 3, reward: 360, xp: 170, timeLimit: 90, description: 'Climb the ramp, cross the upper deck and descend safely.' },
   { id: 'v2_sky_circuit', name: 'Sky Circuit', type: 'flyover', minLevel: 7, reward: 760, xp: 380, timeLimit: 120, description: 'Complete a full elevated circuit against the clock.' },
+  { id: 't1_rooftop_sprint', name: 'Rooftop Sprint', type: 'rooftop', minLevel: 4, reward: 420, xp: 200, timeLimit: 95, checkpointCount: 3, description: 'Race across the upper deck checkpoints.' },
+  { id: 't2_skyline_duel', name: 'Skyline Duel', type: 'rooftop', minLevel: 8, reward: 900, xp: 460, timeLimit: 120, checkpointCount: 4, description: 'High-altitude checkpoint duel above the city.' },
 ];
 
 export const LEVEL_TITLES = [

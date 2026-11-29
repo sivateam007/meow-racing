@@ -671,6 +671,31 @@ const palettes = [
       this.flyoverSignals.push({ red, green, phase: Math.random() * 9 });
     }
 
+    // Toll booths at each ramp approach + illuminated deck lights.
+    this.tollBooths = [];
+    this.flyoverLights = [];
+    const boothMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
+    const lampMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+    const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xf59e0b, emissiveIntensity: 0.2 });
+    for (const spot of [{ x: -575, z: 0 }, { x: 575, z: 0 }, { x: 0, z: -575 }, { x: 0, z: 575 }]) {
+      const booth = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.2, 2.4), boothMat);
+      booth.position.set(spot.x + (spot.x ? (spot.x < 0 ? -8 : 8) : 0), 1.1, spot.z + (spot.z ? (spot.z < 0 ? -8 : 8) : 0));
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 12), railMat);
+      bar.position.set(spot.x, 1.2, spot.z);
+      g.add(booth, bar);
+      this.tollBooths.push({ x: spot.x, z: spot.z });
+    }
+    for (let p = -480; p <= 480; p += 120) {
+      for (const side of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 5, 8), lampMat);
+        post.position.set(p, 11.5, side * 7);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), bulbMat.clone());
+        bulb.position.set(p, 14, side * 7);
+        g.add(post, bulb);
+        this.flyoverLights.push(bulb);
+      }
+    }
+
     // Dedicated traffic driving on the upper deck.
     this.flyoverTraffic = [];
     const types = ['sedan', 'coupe', 'sports', 'auto_rickshaw', 'tempo_truck', 'supercar'];
@@ -725,7 +750,10 @@ const palettes = [
     if (Array.isArray(this.flyoverSignals)) {
       for (const sig of this.flyoverSignals) {
         sig.phase = (sig.phase + dt) % 9;
-        const green = sig.phase < 5;
+        let green = sig.phase < 5;
+        if (this.emergencyActive && this.emergencyPos) {
+          if (Math.hypot(this.emergencyPos.x - sig.red.position.x, this.emergencyPos.z - sig.red.position.z) < 30) green = true;
+        }
         sig.red.visible = !green;
         sig.green.visible = green;
       }
@@ -3374,6 +3402,17 @@ _respawnPedestrian(ped, playerPos, initial = false) {
           if (Math.hypot(pos.x - zone.x, pos.z - zone.z) < zone.radius) { targetSpeed *= 0.55; break; }
         }
       }
+      if (this.emergencyActive && this.emergencyPos) {
+        const e = this.emergencyPos;
+        const epd = Math.hypot(pos.x - e.x, pos.z - e.z);
+        if (epd < 42) {
+          targetSpeed *= 0.25;
+          const shift = agent.axis === 'x'
+            ? ((pos.z - e.z) >= 0 ? 1 : -1)
+            : ((pos.x - e.x) >= 0 ? 1 : -1);
+          agent.laneCoord = clamp(agent.laneCoord + shift * dt * 6, agent.laneCoord - 2.4, agent.laneCoord + 2.4);
+        }
+      }
       agent.currentSpeed = lerp(agent.currentSpeed, targetSpeed, dt * 6);
 
       if (!agent.turning && !redStop) {
@@ -3746,6 +3785,11 @@ _updatePedestrians(dt, playerPos) {
     this._updateFlyover(safeDt);
     const dayLightNow = 0.5 + 0.5 * Math.cos((this.time / WORLD_CFG.dayCycleDurationSec) * Math.PI * 2);
     this._updateCityLife(safeDt, dayLightNow);
+    if (Array.isArray(this.flyoverLights)) {
+      for (const bulb of this.flyoverLights) {
+        if (bulb && bulb.material) bulb.material.emissiveIntensity = 0.15 + (1 - dayLightNow) * 1.4;
+      }
+    }
     this._updateRain(safeDt, playerPos);
     if (this.harbourCrane && this.harbourCrane.arm) this.harbourCrane.arm.rotation.y += safeDt * 0.3;
     if (Array.isArray(this.storyNpcs)) {
