@@ -1146,6 +1146,8 @@ export class Game {
     const left = hasCode(INPUT.left) || this.touchInput.left || pad.left;
     const right = hasCode(INPUT.right) || this.touchInput.right || pad.right;
     const nos = hasCode(INPUT.nos) || this.touchInput.nos || pad.nos;
+    const flyUp = hasCode(INPUT.flyUp) || this.touchInput.flyUp;
+    const flyDown = hasCode(INPUT.flyDown) || this.touchInput.flyDown;
 
     return {
       forward,
@@ -1153,6 +1155,8 @@ export class Game {
       left,
       right,
       nos,
+      flyUp,
+      flyDown,
       flyThrottle: this.touchInput.flyThrottle
     };
   }
@@ -2204,12 +2208,12 @@ _clearFlightMissionMarker() {
       }
     }
 
-    const heliIds = ['touch-fly', 'flight-hud'];
+    const heliIds = ['touch-fly', 'flight-hud', 'touch-up', 'touch-down'];
     for (let i = 0; i < heliIds.length; i++) {
       const el = document.getElementById(heliIds[i]);
-      if (el) {
-        el.classList.toggle('hidden', !isHeli);
-      }
+      if (!el) continue;
+      const liftOnly = el.id === 'touch-up' || el.id === 'touch-down';
+      el.classList.toggle('hidden', liftOnly ? !(isHeli && this.flightMode) : !isHeli);
     }
 
     const steerGroup = document.getElementById('steer-buttons');
@@ -2296,7 +2300,8 @@ _updateFlight(dt = 0, input = {}) {
         const lvlIdx = clamp(Math.round(typeof this.throttleLevel === 'number' ? this.throttleLevel : 0), 0, rates.length - 1);
         const targetClimb = rates[lvlIdx] || 0;
         const descendFactor = input && input.backward ? (typeof cfg.descendRate === 'number' ? cfg.descendRate : 1.3) : 0;
-        const desiredLift = targetClimb - descendFactor;
+        const manualLift = (input.flyUp ? 1 : 0) - (input.flyDown ? 1 : 0);
+        const desiredLift = manualLift !== 0 ? manualLift : targetClimb - descendFactor;
         const smoothRate = typeof cfg.throttleSmooth === 'number' ? cfg.throttleSmooth : 6.5;
 
         this._liftRate = lerp(typeof this._liftRate === 'number' ? this._liftRate : 0, desiredLift, Math.min(1, safeDt * smoothRate));
@@ -2528,6 +2533,9 @@ _enterFoot() {
   this.throttleLevel = 0;
   this.onFoot = true;
   this.enemies = [];
+  this.touchInput.gas = false;
+  this.touchInput.brake = false;
+  this.touchInput.nos = false;
   if (typeof this._toast === 'function') this._toast('ON FOOT — USE GAS/REV/STEER & FIRE', 1500);
   if (typeof this._updateHud === 'function') this._updateHud();
 }
@@ -3982,6 +3990,7 @@ _updateEnemies(dt = 0) {
       }
       monoBtn2.classList.toggle('hidden', !showMono);
     }
+    if (document.body) document.body.classList.toggle('on-foot', Boolean(this.onFoot));
     const crossEl = document.getElementById('crosshair');
     if (crossEl) crossEl.classList.toggle('hidden', !(this.aiming && this.onFoot));
 
@@ -4390,8 +4399,8 @@ _updateMinimap() {
     } else if (this.pizzaJob && this.pizzaJob.active && this.pizzaJob.target) {
       activeTarget = this.pizzaJob.target;
       ringColor = '#fb923c';
-    } else if (this.taxiMode && this.taxiPassenger && this.taxiPassenger.pos) {
-      activeTarget = this.taxiPassenger.pos;
+    } else if (this.taxiMode && (this.taxiTarget || this.taxiPickupPoint)) {
+      activeTarget = this.taxiTarget || this.taxiPickupPoint;
       ringColor = '#facc15';
     } else if (this.activeMission && this.activeMission.checkpointTarget) {
       activeTarget = this.activeMission.checkpointTarget;

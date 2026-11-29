@@ -1288,6 +1288,25 @@ kill; hit cooldown drained 1.5→1.45 with two enemies; vehicle switch preserved
 
 ---
 
+## Step 59 — Mobile layout, taxi route and helicopter controls
+
+User asked to remove keyboard hints on mobile, fix FOOT/FIRE overlapping NOS/REV, show the taxi
+route on the minimap, and improve helicopter controls.
+
+- `#desktop-hints` is now hidden globally.
+- `body.on-foot` is toggled in `_updateHud`; while on foot the right drive pod (GAS/REV/NOS) is
+  hidden and FOOT/FIRE move to the bottom-right, above the pedals while driving.
+- Taxi minimap route now uses `taxiTarget || taxiPickupPoint` (previously read a non-existent
+  `taxiPassenger.pos`, so no route was drawn).
+- Helicopter controls: `INPUT.flyUp` (Space) and `INPUT.flyDown` (Q/Ctrl) were added to `_readInput`;
+  `_updateFlight()` uses manual lift when pressed, overriding throttle-level climb. UP/DOWN touch
+  buttons appear only in flight mode.
+
+**Acceptance:** keyboard hints display none; on-foot pod hidden and FOOT bottom 18px vs 112px while
+driving; minimap drew taxi route; flyUp read true and altitude increased 16.8→17.0; zero errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

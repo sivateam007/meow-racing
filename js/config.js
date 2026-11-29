@@ -162,7 +162,9 @@ export const INPUT = {
   backward: ['KeyS', 'ArrowDown'],
   left: ['KeyA', 'ArrowLeft'],
   right: ['KeyD', 'ArrowRight'],
-  nos: ['ShiftLeft', 'KeyN']
+  nos: ['ShiftLeft', 'KeyN'],
+  flyUp: ['Space'],
+  flyDown: ['KeyQ', 'ControlLeft']
 };
 
 export function clamp(value, min, max) {
