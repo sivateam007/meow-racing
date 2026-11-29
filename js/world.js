@@ -3124,7 +3124,7 @@ if (typeKey.includes('helicopter') || typeKey === 'mini_chopper') {
     if (axis === 'z') {
       x = laneCoord;
       z = playerPos.z + offsetDist;
-      heading = dir > 0 ? 0 : Math.PI;
+      heading = dir > 0 ? Math.PI : 0;
     } else {
       z = laneCoord;
       x = playerPos.x + offsetDist;
@@ -3624,7 +3624,7 @@ _respawnPedestrian(ped, playerPos, initial = false) {
             agent.axis = 'z';
             agent.dir = turnDir;
             agent.laneCoord = node.ix + turnDir * WORLD_CFG.laneOffset;
-            agent.turnTargetHeading = turnDir > 0 ? 0 : Math.PI;
+            agent.turnTargetHeading = turnDir > 0 ? Math.PI : 0;
           }
           agent.turning = true;
         }

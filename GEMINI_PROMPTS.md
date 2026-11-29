@@ -1252,6 +1252,23 @@ on foot; zero console errors.
 
 ---
 
+## Step 57 — Fix sideways traffic and complete garage customisation
+
+User reported road cars moving left/right instead of forward and picked vehicle customisation.
+
+- **Traffic bug:** `_respawnTrafficAgent()` gave z-axis cars heading `0` for `dir > 0`, but the
+  car model faces -Z at heading 0, while the agent moved +Z. Fixed to `Math.PI` for `dir > 0` and
+  `0` for `dir < 0`; the axis→z turn heading was reversed too and is now consistent.
+- **Garage UI:** garage panel now shows the current vehicle/level, includes ALLOY RIMS and a
+  FINISH button cycling GLOSS → MATTE → METALLIC. `Car.setPart('rims')` attaches metallic rims to
+  all wheels; `Car.setFinish()` changes body roughness/metalness. Saved in `CityStorage`.
+
+**Acceptance:** z-axis traffic agent heading 3.14 with z increasing 93.09→94.1 and x unchanged;
+rims button ON created 2 rim meshes; finish cycled to matte with roughness 0.88; garage label
+showed `BIKE • LV2`; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

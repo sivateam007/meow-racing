@@ -641,6 +641,19 @@ export class Game {
       });
     }
 
+    document.querySelectorAll('[data-finish]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const order = ['gloss', 'matte', 'metallic'];
+        const cur = this.profile.finish || 'gloss';
+        const next = order[(order.indexOf(cur) + 1) % order.length];
+        this.profile.finish = next;
+        if (this.car && typeof this.car.setFinish === 'function') this.car.setFinish(next);
+        if (typeof CityStorage.save === 'function') CityStorage.save({ finish: next });
+        if (typeof this._toast === 'function') this._toast(`FINISH: ${next.toUpperCase()}`, 1300);
+        this._updateHud();
+      });
+    });
+
     const gunBtn = document.getElementById('touch-gun');
     if (gunBtn) {
       gunBtn.addEventListener('click', (e) => {
@@ -1071,6 +1084,7 @@ export class Game {
     if (typeof startColor === 'number' && this.car && typeof this.car.setBodyColor === 'function') {
       this.car.setBodyColor(startColor);
     }
+    if (profile.finish && typeof this.car.setFinish === 'function') this.car.setFinish(profile.finish);
     this.partFlags = profile.partFlags || {};
     if (this.car && typeof this.car.setPart === 'function') {
       for (const [part, on] of Object.entries(this.partFlags)) this.car.setPart(part, Boolean(on));
@@ -3612,6 +3626,26 @@ _updateEnemies(dt = 0) {
     }
   }
 
+  _refreshGarageUI() {
+    const panel = document.getElementById('garage-panel');
+    if (!panel || panel.classList.contains('hidden')) return;
+    const label = document.getElementById('garage-vehicle');
+    if (label) {
+      const vk = this.currentVehicle || (this.car && (this.car.vehicleType || this.car.typeKey)) || 'sedan';
+      const spec = (typeof VEHICLE_TYPES !== 'undefined' && VEHICLE_TYPES[vk]) || {};
+      label.textContent = `${(spec.label || vk).toUpperCase()} • LV${this.speedLevel || 1}`;
+    }
+    const names = { spoiler: 'SPOILER', bullbar: 'BULL BAR', neon: 'UNDERGLOW', rims: 'ALLOY RIMS' };
+    for (const btn of panel.querySelectorAll('[data-part]')) {
+      const part = btn.getAttribute('data-part');
+      const on = Boolean((this.partFlags || {})[part]);
+      btn.textContent = `${names[part] || part.toUpperCase()}: ${on ? 'ON' : 'OFF'}`;
+      btn.classList.toggle('active', on);
+    }
+    const finishBtn = panel.querySelector('[data-finish]');
+    if (finishBtn) finishBtn.textContent = `FINISH: ${String(this.car && this.car.finish ? this.car.finish : this.profile.finish || 'gloss').toUpperCase()}`;
+  }
+
   _checkToll(dt) {
     if (this._tollCooldown > 0) this._tollCooldown = Math.max(0, this._tollCooldown - dt);
     if (this.onFoot || !this.world || !Array.isArray(this.world.tollBooths)) return;
@@ -4127,6 +4161,7 @@ _updateEnemies(dt = 0) {
       missionEl.textContent = text;
       missionEl.classList.toggle('hidden', !text);
     }
+    this._refreshGarageUI();
   }
 
 _updateMinimap() {

@@ -636,6 +636,22 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
     this.bodyColor = hex;
   }
 
+  setFinish(finish = 'gloss') {
+    if (!this.bodyMat) return;
+    this.finish = finish;
+    if (finish === 'matte') {
+      this.bodyMat.roughness = 0.88;
+      this.bodyMat.metalness = 0.05;
+    } else if (finish === 'metallic') {
+      this.bodyMat.roughness = 0.2;
+      this.bodyMat.metalness = 0.92;
+    } else {
+      this.bodyMat.roughness = 0.28;
+      this.bodyMat.metalness = 0.4;
+    }
+    this.bodyMat.needsUpdate = true;
+  }
+
   addDamage(amount = 0) {
     if (!Number.isFinite(amount) || amount <= 0) return;
     this.damage = clamp((this.damage || 0) + amount, 0, 100);
@@ -676,6 +692,25 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
   }
 
   setPart(name, on) {
+    if (name === 'rims') {
+      if (Array.isArray(this._part_rims)) {
+        for (const rim of this._part_rims) if (rim.parent) rim.parent.remove(rim);
+        this._part_rims = null;
+      }
+      this.partFlags = this.partFlags || {};
+      this.partFlags.rims = Boolean(on);
+      if (on && Array.isArray(this.wheels)) {
+        const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.95, roughness: 0.18 });
+        this._part_rims = [];
+        for (const wheel of this.wheels) {
+          const rim = new THREE.Mesh(new THREE.CylinderGeometry(CAR_CFG.wheelRadius * 0.62, CAR_CFG.wheelRadius * 0.62, CAR_CFG.wheelWidth + 0.04, 12), rimMat);
+          rim.rotation.z = Math.PI * 0.5;
+          wheel.add(rim);
+          this._part_rims.push(rim);
+        }
+      }
+      return;
+    }
     if (!this.chassis) return;
     this.partFlags = this.partFlags || {};
     this.partFlags[name] = Boolean(on);
