@@ -37,6 +37,7 @@ export class World {
     this.trafficPool = [];
     this.pedPool = [];
     this.busStops = [];
+    this.collectibles = [];
 
     this._windowTextureCache = [];
     this._buildWindowTextures();
@@ -400,6 +401,7 @@ const palettes = [
     this._decorateBuildings();
     this._addStreetDetails();
     this._buildStreetFurniture();
+    this._buildCollectibles();
     this._buildDynamicBillboards();
     this._buildRoadDetails();
     this._enhanceRoads();
@@ -1507,6 +1509,59 @@ _buildGarage() {
     this.colliders.push({ x: b.x, z: b.z, halfW: 6.1, halfD: 5.1, height: 4.5 });
   }
 }
+
+  _buildCollectibles() {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    this.collectibles = [];
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xfacc15, emissive: 0x854d0e, emissiveIntensity: 0.65,
+      metalness: 0.45, roughness: 0.32
+    });
+    const geo = new THREE.BoxGeometry(0.9, 0.6, 0.52);
+    const lockGeo = new THREE.BoxGeometry(0.16, 0.18, 0.08);
+    const lockMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 });
+    const blocks = Array.isArray(this.blockCenters) && this.blockCenters.length ? this.blockCenters : [{ x: 0, z: 0 }];
+    for (let i = 0; i < 24; i++) {
+      const b = blocks[(i * 17 + 5) % blocks.length];
+      const g = new THREE.Group();
+      const box = new THREE.Mesh(geo, mat);
+      box.castShadow = true;
+      const lock = new THREE.Mesh(lockGeo, lockMat);
+      lock.position.set(0, 0, 0.3);
+      g.add(box, lock);
+      const sx = (i % 2 ? 1 : -1) * (WORLD_CFG.blockSize * 0.5 - 2.5);
+      const sz = (i % 3 ? 1 : -1) * (WORLD_CFG.blockSize * 0.5 - 2.5);
+      g.position.set(b.x + sx, 0.75, b.z + sz);
+      this.scene.add(g);
+      this.collectibles.push({ group: g, index: i, phase: i * 0.7, collected: false });
+    }
+  }
+
+  setCollectedPackages(indices) {
+    if (!Array.isArray(this.collectibles)) return;
+    for (const c of this.collectibles) {
+      if (!c) continue;
+      const got = indices instanceof Set ? indices.has(c.index) : (Array.isArray(indices) && indices.includes(c.index));
+      c.collected = Boolean(got);
+      c.group.visible = !c.collected;
+    }
+  }
+
+  updateCollectibles(dt, pos) {
+    if (!Array.isArray(this.collectibles) || !pos) return;
+    for (const c of this.collectibles) {
+      if (!c || c.collected) continue;
+      c.phase += dt * 2.2;
+      c.group.rotation.y += dt * 1.4;
+      c.group.position.y = 0.75 + Math.sin(c.phase) * 0.18;
+      const d = Math.hypot(c.group.position.x - pos.x, c.group.position.z - pos.z);
+      if (d < 3.6) {
+        c.collected = true;
+        c.group.visible = false;
+        if (typeof this.onCollectible === 'function') this.onCollectible(c.index);
+      }
+    }
+  }
 
   _buildDynamicBillboards() {
     if (!this.scene || typeof THREE === 'undefined') return;
@@ -3018,6 +3073,7 @@ _updatePedestrians(dt, playerPos) {
     this._updateTrafficLights(safeDt);
     this._updateTraffic(safeDt, playerPos);
     this._updatePedestrians(safeDt, playerPos);
+    this.updateCollectibles(safeDt, playerPos);
     this._updateSpeech(safeDt);
     this._updateBillboards(safeDt);
     this._updateDayNight(safeDt);

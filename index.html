@@ -136,6 +136,10 @@
           <span class="chip-label">DMG</span>
           <span id="hud-damage-value" class="chip-value">0%</span>
         </div>
+        <div id="hud-packages" class="hud-chip hud-package-chip">
+          <span class="chip-label">PKG</span>
+          <span id="hud-package-value" class="chip-value">0/24</span>
+        </div>
       </div>
       <div class="hud-action-row">
         <button id="touch-taxi" class="touch-btn touch-action-btn" type="button" aria-label="Taxi Mode">TAXI</button>
@@ -201,8 +205,8 @@
   <div class="touch-group-left drive-pod drive-pod-left">
 <div class="steering-ring">
       <div id="steer-buttons" class="steer-buttons" role="group" aria-label="Steering Controls">
-        <button id="touch-left" class="touch-btn steer-btn touch-steer" type="button" aria-label="Steer Left">&#9664;</button>
-        <button id="touch-right" class="touch-btn steer-btn touch-steer" type="button" aria-label="Steer Right">&#9654;</button>
+        <button id="touch-left" class="touch-btn steer-btn touch-steer" type="button" aria-label="Steer Left"><span class="steer-arrow">&#9664;</span><span class="steer-letter">L</span></button>
+        <button id="touch-right" class="touch-btn steer-btn touch-steer" type="button" aria-label="Steer Right"><span class="steer-arrow">&#9654;</span><span class="steer-letter">R</span></button>
       </div>
       <div id="foot-dial" class="foot-dial hidden" aria-label="Walk Dial">
         <div id="foot-knob" class="foot-knob"></div>
@@ -297,6 +301,7 @@
       <div class="overlay-actions">
         <button type="button" class="secondary-button" data-layout="compact">COMPACT</button>
         <button type="button" class="secondary-button" data-layout="large">LARGE</button>
+<button type="button" class="secondary-button" data-layout="xl">XL THUMB</button>
         <button type="button" class="secondary-button" data-layout="left">LEFT FOCUS</button>
         <button type="button" class="secondary-button" data-layout="right">RIGHT FOCUS</button>
       </div>

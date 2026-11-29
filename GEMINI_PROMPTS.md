@@ -915,6 +915,25 @@ traffic changed lane -112.6→-114.3 and horn fired when blocked; zero console e
 
 ---
 
+## Step 40 — Hidden packages and mobile control polish
+
+User picked collectibles + hidden packages and mobile control polish.
+
+- **Collectibles:** world.js builds 24 glowing briefcases across blocks; `updateCollectibles()`
+  bobs/spins them and collects within 3.6 units using the active player/car position.
+  game.js `_collectPackage()` saves indices via `CityStorage.save({packages})`, pays $75
+  ($300 bonus at 5/10/20), and shows a `PKG n/24` HUD chip. Already-collected packages are
+  hidden on load via `world.setCollectedPackages()`.
+- The main loop now passes the on-foot player position to `world.update()` so pickups work
+  while walking too.
+- **Control polish:** L/R buttons gained arrow + letter labels; sizes now use `--steer-size`;
+  new `XL THUMB` preset (104px steer / 122px gas) added to Settings and `_applyLayoutPreset()`.
+
+**Acceptance:** 24 packages built; collecting one hid it, changed HUD 0/24→1/24 and coins
+5880→5955; XL preset changed L button width 58→104px; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

@@ -83,6 +83,9 @@ export class Game {
       if (this.audio && typeof this.audio.horn === 'function') this.audio.horn();
       if (typeof this.world.scatterPeds === 'function') this.world.scatterPeds(x, z, 10, 2.2);
     };
+    this.collectedPackages = new Set(Array.isArray(this.profile.packages) ? this.profile.packages : []);
+    this.world.setCollectedPackages(this.collectedPackages);
+    this.world.onCollectible = (i) => this._collectPackage(i);
     this.effects = new Effects(this.scene, this.camera, this.sunLight);
 
     this._bindEvents();
@@ -770,7 +773,7 @@ export class Game {
   }
 
   _applyLayoutPreset(preset = 'compact') {
-    const valid = ['compact', 'large', 'left', 'right'];
+    const valid = ['compact', 'large', 'xl', 'left', 'right'];
     const chosen = valid.includes(preset) ? preset : 'compact';
     this.controlLayout = chosen;
     if (document.body) {
@@ -2869,6 +2872,30 @@ _updateEnemies(dt = 0) {
     }
   }
 
+  _collectPackage(index) {
+    if (!this.collectedPackages) this.collectedPackages = new Set();
+    if (this.collectedPackages.has(index)) return;
+    this.collectedPackages.add(index);
+    const total = this.world && Array.isArray(this.world.collectibles) ? this.world.collectibles.length : 24;
+    if (typeof CityStorage.save === 'function') {
+      CityStorage.save({ packages: Array.from(this.collectedPackages) });
+      const p = CityStorage.addCoins(75);
+      if (p && typeof p.coins === 'number') this.coins = p.coins;
+    } else {
+      this.coins = (this.coins || 0) + 75;
+    }
+    const count = this.collectedPackages.size;
+    if (typeof this._toast === 'function') {
+      this._toast(`HIDDEN PACKAGE ${count}/${total} - $75`, 1900);
+      if ([5, 10, 20].includes(count)) this._toast(`PACKAGE BONUS ${count}/${total} - $300`, 2400);
+    }
+    if ([5, 10, 20].includes(count) && typeof CityStorage.addCoins === 'function') {
+      const p = CityStorage.addCoins(300);
+      if (p && typeof p.coins === 'number') this.coins = p.coins;
+    }
+    this._updateHud();
+  }
+
   _checkLevelUp(previous) {
     const prev = typeof previous === 'number' ? previous : this.level;
     if (!(this.level > prev)) return;
@@ -3093,6 +3120,12 @@ _updateEnemies(dt = 0) {
       const dmg = Math.round(this.car && typeof this.car.damage === 'number' ? this.car.damage : 0);
       dmgEl.classList.toggle('hidden', dmg <= 0);
       dmgVal.textContent = `${dmg}%`;
+    }
+
+    const pkgVal = document.getElementById('hud-package-value');
+    if (pkgVal) {
+      const total = this.world && Array.isArray(this.world.collectibles) ? this.world.collectibles.length : 24;
+      pkgVal.textContent = `${this.collectedPackages ? this.collectedPackages.size : 0}/${total}`;
     }
 
     const taxiEl = document.getElementById('hud-taxi');
@@ -3390,7 +3423,8 @@ _updateMinimap() {
     }
 
     const carPos = this.car.getPosition();
-    this.world.update(dt, carPos, this.wanted || 0, Boolean(this.onFoot));
+    const activePos = this.onFoot && this.player ? { x: this.player.x, z: this.player.z } : carPos;
+    this.world.update(dt, activePos, this.wanted || 0, Boolean(this.onFoot));
 
     if (this.state === 'play') {
       if (this._lastCarPos) {
