@@ -1199,6 +1199,22 @@ garage ramps y=14 and stopped safely at deck ends); under-deck driving stayed y=
 
 ---
 
+## Step 54 — Pet cat companion and property economy
+
+User picked pet cat and property/economy.
+
+- **Pet cat:** on-foot companion mesh (body, head, ears, eyes, tail) that follows the player,
+  darts around when enemies are near, and hides while driving. `C` key or PET button heals +15
+  health with a 20 s cooldown (button shows countdown).
+- **Property economy:** buy Apartments ($3000), Corner Stores ($5000) and Car Parks ($4000) in the
+  shop. Each level pays 12/20/15 coins per minute of absence (capped 8 h) at launch; HUD shows
+  `PROP $rate/wk`; purchased properties light up on the minimap with `V`.
+
+**Acceptance:** cat mesh spawned and visible on foot, petting raised health 100→115 and set 20 s
+cooldown; store purchase cost 20000→15000, HUD showed `$20/wk`, one property marker visible; zero errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

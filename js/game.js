@@ -62,6 +62,10 @@ export class Game {
     this._fpsTimer = 0;
     this._fps = 0;
     this.showFps = false;
+    this.catMesh = null;
+    this.catPhase = 0;
+    this.catCooldown = 0;
+    this.properties = this.profile.properties || { apartment: 0, store: 0, carpark: 0 };
     this._playerHitCooldown = 0;
 
     this.keys = new Set();
@@ -251,6 +255,8 @@ export class Game {
         this._talkNearestNpc();
       } else if (e.code === 'KeyK') {
         this._useMonorail();
+      } else if (e.code === 'KeyC') {
+        this._petCat();
       }
     });
 
@@ -416,6 +422,28 @@ export class Game {
       });
     }
 
+    document.querySelectorAll('[data-property]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const kind = btn.getAttribute('data-property');
+        const costs = { apartment: 3000, store: 5000, carpark: 4000 };
+        const cost = costs[kind] || 3000;
+        if ((this.coins || 0) < cost) {
+          if (typeof this._toast === 'function') this._toast(`NEED $${cost}`, 1500);
+          return;
+        }
+        this.properties[kind] = (this.properties[kind] || 0) + 1;
+        this.coins -= cost;
+        if (typeof CityStorage.save === 'function') {
+          CityStorage.save({ coins: this.coins, properties: this.properties });
+        }
+        if (this.world && typeof this.world.setProperties === 'function') this.world.setProperties(this.properties);
+        if (typeof this._toast === 'function') this._toast(`${kind.toUpperCase()} BOUGHT - INCOME UP`, 1800);
+        this._updateHud();
+      });
+    });
+
     document.querySelectorAll('[data-company]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.preventDefault();
@@ -544,6 +572,9 @@ export class Game {
     document.querySelectorAll('[data-quality]').forEach((btn) => {
       btn.onclick = () => this._setQuality(btn.getAttribute('data-quality'));
     });
+
+    const petBtn = document.getElementById('touch-pet');
+    if (petBtn) petBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this._petCat(); });
 
     const levelContinue = document.getElementById('level-continue');
     if (levelContinue) {
@@ -944,6 +975,16 @@ export class Game {
     this.taxiEarnings = 0;
     const profile = CityStorage.get();
     this.coins = profile.coins || 0;
+    this.properties = profile.properties || { apartment: 0, store: 0, carpark: 0 };
+    if (this.world && typeof this.world.setProperties === 'function') this.world.setProperties(this.properties);
+    const propAway = Math.max(0, Math.min((Date.now() - (profile.lastPlayed || Date.now())) / 1000, 8 * 3600));
+    const propRate = (this.properties.apartment || 0) * 12 + (this.properties.store || 0) * 20 + (this.properties.carpark || 0) * 15;
+    const propIncome = Math.floor(propAway / 60) * propRate;
+    if (propIncome > 0) {
+      this.coins += propIncome;
+      CityStorage.save({ coins: this.coins });
+      if (typeof this._toast === 'function') this._toast(`PROPERTY INCOME +$${propIncome}`, 2200);
+    }
     this.taxiGarage = profile.taxiGarage || 0;
     this.taxiDrivers = profile.taxiDrivers || 0;
     const awaySec = Math.max(0, Math.min((Date.now() - (profile.lastPlayed || Date.now())) / 1000, 8 * 3600));
@@ -3492,6 +3533,80 @@ _updateEnemies(dt = 0) {
     if (typeof this._toast === 'function') this._toast(message, 1500);
   }
 
+  _createCatMesh() {
+    if (!this.scene || typeof THREE === 'undefined') return null;
+    const g = new THREE.Group();
+    const furMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+    const pinkMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.7 });
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), furMat);
+    body.scale.set(1, 0.8, 1.5);
+    body.position.y = 0.38;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), furMat);
+    head.position.set(0, 0.72, 0.42);
+    for (const s of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.24, 4), furMat);
+      ear.position.set(s * 0.16, 0.98, 0.42);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), darkMat);
+      eye.position.set(s * 0.1, 0.74, 0.63);
+      g.add(ear, eye);
+    }
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), pinkMat);
+    nose.position.set(0, 0.67, 0.67);
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.04, 0.8, 6), furMat);
+    tail.position.set(0, 0.62, -0.55);
+    tail.rotation.x = -0.7;
+    g.add(body, head, nose, tail);
+    g.position.set(0, 0.1, 0);
+    this.scene.add(g);
+    this.catMesh = g;
+    this.catTail = tail;
+    return g;
+  }
+
+  _updateCat(dt) {
+    if (!this.onFoot || !this.player) {
+      if (this.catMesh) this.catMesh.visible = false;
+      return;
+    }
+    if (!this.catMesh) this._createCatMesh();
+    if (!this.catMesh) return;
+    this.catMesh.visible = true;
+    this.catCooldown = Math.max(0, this.catCooldown - dt);
+    const p = this.player;
+    let danger = false;
+    for (const en of (this.enemies || [])) {
+      if (en && en.alive && Math.hypot(en.x - p.x, en.z - p.z) < 14) { danger = true; break; }
+    }
+    this.catPhase += dt * (danger ? 7 : 1.4);
+    const side = p.heading + Math.PI * 0.5;
+    const jitter = danger ? Math.sin(this.catPhase) * 1.6 : 0;
+    const tx = p.x + Math.cos(side) * (1.8 + jitter);
+    const tz = p.z + Math.sin(side) * (1.8 + jitter);
+    this.catMesh.position.x += (tx - this.catMesh.position.x) * Math.min(1, dt * 4);
+    this.catMesh.position.z += (tz - this.catMesh.position.z) * Math.min(1, dt * 4);
+    this.catMesh.position.y = 0.1 + Math.abs(Math.sin(this.catPhase * 2)) * 0.05;
+    this.catMesh.rotation.y = Math.atan2(p.x - this.catMesh.position.x, p.z - this.catMesh.position.z);
+    if (this.catTail) this.catTail.rotation.z = Math.sin(this.catPhase * 3) * 0.35;
+  }
+
+  _petCat() {
+    if (!this.onFoot || !this.catMesh) {
+      if (typeof this._toast === 'function') this._toast('CAT IS WITH YOU WHEN ON FOOT', 1400);
+      return;
+    }
+    if (this.catCooldown > 0) {
+      if (typeof this._toast === 'function') this._toast('CAT IS RESTING', 1200);
+      return;
+    }
+    const maxHp = (typeof SURVIVAL !== 'undefined' && SURVIVAL.maxHealth) || 100;
+    this.health = Math.min(maxHp, (this.health || 0) + 15);
+    this.catCooldown = 20;
+    if (this.player) this.player.health = this.health;
+    if (typeof this._toast === 'function') this._toast('MEOW! +15 HEALTH', 1500);
+    this._updateHud();
+  }
+
   _collectPackage(index) {
     if (!this.collectedPackages) this.collectedPackages = new Set();
     if (this.collectedPackages.has(index)) return;
@@ -3723,6 +3838,11 @@ _updateEnemies(dt = 0) {
       }
       monoBtn2.classList.toggle('hidden', !showMono);
     }
+    const petBtn2 = document.getElementById('touch-pet');
+    if (petBtn2) {
+      petBtn2.classList.toggle('hidden', !this.onFoot);
+      petBtn2.textContent = this.catCooldown > 0 ? `PET ${Math.ceil(this.catCooldown)}s` : 'PET';
+    }
     if (typeof this._updateVehicleButtons === 'function') this._updateVehicleButtons();
     const nitroEl = document.getElementById('hud-nitro');
     if (nitroEl) {
@@ -3830,6 +3950,13 @@ _updateEnemies(dt = 0) {
       const dmg = Math.round(this.car && typeof this.car.damage === 'number' ? this.car.damage : 0);
       dmgEl.classList.toggle('hidden', dmg <= 0);
       dmgVal.textContent = `${dmg}%`;
+    }
+
+    const propVal = document.getElementById('hud-property-value');
+    if (propVal) {
+      const pr = this.properties || {};
+      const rate = (pr.apartment || 0) * 12 + (pr.store || 0) * 20 + (pr.carpark || 0) * 15;
+      propVal.textContent = `$${rate}/wk`;
     }
 
     const pkgVal = document.getElementById('hud-package-value');
@@ -4029,6 +4156,13 @@ _updateMinimap() {
     if (this.world && Array.isArray(this.world.metroStations)) {
       ctx.fillStyle = '#a855f7';
       for (const st of this.world.metroStations) ctx.fillText('M', toX(st.x), toY(st.z));
+    }
+
+    if (this.world && Array.isArray(this.world.propertyMarkers)) {
+      ctx.fillStyle = '#facc15';
+      for (const m of this.world.propertyMarkers) {
+        if (m.group && m.group.visible) ctx.fillText('V', toX(m.x), toY(m.z));
+      }
     }
 
     if (this.world && Array.isArray(this.world.districts)) {
@@ -4310,6 +4444,7 @@ _updateMinimap() {
       type: this.currentVehicle || ''
     });
 
+    this._updateCat(dt);
     this._updateDistrictEvents(dt);
 
     this._pedChatTimer = (this._pedChatTimer || 0) + dt;

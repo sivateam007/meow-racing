@@ -424,6 +424,7 @@ const palettes = [
     this._buildMonorail();
     this._buildDistricts();
     this._buildCityLife();
+    this._buildPropertyMarkers();
     this._buildIsland();
     this._buildHarbour();
     this._buildCulDeSacs();
@@ -1034,6 +1035,36 @@ const palettes = [
     } else if (this.sunLight && this.sunLight.intensity !== this._baseSunIntensity) {
       this.sunLight.intensity = this._baseSunIntensity;
     }
+  }
+
+  _buildPropertyMarkers() {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    const defs = [
+      { kind: 'apartment', x: -180, z: -180, color: 0x38bdf8 },
+      { kind: 'store', x: 180, z: 180, color: 0x22c55e },
+      { kind: 'carpark', x: -180, z: 180, color: 0xfacc15 }
+    ];
+    this.propertyMarkers = [];
+    for (const d of defs) {
+      const g = new THREE.Group();
+      const sign = new THREE.Mesh(
+        new THREE.BoxGeometry(4, 2.6, 0.4),
+        new THREE.MeshStandardMaterial({ color: d.color, emissive: d.color, emissiveIntensity: 0.35, roughness: 0.5 })
+      );
+      sign.position.y = 2.4;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 2.4, 8), new THREE.MeshStandardMaterial({ color: 0x475569 }));
+      post.position.y = 1.2;
+      g.add(sign, post);
+      g.position.set(d.x, 0, d.z);
+      g.visible = false;
+      this.scene.add(g);
+      this.propertyMarkers.push({ kind: d.kind, x: d.x, z: d.z, group: g });
+    }
+  }
+
+  setProperties(props = {}) {
+    if (!Array.isArray(this.propertyMarkers)) return;
+    for (const m of this.propertyMarkers) m.group.visible = (props[m.kind] || 0) > 0;
   }
 
   _buildIsland() {

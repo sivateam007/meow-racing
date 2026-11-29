@@ -1531,3 +1531,4 @@ body[data-layout="xl"] .steer-arrow { font-size: 34px; }
 body[data-layout="xl"] .steer-letter { font-size: 11px; }
 .hud-fps-chip { border-color: rgba(74,222,128,.55); background: rgba(20,83,45,.35); }
 .hud-event-chip { border-color: rgba(192,132,252,.6); background: rgba(76,29,149,.35); }
+.hud-property-chip { border-color: rgba(250,204,21,.55); background: rgba(120,53,15,.35); }
