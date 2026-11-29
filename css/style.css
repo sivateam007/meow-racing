@@ -1284,53 +1284,6 @@ body[data-layout="right"] .drive-pod-left {
   border-radius: 24px;
 }
 
-.steer-buttons-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.steer-slider {
-  position: relative;
-  width: 150px;
-  height: 44px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, rgba(15, 23, 42, 0.88), rgba(34, 211, 238, 0.22), rgba(15, 23, 42, 0.88));
-  border: 1.5px solid rgba(56, 189, 248, 0.45);
-  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.55);
-  pointer-events: auto;
-  touch-action: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.steer-knob {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #e0f2fe, #22d3ee 65%, #0284c7 100%);
-  border: 2px solid #ffffff;
-  box-shadow: 0 0 14px rgba(34, 211, 238, 0.75), 0 4px 10px rgba(0, 0, 0, 0.45);
-  pointer-events: none;
-  transition: transform 0.04s linear, box-shadow 0.12s ease;
-}
-
-.steer-slider.active .steer-knob {
-  box-shadow: 0 0 20px rgba(34, 211, 238, 0.95), 0 0 8px #ffffff;
-}
-
-@media (orientation: landscape) and (max-height: 520px) {
-  .steer-slider {
-    width: 136px;
-    height: 44px;
-  }
-
-  .steer-buttons-row {
-    gap: 8px;
-  }
-}
-
 /* === RECT MINIMAP (Gemini) === */
 .minimap-card {
   width: 152px;
@@ -1488,36 +1441,43 @@ body[data-layout="right"] .drive-pod-left {
 /* === SIDE PANELS === */
 .side-panel { position: fixed; top: 25%; left: 12px; z-index: 45; display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 14px; background: rgba(9,14,30,.92); border: 1.5px solid rgba(56,189,248,.5); backdrop-filter: blur(10px); }
 .side-panel button { min-height: 44px; padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(148,163,184,.4); background: rgba(30,41,59,.8); color: #f8fafc; font-size: 12px; font-weight: 800; }
-/* === CIRCULAR STEERING DIAL === */
-.steer-dial {
-  position: relative;
-  width: 118px;
-  height: 118px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, rgba(56,189,248,.22), rgba(15,23,42,.78));
-  border: 2px solid rgba(148,163,184,.45);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 10px 24px rgba(0,0,0,.45), inset 0 0 18px rgba(56,189,248,.18);
+/* === LEFT / RIGHT STEERING BUTTONS === */
+.steer-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  pointer-events: none;
+}
+
+.steer-btn {
   pointer-events: auto;
-  touch-action: none;
+  width: 76px;
+  height: 76px;
+  min-width: 68px;
+  min-height: 68px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: 900;
+  color: #f8fafc;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(226, 232, 240, 0.16);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
 }
-.steer-knob {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 44px;
-  height: 44px;
-  margin-left: -22px;
-  margin-top: -22px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #67e8f9, #0ea5e9 60%, #0369a1);
-  border: 2px solid rgba(255,255,255,.7);
-  box-shadow: 0 6px 18px rgba(56,189,248,.55), inset 0 0 8px rgba(255,255,255,.35);
-  transform: translate(-50%, -50%);
-  transition: box-shadow .12s ease;
-}
-.steer-dial.active .steer-knob {
-  box-shadow: 0 8px 22px rgba(56,189,248,.8), 0 0 20px rgba(255,255,255,.4);
+
+.steer-btn:active,
+.steer-btn.pressed {
+  transform: scale(0.93);
+  border-color: #22d3ee;
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.65), 0 4px 12px rgba(0, 0, 0, 0.5);
 }
 .steer-center {
   position: absolute;
@@ -1530,9 +1490,15 @@ body[data-layout="right"] .drive-pod-left {
   color: rgba(226,232,240,.65);
   pointer-events: none;
 }
-@media (orientation: landscape) and (max-height: 560px) {
-  .steer-dial { width: 96px; height: 96px; }
-  .steer-knob { width: 38px; height: 38px; margin-left:-19px; margin-top:-19px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .steer-buttons { gap: 10px; }
+  .steer-btn {
+    width: 66px;
+    height: 66px;
+    min-width: 60px;
+    min-height: 60px;
+    font-size: 20px;
+  }
 }
 /* === REALISM GRADING 2 === */
 body::after {

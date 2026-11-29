@@ -214,6 +214,8 @@ export class Game {
     });
 
     const touchMap = [
+      { id: 'touch-left', key: 'left' },
+      { id: 'touch-right', key: 'right' },
       { id: 'touch-gas', key: 'gas' },
       { id: 'touch-brake', key: 'brake' },
       { id: 'touch-nos', key: 'nos' },
@@ -448,55 +450,6 @@ export class Game {
         if (typeof this._toast === 'function') this._toast(`SPAWNED ${vKey.toUpperCase()}`, 1400);
       });
     });
-
-    const steerDial = document.getElementById('steer-dial');
-    const steerKnob = document.getElementById('steer-knob');
-    if (steerDial) {
-      let activePointerId = null;
-      let currentAngle = 0;
-      const updateDial = (clientX, clientY) => {
-        const rect = steerDial.getBoundingClientRect();
-        const width = Math.max(1, rect.width);
-        const cx = rect.left + rect.width * 0.5;
-        const cy = rect.top + rect.height * 0.5;
-        const angle = Math.atan2(clientY - cy, clientX - cx);
-        currentAngle = angle;
-        const norm = clamp((clientX - rect.left) / width * 2 - 1, -1, 1);
-        if (this.touchInput) this.touchInput.steer = norm;
-        if (steerKnob) {
-          const pct = norm * 42;
-          steerKnob.style.transform = `translateX(${pct}%)`;
-        }
-      };
-      const resetDial = () => {
-        activePointerId = null;
-        if (this.touchInput) this.touchInput.steer = 0;
-        if (steerKnob) steerKnob.style.transform = 'translate(-50%, -50%)';
-      };
-      steerDial.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        activePointerId = e.pointerId;
-        try { steerDial.setPointerCapture(e.pointerId); } catch (_) {}
-        steerDial.classList.add('active');
-        updateDial(e.clientX, e.clientY);
-      });
-      steerDial.addEventListener('pointermove', (e) => {
-        if (activePointerId !== e.pointerId) return;
-        e.preventDefault();
-        updateDial(e.clientX, e.clientY);
-      });
-      steerDial.addEventListener('pointerup', (e) => {
-        if (activePointerId !== e.pointerId) return;
-        e.preventDefault();
-        steerDial.classList.remove('active');
-        resetDial();
-      });
-      steerDial.addEventListener('pointercancel', () => {
-        steerDial.classList.remove('active');
-        resetDial();
-      });
-    }
 
     const footDial = document.getElementById('foot-dial');
     const footKnob = document.getElementById('foot-knob');
@@ -1689,12 +1642,17 @@ _clearFlightMissionMarker() {
       }
     }
 
-    const ids = ['touch-fly', 'flight-hud'];
-    for (let i = 0; i < ids.length; i++) {
-      const el = document.getElementById(ids[i]);
+    const heliIds = ['touch-fly', 'flight-hud'];
+    for (let i = 0; i < heliIds.length; i++) {
+      const el = document.getElementById(heliIds[i]);
       if (el) {
         el.classList.toggle('hidden', !isHeli);
       }
+    }
+
+    const steerGroup = document.getElementById('steer-buttons');
+    if (steerGroup) {
+      steerGroup.classList.toggle('hidden', Boolean(this.onFoot));
     }
   }
 

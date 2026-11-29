@@ -586,6 +586,33 @@ dial steers on touch; dial hides when driving; zero console errors.
 
 ---
 
+## Step 25 — Vehicle steering with LEFT / RIGHT buttons only (Gemini plan)
+
+> Ask Gemini: "Give a proper numbered PLAN first, then LABELED SURGICAL PATCHES only.
+> Vehicles must use on-screen LEFT and RIGHT buttons only (plus GAS/REV/NOS). Remove the
+> circular vehicle steering dial. Keep the on-foot circular WALK dial. Keyboard arrows must
+> still work. Do not touch graphics, missions or other systems. Preserve all IDs/methods.
+> Target Moto G34 5G landscape."
+
+**Gemini's 6-step plan:**
+1. Replace `#steer-dial` with `#touch-left` / `#touch-right` in `.steering-ring` (HTML).
+2. Add both ids to `touchMap` in game.js so `touchInput.left/right` update on pointer events.
+3. Delete the legacy `#steer-dial` pointer listener block; do not touch the foot dial block.
+4. Update `_updateVehicleButtons()` to show the steering buttons while driving and hide them on foot.
+5. Replace dial CSS with thumb-friendly `.steer-buttons` / `.steer-btn` landscape styles; keep `.steer-center` and `.foot-dial`.
+6. Validate with `node --check` and browser tests for L/R, GAS/REV/NOS, keyboard, foot dial.
+
+**Applied patches:**
+- PATCH 1 — index.html: `#steer-buttons` with `#touch-left` (◀) and `#touch-right` (▶); foot dial preserved.
+- PATCH 2 — game.js: prepended `{id:'touch-left',key:'left'}` and `{id:'touch-right',key:'right'}` to `touchMap`.
+- PATCH 3 — game.js: removed the full `steerDial` pointerdown/move/up/cancel block (1,887 chars); foot dial untouched.
+- PATCH 4 — game.js: `_updateVehicleButtons()` toggles `#steer-buttons` hidden on `this.onFoot`; renamed `ids` → `heliIds`.
+- PATCH 5 — css/style.css: replaced `.steer-dial`/`.steer-knob` with `.steer-buttons`/`.steer-btn` (76px, 66px in short landscape); removed dead `.steer-slider`/`.steer-buttons-row` rules; kept `.steer-center` and `.foot-dial`.
+
+**Acceptance:** LEFT held with GAS changed heading +1.43 rad; RIGHT held changed it −1.69 rad; both reset on release; on-foot hides steer buttons and shows the WALK dial (steer 0.7, resets); keyboard arrows unaffected; zero console errors at `http://localhost:3000/`.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
