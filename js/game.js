@@ -718,6 +718,12 @@ export class Game {
 
     this.camera.lookAt(lookX, lookY, lookZ);
 
+    if (this.camera && typeof this.camera.fov === 'number' && Math.abs(this.camera.fov - 60) > 0.02) {
+      this.camera.fov = lerp(this.camera.fov, 60, Math.min(1, 0.15));
+      if (typeof this.camera.updateProjectionMatrix === 'function') {
+        this.camera.updateProjectionMatrix();
+      }
+    }
     if (this.sunLight) {
       this.sunLight.position.set(pos.x + 45, 75, pos.z + 40);
       this.sunLight.target.position.set(pos.x, 0, pos.z);
@@ -1592,18 +1598,55 @@ _updateFlight(dt = 0, input = {}) {
     }
 
     if (this.camera && this.camera.position) {
-      const wx = groupPos ? groupPos.x : chassis.position.x;
-      const wz = groupPos ? groupPos.z : chassis.position.z;
-      const wy = chassis.position.y;
-      const desiredX = wx - Math.sin(heading) * 18;
-      const desiredY = Math.max(3.5, wy + 7.5);
-      const desiredZ = wz - Math.cos(heading) * 18;
-      this.camera.position.lerp(new THREE.Vector3(desiredX, desiredY, desiredZ), Math.min(1, safeDt * 10));
-      this.camera.lookAt(
-        wx + Math.sin(heading) * 10,
-        wy + 2.2,
-        wz + Math.cos(heading) * 10
-      );
+          const wx = groupPos ? groupPos.x : chassis.position.x;
+          const wz = groupPos ? groupPos.z : chassis.position.z;
+          const wy = Math.max(0, chassis.position.y || 0);
+          const yawLead = clamp((this._flightYawRate || 0) * 0.22, -0.35, 0.35);
+          const camYaw = heading + yawLead;
+          const dist = 18.5;
+          const heightOffset = 7.5;
+
+          let desiredX = wx - Math.sin(camYaw) * dist;
+          let desiredZ = wz - Math.cos(camYaw) * dist;
+          let desiredY = Math.max(4.2, wy + heightOffset);
+
+          if (this.world && Array.isArray(this.world.colliders)) {
+            for (let i = 0; i < this.world.colliders.length; i++) {
+              const col = this.world.colliders[i];
+              if (!col) continue;
+              const cx = ((col.minX || 0) + (col.maxX || 0)) * 0.5;
+              const cz = ((col.minZ || 0) + (col.maxZ || 0)) * 0.5;
+              const hw = Math.abs((col.maxX || 0) - (col.minX || 0)) * 0.5;
+              const hd = Math.abs((col.maxZ || 0) - (col.minZ || 0)) * 0.5;
+              const pad = 2.5;
+              if (Math.abs(desiredX - cx) <= hw + pad && Math.abs(desiredZ - cz) <= hd + pad) {
+                desiredY = Math.max(desiredY, wy + 11);
+              }
+            }
+          }
+
+          this.camera.up.set(0, 1, 0);
+          this.camera.position.lerp(new THREE.Vector3(desiredX, desiredY, desiredZ), Math.min(1, safeDt * 9));
+
+          const lookAhead = 4.5;
+          const lookX = wx + Math.sin(heading) * lookAhead;
+          const lookY = wy + 1.6;
+          const lookZ = wz + Math.cos(heading) * lookAhead;
+          this.camera.lookAt(lookX, lookY, lookZ);
+        }
+    if (this.camera && typeof this.camera.fov === 'number') {
+      const spdRatio = Math.min(1, Math.abs(this._flightVel || 0) / Math.max(1, cfg.forwardSpeed || 34));
+      const targetFov = input && input.nos ? 68 : (62 + spdRatio * 4);
+      const nextFov = lerp(this.camera.fov, targetFov, Math.min(1, safeDt * 6));
+      if (Math.abs(nextFov - this.camera.fov) > 0.02) {
+        this.camera.fov = nextFov;
+        if (typeof this.camera.updateProjectionMatrix === 'function') {
+          this.camera.updateProjectionMatrix();
+        }
+      }
+    }
+    if (input && input.nos && this.effects && typeof this.effects.shake === 'function') {
+      this.effects.shake(0.06);
     }
   }
 
