@@ -812,6 +812,28 @@ ped (timer 1.4); zero console errors.
 
 ---
 
+## Step 35 — Bus stops on minimap and public transport riding
+
+> User asked: "add bus stop in maps and also use public transport also ok next level improvement?"
+
+**Applied:**
+- game.js `_updateMinimap()`: draws blue `B` markers for every `world.busStops` entry.
+- game.js `_tryRide()`: now also finds buses in `trafficPool` within 16 units and enters public
+  transport mode; works from on-foot player position. `_updateRide()` follows the bus agent
+  automatically; `_exitRide()` drops the player beside it.
+- index.html: contextual `#touch-ride` button (hidden by default). game.js toggles it when a
+  bus/train/plane is nearby or a ride is active, and binds it to `_tryRide()`; `E` key still works.
+
+**Acceptance:** minimap shows B markers; near a bus the RIDE button appeared, `_tryRide()` set
+`rideMode='bus'` and hid the player car, clicking RIDE again exited (`rideMode=null`, car visible);
+zero console errors.
+
+**Next improvement ideas:** rain/wet-night reflections + mobile quality toggle; bus route HUD with
+next-stop timer; ped boarding animation into buses; traffic tickets for bus lane misuse; garage
+customisation UI; bounty targets with police convoys.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

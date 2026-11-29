@@ -381,6 +381,15 @@ export class Game {
       });
     }
 
+    const rideBtn = document.getElementById('touch-ride');
+    if (rideBtn) {
+      rideBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (typeof this._tryRide === 'function') this._tryRide();
+      });
+    }
+
     const gunBtn = document.getElementById('touch-gun');
     if (gunBtn) {
       gunBtn.addEventListener('click', (e) => {
@@ -1414,10 +1423,18 @@ _clearMissionMarker() {
     if (this.rideMode) { this._exitRide(); return; }
     const w = this.world;
     if (!w) return;
-    const p = this.car.getPosition();
+    const p = this.onFoot && this.player
+      ? { x: this.player.x, z: this.player.z }
+      : this.car.getPosition();
     let best = null;
     let bestD = Infinity;
     let kind = null;
+    for (const agent of (w.trafficPool || [])) {
+      if (!agent || agent.typeKey !== 'bus' || !agent.group) continue;
+      const q = agent.group.position;
+      const d = Math.hypot(q.x - p.x, q.z - p.z);
+      if (d < 16 && d < bestD) { bestD = d; best = agent.group; kind = 'bus'; }
+    }
     for (const tc of (w.trainCars || [])) {
       const q = tc.group.position;
       const d = Math.hypot(q.x - p.x, q.z - p.z);
@@ -1428,14 +1445,16 @@ _clearMissionMarker() {
       const d = Math.hypot(q.x - p.x, q.z - p.z);
       if (d < 12 && d < bestD) { bestD = d; best = pl.group; kind = 'plane'; }
     }
-    if (!best) { this._toast('NO TRAIN OR PLANE NEARBY', 1800); return; }
+    if (!best) { this._toast('NO BUS, TRAIN OR PLANE NEARBY', 1800); return; }
     this.rideMode = kind;
     this.rideVehicle = best;
     this.car.group.visible = false;
     if (kind === 'plane') {
       this.planeRide = { speed: 0, heading: best.rotation.y || 0, alt: best.position.y };
     }
-    this._toast(kind === 'train' ? 'RIDING TRAIN - RIDE AGAIN TO EXIT' : 'RIDING PLANE - RIDE AGAIN TO EXIT', 2200);
+    this._toast(kind === 'train' ? 'RIDING TRAIN - RIDE AGAIN TO EXIT'
+      : kind === 'bus' ? 'RIDING BUS - RIDE AGAIN TO EXIT'
+        : 'RIDING PLANE - RIDE AGAIN TO EXIT', 2200);
   }
 
   _exitRide() {
@@ -1453,6 +1472,12 @@ _clearMissionMarker() {
   _updateRide(dt, input) {
     if (!this.rideMode || !this.rideVehicle) return;
     const v = this.rideVehicle;
+    if (this.rideMode === 'bus') {
+      this.car.group.position.set(v.position.x, 0, v.position.z);
+      this.car.heading = v.rotation.y || 0;
+      this.car.group.rotation.y = this.car.heading;
+      return;
+    }
     if (this.rideMode === 'train') {
       this.car.group.position.set(v.position.x, 0, v.position.z);
       this.car.heading = 0;
@@ -2723,6 +2748,31 @@ _updateEnemies(dt = 0) {
     if (footDial) {
       footDial.classList.toggle('hidden', !this.onFoot);
     }
+    const rideBtn = document.getElementById('touch-ride');
+    if (rideBtn) {
+      let showRide = Boolean(this.rideMode);
+      if (!showRide && this.world) {
+        const rp = this.onFoot && this.player
+          ? { x: this.player.x, z: this.player.z }
+          : (this.car && typeof this.car.getPosition === 'function' ? this.car.getPosition() : { x: 0, z: 0 });
+        for (const agent of (this.world.trafficPool || [])) {
+          if (agent && agent.typeKey === 'bus' && agent.group) {
+            if (Math.hypot(agent.group.position.x - rp.x, agent.group.position.z - rp.z) < 16) { showRide = true; break; }
+          }
+        }
+        if (!showRide) {
+          for (const tc of (this.world.trainCars || [])) {
+            if (tc && tc.group && Math.hypot(tc.group.position.x - rp.x, tc.group.position.z - rp.z) < 10) { showRide = true; break; }
+          }
+        }
+        if (!showRide) {
+          for (const pl of (this.world.planes || [])) {
+            if (pl && pl.group && Math.hypot(pl.group.position.x - rp.x, pl.group.position.z - rp.z) < 12) { showRide = true; break; }
+          }
+        }
+      }
+      rideBtn.classList.toggle('hidden', !showRide);
+    }
     if (typeof this._updateVehicleButtons === 'function') this._updateVehicleButtons();
     const nitroEl = document.getElementById('hud-nitro');
     if (nitroEl) {
@@ -2956,6 +3006,23 @@ _updateMinimap() {
         ctx.fill();
         ctx.fillStyle = '#090d16';
         ctx.fillText('F', fx, fy + 0.5);
+      }
+    }
+
+    // Bus stops (B)
+    if (this.world && Array.isArray(this.world.busStops)) {
+      ctx.fillStyle = '#60a5fa';
+      for (const stop of this.world.busStops) {
+        if (!stop) continue;
+        const bx = toX(stop.x || 0);
+        const by = toY(stop.z || 0);
+        if (bx < 0 || bx > w || by < 0 || by > h) continue;
+        ctx.beginPath();
+        ctx.arc(bx, by, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#090d16';
+        ctx.fillText('B', bx, by + 0.5);
+        ctx.fillStyle = '#60a5fa';
       }
     }
 
