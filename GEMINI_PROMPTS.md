@@ -934,6 +934,30 @@ User picked collectibles + hidden packages and mobile control polish.
 
 ---
 
+## Step 41 — Ordered outskirts and routes linking back to the city
+
+> User: "outside the city the houses are in improper order make it proper order and add map
+> routes also link to the city too and did u have any idea to expand the city".
+
+- world.js `_buildOpenWorld()`: replaced random circular scatter with a fixed grid — 160 props,
+  40 per side (east/west/north/south), 30-unit rows and 32-unit radial columns; houses face the
+  radial route and use uniform 0.9–1.15 scale; no random rotation for houses.
+- world.js `_buildOutsideRoutes()`: 8 asphalt segments — 4 radial roads from the city street
+  edges (x/z = ±(halfSpan-7)) out 260 units, plus a square ring road at radius edge+210, with
+  dashed centre lines. `_updateOpenWorld()` no longer recycles props, so the neighbourhood stays
+  in order.
+- game.js `_updateMinimap()`: draws `world.outsideRoutes` as grey lines, so the outskirts are
+  linked to the city on the map.
+
+**Acceptance:** 160 props, exactly 40 per side, 40 unique house plots, 8 routes; outside minimap
+shows the connecting roads; zero console errors.
+
+**City expansion ideas:** add a second island across a bridge; harbour/docks with cargo ships;
+suburban cul-de-sac districts; metro rail line with stations; industrial refinery zone; more
+interior shops; dynamic events (races, convoys) between districts. Pick any to build.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

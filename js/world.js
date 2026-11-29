@@ -441,10 +441,16 @@ const palettes = [
     const wallGeo = new THREE.BoxGeometry(6, 3.4, 5.4);
     const roofGeo = new THREE.ConeGeometry(4.6, 2.4, 4);
 
-    const count = 150;
+    const count = 160;
+    const edge = WORLD_CFG.halfSpan - WORLD_CFG.roadWidth * 0.5;
     for (let i = 0; i < count; i++) {
       const prop = new THREE.Group();
       const kind = i % 4;
+      const side = Math.floor(i / 4) % 4;
+      const row = Math.floor(i / 4) % 8;
+      const col = Math.floor(i / 32) % 5;
+      const lateral = (row - 3.5) * 30;
+      const radial = edge + 30 + col * 32;
 
       if (kind === 0) {
         const trunk = new THREE.Mesh(trunkGeo, trunkMat);
@@ -470,12 +476,63 @@ const palettes = [
         prop.add(wall, roof);
       }
 
+      let x = 0;
+      let z = 0;
+      let facing = 0;
+      if (side === 0) { x = radial; z = lateral; facing = Math.PI * 0.5; }
+      else if (side === 1) { x = -radial; z = lateral; facing = -Math.PI * 0.5; }
+      else if (side === 2) { x = lateral; z = radial; facing = 0; }
+      else { x = lateral; z = -radial; facing = Math.PI; }
+
+      prop.position.set(x, -0.5, z);
+      prop.rotation.y = kind === 3 ? facing : randRange(0, Math.PI * 2);
+      prop.scale.setScalar(kind === 3 ? randRange(0.9, 1.15) : randRange(0.7, 1.4));
+
       group.add(prop);
-      const entry = { group: prop, kind };
+      const entry = { group: prop, kind, side, row, col };
       this.openWorldProps.push(entry);
-      this._placeOpenProp(entry, 0, 0, 150, 520);
     }
+
+    this._buildOutsideRoutes(edge);
     this.scene.add(group);
+  }
+
+  _buildOutsideRoutes(edge = 580) {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    const asphalt = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.94 });
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const far = edge + 260;
+    const ring = edge + 210;
+    const routes = [
+      { ax: edge, az: 0, bx: far, bz: 0 },
+      { ax: -edge, az: 0, bx: -far, bz: 0 },
+      { ax: 0, az: edge, bx: 0, bz: far },
+      { ax: 0, az: -edge, bx: 0, bz: -far },
+      { ax: ring, az: -ring, bx: ring, bz: ring },
+      { ax: -ring, az: -ring, bx: -ring, bz: ring },
+      { ax: -ring, az: ring, bx: ring, bz: ring },
+      { ax: -ring, az: -ring, bx: ring, bz: -ring }
+    ];
+    this.outsideRoutes = routes;
+    for (const r of routes) {
+      const dx = r.bx - r.ax;
+      const dz = r.bz - r.az;
+      const len = Math.hypot(dx, dz);
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(12, len), asphalt);
+      road.rotation.x = -Math.PI * 0.5;
+      road.rotation.z = -Math.atan2(dz, dx);
+      road.position.set((r.ax + r.bx) * 0.5, 0.02, (r.az + r.bz) * 0.5);
+      this.scene.add(road);
+      const count = Math.floor(len / 18);
+      for (let i = 1; i < count; i++) {
+        const t = i / count;
+        const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 5), lineMat);
+        dash.rotation.x = -Math.PI * 0.5;
+        dash.rotation.z = road.rotation.z;
+        dash.position.set(r.ax + dx * t, 0.04, r.az + dz * t);
+        this.scene.add(dash);
+      }
+    }
   }
 
   _placeOpenProp(prop, cx, cz, minR, maxR) {
@@ -496,17 +553,9 @@ const palettes = [
   }
 
   _updateOpenWorld(playerPos = { x: 0, z: 0 }) {
-    if (!Array.isArray(this.openWorldProps)) return;
-    const px = playerPos.x || 0;
-    const pz = playerPos.z || 0;
-    for (const prop of this.openWorldProps) {
-      const p = prop.group.position;
-      if (Math.hypot(p.x - px, p.z - pz) > 520) {
-        this._placeOpenProp(prop, px, pz, 150, 480);
-      }
-    }
+    // Outskirts props are a fixed, ordered neighbourhood now - only the sky follows the player.
     if (this._skyDomeGroup) {
-      this._skyDomeGroup.position.set(px, 0, pz);
+      this._skyDomeGroup.position.set(playerPos.x || 0, 0, playerPos.z || 0);
     }
   }
 

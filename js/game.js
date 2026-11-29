@@ -3281,6 +3281,19 @@ _updateMinimap() {
       }
     }
 
+    // Outskirts routes linking neighbourhoods to the city
+    if (this.world && Array.isArray(this.world.outsideRoutes)) {
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = outsideCity ? 5 : 3;
+      for (const r of this.world.outsideRoutes) {
+        if (!r) continue;
+        ctx.beginPath();
+        ctx.moveTo(toX(r.ax), toY(r.az));
+        ctx.lineTo(toX(r.bx), toY(r.bz));
+        ctx.stroke();
+      }
+    }
+
     // Bus stops (B)
     if (this.world && Array.isArray(this.world.busStops)) {
       ctx.fillStyle = '#60a5fa';
