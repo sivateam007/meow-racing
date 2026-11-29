@@ -410,6 +410,12 @@ const palettes = [
     this._buildSkyDome();
     this._addSkyClouds();
     this._buildOpenWorld();
+    this._buildIsland();
+    this._buildHarbour();
+    this._buildCulDeSacs();
+    this._buildMetro();
+    this._buildRefinery();
+    this._buildShopInteriors();
     this._buildPizzaShops();
     this._buildStarkTower();
     this._addHelipads();
@@ -550,6 +556,176 @@ const palettes = [
       return;
     }
     prop.group.position.set(cx + maxR, -0.5, cz + maxR);
+  }
+
+  _buildIsland() {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    const g = new THREE.Group();
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x4b7a3f, roughness: 0.95 });
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.94 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.7 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.7 });
+    const ground = new THREE.Mesh(new THREE.BoxGeometry(320, 0.6, 260), groundMat);
+    ground.position.set(0, -0.3, -980);
+    g.add(ground);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(14, 250), roadMat);
+    road.rotation.x = -Math.PI * 0.5;
+    road.position.set(0, 0.04, -980);
+    g.add(road);
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(14, 0.5, 120), roadMat);
+    bridge.position.set(0, 0.02, -880);
+    g.add(bridge);
+    for (let i = 0; i < 18; i++) {
+      const h = 7 + (i % 4) * 4;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(16, h, 14), wallMat);
+      b.position.set((i % 3 - 1) * 70, h * 0.5, -1080 + Math.floor(i / 3) * 52);
+      b.castShadow = true;
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(17, 0.6, 15), roofMat);
+      roof.position.set(b.position.x, h + 0.3, b.position.z);
+      g.add(b, roof);
+    }
+    this.scene.add(g);
+    this.island = { x: 0, z: -980, bridge: { ax: 0, az: -840, bx: 0, bz: -900 } };
+  }
+
+  _buildHarbour() {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    const g = new THREE.Group();
+    const water = new THREE.Mesh(
+      new THREE.PlaneGeometry(560, 320),
+      new THREE.MeshStandardMaterial({ color: 0x0c4a6e, roughness: 0.25, metalness: 0.35 })
+    );
+    water.rotation.x = -Math.PI * 0.5;
+    water.position.set(0, -0.15, 1040);
+    g.add(water);
+    const dockMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
+    const shipMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.6, metalness: 0.3 });
+    for (let i = 0; i < 3; i++) {
+      const dock = new THREE.Mesh(new THREE.BoxGeometry(150, 1.2, 36), dockMat);
+      dock.position.set(0, 0.2, 900 + i * 60);
+      g.add(dock);
+      const ship = new THREE.Mesh(new THREE.BoxGeometry(110, 8, 26), shipMat);
+      ship.position.set((i - 1) * 130, 3.8, 990 + i * 40);
+      g.add(ship);
+    }
+    const crane = new THREE.Group();
+    const mast = new THREE.Mesh(new THREE.BoxGeometry(3, 26, 3), dockMat);
+    mast.position.y = 13;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(62, 2, 3), shipMat);
+    arm.position.y = 25;
+    crane.add(mast, arm);
+    crane.position.set(-20, 0, 930);
+    g.add(crane);
+    this.harbourCrane = { group: crane, arm };
+    this.harbour = { x: -20, z: 930 };
+    this.scene.add(g);
+  }
+
+  _buildCulDeSacs() {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    const mat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
+    this.culDeSacs = [];
+    const edge = WORLD_CFG.halfSpan - WORLD_CFG.roadWidth * 0.5;
+    for (let i = 0; i < 4; i++) {
+      const sign = i % 2 ? -1 : 1;
+      const x = i < 2 ? sign * (edge + 120) : 0;
+      const z = i < 2 ? 0 : sign * (edge + 120);
+      const stem = new THREE.Mesh(new THREE.PlaneGeometry(10, 90), mat);
+      stem.rotation.x = -Math.PI * 0.5;
+      if (i < 2) stem.rotation.z = Math.PI * 0.5;
+      stem.position.set(x, 0.03, z);
+      const loop = new THREE.Mesh(new THREE.RingGeometry(26, 32, 20), mat);
+      loop.rotation.x = -Math.PI * 0.5;
+      loop.position.set(x, 0.04, z);
+      this.scene.add(stem, loop);
+      this.culDeSacs.push({ x, z });
+    }
+  }
+
+  _buildMetro() {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    const S = this.streetCoords;
+    const spots = [
+      { x: S[3], z: S[3], name: 'WESTGATE' },
+      { x: S[8], z: S[8], name: 'CENTRAL' },
+      { x: S[13], z: S[6], name: 'EASTMARKET' },
+      { x: S[17], z: S[16], name: 'NORTHPOINT' }
+    ];
+    const padMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.5, metalness: 0.4 });
+    const postMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 });
+    this.metroStations = [];
+    for (const s of spots) {
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(8, 0.3, 8), padMat);
+      pad.position.set(s.x, 0.18, s.z);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 3.4, 8), postMat);
+      post.position.set(s.x, 1.7, s.z);
+      this.scene.add(pad, post);
+      this.metroStations.push({ x: s.x, z: s.z, name: s.name });
+    }
+  }
+
+  _buildRefinery() {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    const g = new THREE.Group();
+    const metal = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.55, metalness: 0.5 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+    const radius = WORLD_CFG.halfSpan - WORLD_CFG.roadWidth * 0.5 + 250;
+    for (let i = 0; i < 8; i++) {
+      const tank = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 12 + (i % 3) * 4, 14), metal);
+      tank.position.set((i % 4 - 1.5) * 26, 6, Math.floor(i / 4) * 30);
+      g.add(tank);
+    }
+    for (let i = 0; i < 3; i++) {
+      const stack = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 3.2, 34, 10), dark);
+      stack.position.set(-42 + i * 12, 17, -30);
+      g.add(stack);
+    }
+    g.position.set(radius, 0, radius * 0.55);
+    this.scene.add(g);
+    this.refinery = { x: g.position.x, z: g.position.z };
+  }
+
+  _buildShopInteriors() {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    const S = this.streetCoords;
+    const spots = [
+      { x: S[4] + 12, z: S[4] + 12, name: 'CORNER MART' },
+      { x: S[9] - 12, z: S[11] + 12, name: 'ELECTRONICS' },
+      { x: S[15] + 12, z: S[14] - 12, name: 'CLOTHING' }
+    ];
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
+    const counterMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.5 });
+    this.shopInteriors = [];
+    for (let i = 0; i < spots.length; i++) {
+      const s = spots[i];
+      const rx = 2200 + i * 80;
+      const rz = -40;
+      const room = new THREE.Group();
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(24, 0.4, 20), floorMat);
+      const wallN = new THREE.Mesh(new THREE.BoxGeometry(24, 4, 0.5), wallMat);
+      wallN.position.set(0, 2, -10);
+      const wallS = wallN.clone();
+      wallS.position.z = 10;
+      const wallW = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4, 20), wallMat);
+      wallW.position.set(-12, 2, 0);
+      const wallE = wallW.clone();
+      wallE.position.x = 12;
+      const counter = new THREE.Mesh(new THREE.BoxGeometry(10, 1.2, 2), counterMat);
+      counter.position.set(0, 0.8, -6);
+      room.add(floor, wallN, wallS, wallW, wallE, counter);
+      for (let k = 0; k < 3; k++) {
+        const shelf = new THREE.Mesh(new THREE.BoxGeometry(2, 2.2, 6), wallMat);
+        shelf.position.set(-7 + k * 7, 1.2, 4);
+        room.add(shelf);
+      }
+      room.position.set(rx, -40, rz);
+      this.scene.add(room);
+      const door = new THREE.Mesh(new THREE.BoxGeometry(3, 3.4, 3), counterMat);
+      door.position.set(s.x, 1.7, s.z);
+      this.scene.add(door);
+      this.shopInteriors.push({ x: s.x, z: s.z, roomX: rx, roomZ: rz, name: s.name, door });
+    }
   }
 
   _updateOpenWorld(playerPos = { x: 0, z: 0 }) {
@@ -3125,6 +3301,7 @@ _updatePedestrians(dt, playerPos) {
     this.updateCollectibles(safeDt, playerPos);
     this._updateSpeech(safeDt);
     this._updateBillboards(safeDt);
+    if (this.harbourCrane && this.harbourCrane.arm) this.harbourCrane.arm.rotation.y += safeDt * 0.3;
     this._updateDayNight(safeDt);
     this._updatePolice(safeDt, playerPos, wantedLevel || 0, Boolean(onFoot));
 

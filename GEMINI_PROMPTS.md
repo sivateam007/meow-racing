@@ -958,6 +958,29 @@ interior shops; dynamic events (races, convoys) between districts. Pick any to b
 
 ---
 
+## Step 42 — Full city expansion: island, harbour, suburbs, metro, refinery, interiors, events
+
+User picked all seven expansion ideas.
+
+- **Island:** new `world.island` at z=-980 with 320×260 landmass, grid of 18 buildings, road and
+  a bridge linking the city's north route (z=-840) to the island.
+- **Harbour:** `world.harbour` south at z≈930 with water, 3 docks, 3 cargo ships and an animated
+  rotating crane (`world.harbourCrane`).
+- **Cul-de-sacs:** 4 suburban loops with stems and ring ends in the outskirts.
+- **Metro:** 4 stations (`world.metroStations`); `N` key or contextual METRO button teleports to
+  the next station for $10; minimap marks them with `M`.
+- **Refinery:** tank farm and stacks outside the ring road; minimap `R`.
+- **Shop interiors:** 3 enterable rooms (`world.shopInteriors`) with doors; `I` key or ENTER
+  button moves the on-foot player into a furnished room at y=-40 and back out.
+- **District events:** every 150 s a convoy (wanted), package drop (ring + $150) or race hint fires.
+- Minimap now draws island bridge, harbour `H`, refinery `R`, metro `M` and existing routes.
+
+**Acceptance:** island/harbour/crane/refinery present, 4 cul-de-sacs, 4 metro stations, 3 interiors;
+metro moved player -116→-116 next station and charged $10; shop enter moved player to y=-40 and
+exit restored y=0; district event created a target; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

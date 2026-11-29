@@ -234,6 +234,11 @@ export class Game {
       } else if (e.code === 'KeyG') {
         const panel = document.getElementById('garage-panel');
         if (panel) panel.classList.toggle('hidden');
+      } else if (e.code === 'KeyN') {
+        this._useMetro();
+      } else if (e.code === 'KeyI') {
+        if (this._inShop) this._exitShop();
+        else this._enterShop();
       }
     });
 
@@ -472,6 +477,18 @@ export class Game {
         e.preventDefault();
         e.stopPropagation();
         if (typeof this._tryRide === 'function') this._tryRide();
+      });
+    }
+
+    const metroBtn = document.getElementById('touch-metro');
+    if (metroBtn) metroBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this._useMetro(); });
+    const enterBtn = document.getElementById('touch-enter');
+    if (enterBtn) {
+      enterBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (this._inShop) this._exitShop();
+        else this._enterShop();
       });
     }
 
@@ -2282,7 +2299,7 @@ _enterFoot() {
 
   const mesh = this._ensurePlayerMesh();
   if (mesh) {
-    mesh.position.set(this.player.x, 0, this.player.z);
+    mesh.position.set(this.player.x, this.player.y || 0, this.player.z);
     mesh.rotation.y = this.player.heading;
     mesh.visible = true;
   }
@@ -2404,7 +2421,7 @@ _updateFoot(dt = 0, input = {}) {
 
   const mesh = this._ensurePlayerMesh();
   if (mesh) {
-    mesh.position.set(this.player.x, 0, this.player.z);
+    mesh.position.set(this.player.x, this.player.y || 0, this.player.z);
     mesh.rotation.y = this.player.heading;
     mesh.visible = true;
   }
@@ -2872,6 +2889,107 @@ _updateEnemies(dt = 0) {
     }
   }
 
+  _useMetro() {
+    const stations = this.world && this.world.metroStations;
+    if (!Array.isArray(stations) || !stations.length) return;
+    const p = this.onFoot && this.player ? this.player : this.car.getPosition();
+    let idx = -1;
+    let best = 12;
+    for (let i = 0; i < stations.length; i++) {
+      const d = Math.hypot(stations[i].x - p.x, stations[i].z - p.z);
+      if (d < best) { best = d; idx = i; }
+    }
+    if (idx < 0) {
+      if (typeof this._toast === 'function') this._toast('NO METRO STATION NEARBY', 1500);
+      return;
+    }
+    if ((this.coins || 0) < 10) {
+      if (typeof this._toast === 'function') this._toast('NEED $10 FOR METRO', 1500);
+      return;
+    }
+    this.coins -= 10;
+    const next = stations[(idx + 1) % stations.length];
+    if (this.onFoot && this.player) {
+      this.player.x = next.x;
+      this.player.z = next.z;
+      this.player.y = 0;
+      if (this.player.mesh) this.player.mesh.position.set(next.x, 0, next.z);
+    } else {
+      this.car.group.position.set(next.x, 0, next.z);
+      this.car.speed = 0;
+    }
+    if (typeof this._toast === 'function') this._toast(`METRO -> ${next.name} -$10`, 1800);
+    this._updateHud();
+  }
+
+  _enterShop() {
+    const w = this.world;
+    if (!w || !Array.isArray(w.shopInteriors)) return;
+    const p = this.onFoot && this.player ? this.player : this.car.getPosition();
+    let shop = null;
+    let best = 8;
+    for (const s of w.shopInteriors) {
+      const d = Math.hypot(s.x - p.x, s.z - p.z);
+      if (d < best) { best = d; shop = s; }
+    }
+    if (!shop) {
+      if (typeof this._toast === 'function') this._toast('NO SHOP DOOR NEARBY', 1500);
+      return;
+    }
+    if (!this.onFoot) this._enterFoot();
+    this._shopReturn = { x: p.x, z: p.z };
+    this._inShop = shop;
+    this.player.x = shop.roomX;
+    this.player.z = shop.roomZ;
+    this.player.y = -40;
+    if (this.player.mesh) this.player.mesh.position.set(shop.roomX, -40, shop.roomZ);
+    if (typeof this._toast === 'function') this._toast(`${shop.name} - USE ENTER AGAIN TO LEAVE`, 1900);
+  }
+
+  _exitShop() {
+    if (!this._inShop || !this.player) return;
+    const back = this._shopReturn || { x: 0, z: 0 };
+    this.player.x = back.x;
+    this.player.z = back.z;
+    this.player.y = 0;
+    if (this.player.mesh) this.player.mesh.position.set(back.x, 0, back.z);
+    this._inShop = null;
+    if (typeof this._toast === 'function') this._toast('LEFT SHOP', 1300);
+  }
+
+  _updateDistrictEvents(dt) {
+    if (this.state !== 'play') return;
+    const p = this.onFoot && this.player ? this.player : this.car.getPosition();
+    if (this._districtTarget) {
+      if (Math.hypot(p.x - this._districtTarget.x, p.z - this._districtTarget.z) < 12) {
+        if (this._districtMarker && this.world && this.world.scene) this.world.scene.remove(this._districtMarker);
+        this._districtMarker = null;
+        this._districtTarget = null;
+        if (typeof CityStorage.addCoins === 'function') {
+          const prof = CityStorage.addCoins(150);
+          if (prof && typeof prof.coins === 'number') this.coins = prof.coins;
+        }
+        if (typeof this._toast === 'function') this._toast('DISTRICT EVENT COMPLETE - $150', 2000);
+      }
+      return;
+    }
+    this._districtTimer = (this._districtTimer || 0) + dt;
+    if (this._districtTimer < 150) return;
+    this._districtTimer = 0;
+    const roll = Math.random();
+    if (roll < 0.34) {
+      this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.6);
+      if (typeof this._toast === 'function') this._toast('DISTRICT EVENT: POLICE CONVOY', 2000);
+    } else if (roll < 0.67) {
+      const pt = this._pickMissionStreetPoint(p, 60);
+      this._districtTarget = pt;
+      this._districtMarker = this._createMissionRing(pt.x, pt.z, 0xa855f7);
+      if (typeof this._toast === 'function') this._toast('DISTRICT EVENT: PACKAGE DROP', 2000);
+    } else if (typeof this._toast === 'function') {
+      this._toast('DISTRICT EVENT: STREET RACE AVAILABLE IN JOB MENU', 2000);
+    }
+  }
+
   _collectPackage(index) {
     if (!this.collectedPackages) this.collectedPackages = new Set();
     if (this.collectedPackages.has(index)) return;
@@ -3012,6 +3130,26 @@ _updateEnemies(dt = 0) {
         }
       }
       rideBtn.classList.toggle('hidden', !showRide);
+    }
+    const hp = this.onFoot && this.player ? this.player : (this.car && typeof this.car.getPosition === 'function' ? this.car.getPosition() : { x: 0, z: 0 });
+    const metroBtn2 = document.getElementById('touch-metro');
+    if (metroBtn2 && this.world && Array.isArray(this.world.metroStations)) {
+      let near = false;
+      for (const s of this.world.metroStations) {
+        if (Math.hypot(s.x - hp.x, s.z - hp.z) < 12) { near = true; break; }
+      }
+      metroBtn2.classList.toggle('hidden', !near);
+    }
+    const enterBtn2 = document.getElementById('touch-enter');
+    if (enterBtn2) {
+      let showEnter = Boolean(this._inShop);
+      if (!showEnter && this.world && Array.isArray(this.world.shopInteriors)) {
+        for (const s of this.world.shopInteriors) {
+          if (Math.hypot(s.x - hp.x, s.z - hp.z) < 8) { showEnter = true; break; }
+        }
+      }
+      enterBtn2.classList.toggle('hidden', !showEnter);
+      enterBtn2.textContent = this._inShop ? 'EXIT' : 'ENTER';
     }
     if (typeof this._updateVehicleButtons === 'function') this._updateVehicleButtons();
     const nitroEl = document.getElementById('hud-nitro');
@@ -3294,6 +3432,31 @@ _updateMinimap() {
       }
     }
 
+    // District landmarks
+    if (this.world && this.world.island) {
+      const ib = this.world.island.bridge;
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(toX(ib.ax), toY(ib.az));
+      ctx.lineTo(toX(ib.bx), toY(ib.bz));
+      ctx.stroke();
+      ctx.fillStyle = '#86efac';
+      ctx.fillText('I', toX(this.world.island.x), toY(this.world.island.z));
+    }
+    if (this.world && this.world.harbour) {
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText('H', toX(this.world.harbour.x), toY(this.world.harbour.z));
+    }
+    if (this.world && this.world.refinery) {
+      ctx.fillStyle = '#fb923c';
+      ctx.fillText('R', toX(this.world.refinery.x), toY(this.world.refinery.z));
+    }
+    if (this.world && Array.isArray(this.world.metroStations)) {
+      ctx.fillStyle = '#a855f7';
+      for (const st of this.world.metroStations) ctx.fillText('M', toX(st.x), toY(st.z));
+    }
+
     // Bus stops (B)
     if (this.world && Array.isArray(this.world.busStops)) {
       ctx.fillStyle = '#60a5fa';
@@ -3552,6 +3715,8 @@ _updateMinimap() {
       wanted: this.wanted || 0,
       type: this.currentVehicle || ''
     });
+
+    this._updateDistrictEvents(dt);
 
     this._pedChatTimer = (this._pedChatTimer || 0) + dt;
     if (this._pedChatTimer > 6 && this.world && typeof this.world.showPedSpeech === 'function' && this.state === 'play') {
