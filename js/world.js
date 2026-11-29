@@ -407,6 +407,7 @@ const palettes = [
     this._buildOpenWorld();
     this._buildPizzaShops();
     this._buildStarkTower();
+    this._addHelipads();
     this._addNightGlow();
     this._addCityBillboards();
     this._clearRoadColliders();
@@ -1336,6 +1337,94 @@ _addEnvironmentReflections() {
         mat.envMapIntensity = 0.1;
         mat.needsUpdate = true;
       }
+    }
+  }
+
+_addHelipads() {
+    if (!this.cityGroup || typeof THREE === 'undefined') return;
+    this.helipads = [];
+
+    const padMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85, metalness: 0.15 });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.5, metalness: 0.7 });
+    const hMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide });
+    const lightMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+    const padGeo = new THREE.BoxGeometry(10, 0.25, 10);
+    const hBarGeo = new THREE.PlaneGeometry(0.75, 4.4);
+    hBarGeo.rotateX(-Math.PI * 0.5);
+    const hCrossGeo = new THREE.PlaneGeometry(2.6, 0.75);
+    hCrossGeo.rotateX(-Math.PI * 0.5);
+    const circleGeo = new THREE.RingGeometry(3.2, 3.7, 24);
+    circleGeo.rotateX(-Math.PI * 0.5);
+    const lightGeo = new THREE.SphereGeometry(0.24, 8, 8);
+    const railGeo = new THREE.BoxGeometry(10.2, 0.45, 0.12);
+
+    const buildPadAt = (wx, topY, wz) => {
+      const grp = new THREE.Group();
+      grp.position.set(wx, topY, wz);
+
+      const deck = new THREE.Mesh(padGeo, padMat);
+      deck.position.y = 0.125;
+      deck.receiveShadow = true;
+      grp.add(deck);
+
+      const leftH = new THREE.Mesh(hBarGeo, hMat);
+      leftH.position.set(-1.1, 0.27, 0);
+      const rightH = new THREE.Mesh(hBarGeo, hMat);
+      rightH.position.set(1.1, 0.27, 0);
+      const midH = new THREE.Mesh(hCrossGeo, hMat);
+      midH.position.set(0, 0.27, 0);
+      const ring = new THREE.Mesh(circleGeo, ringMat);
+      ring.position.set(0, 0.27, 0);
+      grp.add(leftH, rightH, midH, ring);
+
+      for (const [lx, lz] of [[-4.5, -4.5], [4.5, -4.5], [-4.5, 4.5], [4.5, 4.5]]) {
+        const bulb = new THREE.Mesh(lightGeo, lightMat);
+        bulb.position.set(lx, 0.36, lz);
+        grp.add(bulb);
+      }
+
+      const fRail = new THREE.Mesh(railGeo, railMat);
+      fRail.position.set(0, 0.45, 5.05);
+      const bRail = new THREE.Mesh(railGeo, railMat);
+      bRail.position.set(0, 0.45, -5.05);
+      grp.add(fRail, bRail);
+
+      this.cityGroup.add(grp);
+      this.helipads.push({ x: wx, y: topY + 0.25, z: wz });
+    };
+
+    const tallBuildings = [];
+    this.cityGroup.traverse((obj) => {
+      if (!obj || !obj.isMesh || !obj.geometry || !obj.geometry.parameters) return;
+      const h = obj.geometry.parameters.height;
+      const w = obj.geometry.parameters.width;
+      const d = obj.geometry.parameters.depth;
+      if (typeof h === 'number' && h >= 30 && typeof w === 'number' && w >= 10 && typeof d === 'number' && d >= 10) {
+        tallBuildings.push(obj);
+      }
+    });
+
+    const step = Math.max(1, Math.floor(tallBuildings.length / 18));
+    for (let i = 0; i < tallBuildings.length && this.helipads.length < 18; i += step) {
+      const bMesh = tallBuildings[i];
+      const bPos = new THREE.Vector3();
+      bMesh.getWorldPosition(bPos);
+      const h = bMesh.geometry.parameters.height || 30;
+      buildPadAt(bPos.x, bPos.y + h * 0.5, bPos.z);
+    }
+
+    const span = (typeof WORLD_CFG !== 'undefined' && WORLD_CFG.gridSpan) ? WORLD_CFG.gridSpan : 1100;
+    const airportX = this.airportCenter && typeof this.airportCenter.x === 'number' ? this.airportCenter.x : span * 0.25;
+    const airportZ = this.airportCenter && typeof this.airportCenter.z === 'number' ? this.airportCenter.z : span * 0.25;
+    buildPadAt(airportX, 0.05, airportZ);
+
+    const hospBlock = Array.isArray(this.blockCenters) && this.blockCenters.length > 0
+      ? this.blockCenters[Math.floor(this.blockCenters.length * 0.22)]
+      : { x: -80, z: -80 };
+    if (hospBlock) {
+      buildPadAt(hospBlock.x, WORLD_CFG.sidewalkHeight || 0, hospBlock.z);
     }
   }
 

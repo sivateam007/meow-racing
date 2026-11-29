@@ -261,6 +261,21 @@ export class Game {
         if (this.car && typeof this.car.setVehicleType === 'function') {
           this.car.setVehicleType(vType);
         }
+        const isHeliChoice = vType === 'helicopter' || vType === 'army_helicopter' || vType === 'mini_chopper';
+        if (!isHeliChoice) {
+          this.flightMode = false;
+          this.flightAltitude = 0;
+          this._flightVel = 0;
+          this._flightYawRate = 0;
+          if (this.car) {
+            this.car.rotors = [];
+            if (this.car.chassis && this.car.chassis.position) {
+              this.car.chassis.position.y = 0;
+              this.car.chassis.rotation.x = 0;
+              this.car.chassis.rotation.z = 0;
+            }
+          }
+        }
         const savedColor = CityStorage.get().vehicleColors[vType];
         if (typeof savedColor === 'number' && this.car && typeof this.car.setBodyColor === 'function') {
           this.car.setBodyColor(savedColor);
@@ -1416,6 +1431,30 @@ _clearFlightMissionMarker() {
     if (typeof this._toast === 'function') this._toast(`AIR MISSION COMPLETE +${reward} • +${xpGain}XP`, 2200);
   }
 
+_updateVehicleButtons() {
+    const curType = this.currentVehicle || (this.car && this.car.typeKey) || '';
+    const isHeli = curType === 'helicopter' || curType === 'army_helicopter' || curType === 'mini_chopper';
+
+    if (!isHeli && this.flightMode) {
+      this.flightMode = false;
+      this.flightAltitude = 0;
+      if (this.car) {
+        this.car.rotors = [];
+        if (this.car.chassis && this.car.chassis.position) {
+          this.car.chassis.position.y = 0;
+        }
+      }
+    }
+
+    const ids = ['touch-fly', 'flight-hud'];
+    for (let i = 0; i < ids.length; i++) {
+      const el = document.getElementById(ids[i]);
+      if (el) {
+        el.classList.toggle('hidden', !isHeli);
+      }
+    }
+  }
+
   _toggleFlight() {
     const v=this.currentVehicle || '';
     if (!v.includes('helicopter') && v !== 'mini_chopper') {
@@ -1448,10 +1487,11 @@ _updateFlight(dt = 0, input = {}) {
     const chassis = this.car.chassis;
     if (!chassis || !chassis.position) return;
 
-    const yawInput = typeof input.steer === 'number' && Math.abs(input.steer) > 0.01
-      ? -input.steer
-      : ((input.left ? 1 : 0) - (input.right ? 1 : 0));
-    this._flightYawRate = lerp(this._flightYawRate || 0, yawInput * 1.95, Math.min(1, safeDt * 9));
+    const yawRaw = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+    const steerAxis = Math.abs(yawRaw) > 0
+      ? yawRaw
+      : (typeof input.steer === 'number' && Math.abs(input.steer) > 0.02 ? -input.steer : 0);
+    this._flightYawRate = lerp(this._flightYawRate || 0, steerAxis * 1.9, Math.min(1, safeDt * 10));
     chassis.rotation.y += this._flightYawRate * safeDt;
     if (typeof this.car.heading === 'number') {
       this.car.heading = chassis.rotation.y;
@@ -1460,43 +1500,46 @@ _updateFlight(dt = 0, input = {}) {
     const throttle = (input.forward ? 1 : 0) - (input.backward ? 1 : 0);
     const boostMul = input.nos ? 1.55 : 1.0;
     const targetSpeed = throttle * (cfg.forwardSpeed || 34) * boostMul;
-    this._flightVel = lerp(this._flightVel || 0, targetSpeed, Math.min(1, safeDt * 5.5));
+    this._flightVel = lerp(this._flightVel || 0, targetSpeed, Math.min(1, safeDt * 5.2));
 
     const heading = chassis.rotation.y || 0;
     chassis.position.x += Math.sin(heading) * this._flightVel * safeDt;
     chassis.position.z += Math.cos(heading) * this._flightVel * safeDt;
 
-    const upKeys = (typeof INPUT !== 'undefined' && Array.isArray(INPUT.flightUp)) ? INPUT.flightUp : ['Space', 'KeyR'];
-    const downKeys = (typeof INPUT !== 'undefined' && Array.isArray(INPUT.flightDown)) ? INPUT.flightDown : ['KeyC', 'ControlLeft'];
-    const climbKey = upKeys.some((k) => this.keys && this.keys.has(k)) || Boolean(this.touchInput && this.touchInput.flyUp);
-    const descendKey = downKeys.some((k) => this.keys && this.keys.has(k)) || Boolean(this.touchInput && this.touchInput.flyDown);
-    const liftDir = (climbKey ? 1 : 0) - (descendKey ? 1 : 0);
+    const liftDir = throttle;
 
     const liftRate = cfg.liftPerSec || 14;
     const maxAlt = cfg.maxAltitude || 120;
     const nextAlt = clamp((this.flightAltitude || 0) + liftDir * liftRate * safeDt, 0, maxAlt);
-    this.flightAltitude = nextAlt;
-    chassis.position.y = Math.max(0, nextAlt);
+    this.flightAltitude = Math.max(0, nextAlt);
+    chassis.position.y = Math.max(0, this.flightAltitude);
     this.car.speed = this._flightVel;
 
-    chassis.rotation.x = lerp(chassis.rotation.x || 0, clamp(-this._flightVel * 0.008, -0.22, 0.22), Math.min(1, safeDt * 7));
-    chassis.rotation.z = lerp(chassis.rotation.z || 0, clamp(this._flightYawRate * 0.14, -0.25, 0.25), Math.min(1, safeDt * 7));
+    const targetPitch = clamp(-this._flightVel * 0.0075, -0.2, 0.2);
+    const targetRoll = clamp(this._flightYawRate * 0.13, -0.22, 0.22);
+    chassis.rotation.x = lerp(chassis.rotation.x || 0, targetPitch, Math.min(1, safeDt * 8));
+    chassis.rotation.z = lerp(chassis.rotation.z || 0, targetRoll, Math.min(1, safeDt * 8));
 
     if (Array.isArray(this.car.rotors)) {
-      const throttleFactor = 0.7 + Math.abs(this._flightVel) / Math.max(1, cfg.forwardSpeed || 34) + (liftDir !== 0 ? 0.35 : 0);
-      const rSpd = (cfg.rotorSpeed || 12) * throttleFactor * (input.nos ? 1.45 : 1.0);
+      const speedRatio = Math.min(1.5, Math.abs(this._flightVel) / Math.max(1, cfg.forwardSpeed || 34));
+      const spinRate = (cfg.rotorSpeed || 12) * (0.85 + speedRatio + (liftDir !== 0 ? 0.35 : 0)) * (input.nos ? 1.45 : 1.0);
       for (let i = 0; i < this.car.rotors.length; i++) {
-        const r = this.car.rotors[i];
-        if (r && r.rotation) r.rotation.y += rSpd * safeDt;
+        const rotor = this.car.rotors[i];
+        if (!rotor || !rotor.rotation) continue;
+        if (i === 1) {
+          rotor.rotation.x += spinRate * safeDt;
+        } else {
+          rotor.rotation.y += spinRate * safeDt;
+        }
       }
     }
 
     if (this.camera && this.camera.position) {
-      const camX = chassis.position.x - Math.sin(heading) * 12;
-      const camY = chassis.position.y + 6.8;
-      const camZ = chassis.position.z - Math.cos(heading) * 12;
-      this.camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, safeDt * 6.5));
-      this.camera.lookAt(chassis.position.x, chassis.position.y + 1.5, chassis.position.z);
+      const desiredX = chassis.position.x - Math.sin(heading) * 12.5;
+      const desiredY = Math.max(2.6, chassis.position.y + 6.8);
+      const desiredZ = chassis.position.z - Math.cos(heading) * 12.5;
+      this.camera.position.lerp(new THREE.Vector3(desiredX, desiredY, desiredZ), Math.min(1, safeDt * 7.5));
+      this.camera.lookAt(chassis.position.x, chassis.position.y + 1.4, chassis.position.z);
     }
   }
 
@@ -1714,6 +1757,7 @@ _updateFlight(dt = 0, input = {}) {
       speedBtn.setAttribute('aria-label', `Speed level ${idx + 1}: ${SPEED_LEVELS[idx].label}`);
     }
 
+    if (typeof this._updateVehicleButtons === 'function') this._updateVehicleButtons();
     const nitroEl = document.getElementById('hud-nitro');
     if (nitroEl) {
       const nVal = Math.ceil((this.car && typeof this.car.nitro === 'number') ? this.car.nitro : 100);

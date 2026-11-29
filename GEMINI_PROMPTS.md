@@ -505,6 +505,28 @@ buttons below pedals clear of HUD, zero console errors.
 
 ---
 
+## Step 21 — Helicopter controls and rooftop helipads
+
+> LABEL PATCH 1 — car.js — reset `this.rotors = []` at the start of `setVehicleType()`.
+>
+> LABEL PATCH 2 — game.js — on non-helicopter selection, force flightMode off, altitude 0,
+> clear rotors and reset chassis Y/rotation.
+>
+> LABEL PATCH 3 — game.js — rewrite `_updateFlight` with GAS/REV as climb/descend + thrust,
+> steering yaw, NOS boost, inertia, camera and ground clamp (no up/down buttons).
+>
+> LABEL PATCH 4 — game.js — `_updateVehicleButtons()` hides FLY/ALT chip unless a helicopter
+> is selected.
+>
+> LABEL PATCH 5 — world.js — `_addHelipads()` on ~18 rooftops plus airport/hospital pads.
+>
+> LABEL PATCH 6 — game.js — draw H icons on minimap and route flight missions to helipads.
+
+**Acceptance:** no flicker on switching, FLY hidden for cars/bikes, GAS climbs / REV descends,
+20 helipads, zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
