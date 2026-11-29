@@ -1660,101 +1660,239 @@ _buildStreetFurniture() {
     const lightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
 
 if (typeKey.includes('bike') || typeKey.endsWith('_bike')) {
-      const wheelR = spec.wheelRadius || 0.38;
+      const wheelR = Math.max(0.32, spec.w * 0.45);
       const isScooter = /(activa|jupiter|access|ntorq)/.test(typeKey);
-      const isSports = /(pulsar|r15|mt15|duke|rtr|zx10r)/.test(typeKey);
+      const isSports  = /(pulsar|r15|mt15|duke|rtr|zx10r|ns200|220f)/.test(typeKey);
       const isCruiser = /(classic|bullet|jawa)/.test(typeKey);
-      const isAdventure = /(himalayan|xpulse)/.test(typeKey);
+      const isAdv     = /(himalayan|xpulse)/.test(typeKey);
 
-      const wheelGeo = new THREE.CylinderGeometry(wheelR, wheelR, isAdventure ? 0.28 : 0.24, 14);
-      wheelGeo.rotateZ(Math.PI * 0.5);
-      const tireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
-      const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.3, metalness: 0.45 });
-      const trimMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.25, metalness: 0.8 });
-      const seatMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
-      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.7 });
-      const headLightMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+      // ---- shared materials (per call) ----
+      const mBody   = new THREE.MeshStandardMaterial({ color: col, roughness: 0.32, metalness: 0.45 });
+      const mBlack  = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.72 });
+      const mGlass  = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.15, metalness: 0.75, transparent: true, opacity: 0.65 });
+      const mHead   = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+      const mRider  = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.65 });
+      const mChrome = new THREE.MeshStandardMaterial({ color: 0xcfd4da, metalness: 0.9, roughness: 0.25 });
+      const mTire   = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.95 });
+      const mRim    = new THREE.MeshStandardMaterial({ color: 0x9a9fa6, metalness: 0.85, roughness: 0.35 });
+      const mDisc   = new THREE.MeshStandardMaterial({ color: 0x6f757c, metalness: 0.7, roughness: 0.45 });
 
-      const frontWheel = new THREE.Mesh(wheelGeo, tireMat);
-      frontWheel.position.set(0, wheelR, spec.l * 0.34);
-      frontWheel.castShadow = true;
-      group.add(frontWheel);
+      const wheelZf =  spec.l * 0.34;
+      const wheelZr = -spec.l * 0.34;
 
-      const rearWheel = new THREE.Mesh(wheelGeo, tireMat);
-      rearWheel.position.set(0, wheelR, -spec.l * 0.34);
-      rearWheel.castShadow = true;
-      group.add(rearWheel);
+      // ---- wheels (shared helper) ----
+      const makeWheel = (zPos, radius, isKnobby) => {
+        const g = new THREE.Group();
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.16, 14), mTire);
+        tire.rotation.z = Math.PI / 2;
+        g.add(tire);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.62, radius * 0.62, 0.17, 12), mRim);
+        rim.rotation.z = Math.PI / 2;
+        g.add(rim);
+        if (isKnobby) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.95, 0.02, 6, 14), mTire);
+          ring.rotation.y = Math.PI / 2;
+          g.add(ring);
+        }
+        if (!isScooter && !isKnobby) {
+          const disc = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.42, radius * 0.42, 0.02, 10), mDisc);
+          disc.rotation.z = Math.PI / 2;
+          disc.position.x = 0.1;
+          g.add(disc);
+        }
+        g.position.set(0, radius, zPos);
+        return g;
+      };
+      const frontWheel = makeWheel(wheelZf, wheelR, isAdv);
+      const rearWheel  = makeWheel(wheelZr, wheelR, isAdv);
 
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.22, spec.h * 0.38, spec.l * 0.68), trimMat);
-      frame.position.set(0, wheelR + spec.h * 0.24, 0);
-      frame.castShadow = true;
-      group.add(frame);
-
+      // ---- family-specific body ----
       if (isScooter) {
-        const floor = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.84, 0.12, spec.l * 0.38), seatMat);
-        floor.position.set(0, wheelR + 0.2, spec.l * 0.04);
+        // flat floorboard
+        const floor = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.85, 0.08, spec.l * 0.42), mBlack);
+        floor.position.set(0, wheelR * 0.7, 0.06);
         group.add(floor);
-
-        const shield = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.86, spec.h * 0.45, 0.2), bodyMat);
-        shield.position.set(0, wheelR + spec.h * 0.32, spec.l * 0.22);
-        shield.castShadow = true;
-        group.add(shield);
-      } else if (isSports) {
-        const fairing = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.88, spec.h * 0.36, spec.l * 0.34), bodyMat);
-        fairing.position.set(0, wheelR + spec.h * 0.44, spec.l * 0.18);
-        fairing.rotation.x = 0.25;
-        fairing.castShadow = true;
-        group.add(fairing);
-
-        const tail = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.68, 0.16, spec.l * 0.3), bodyMat);
-        tail.position.set(0, wheelR + spec.h * 0.52, -spec.l * 0.24);
-        group.add(tail);
+        // front apron / leg shield
+        const apron = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.9, spec.h * 0.85, 0.1), mBody);
+        apron.position.set(0, wheelR + spec.h * 0.55, spec.l * 0.30);
+        apron.rotation.x = -0.15;
+        group.add(apron);
+        // compact underseat body
+        const body = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.95, spec.h * 0.5, spec.l * 0.55), mBody);
+        body.position.set(0, wheelR + spec.h * 0.32, -spec.l * 0.05);
+        group.add(body);
+        // front mudguard
+        const fmg = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.32, 0.06, spec.l * 0.22), mBody);
+        fmg.position.set(0, wheelR + 0.32, wheelZf + 0.02);
+        group.add(fmg);
+        // headlight pod
+        const pod = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), mHead);
+        pod.scale.set(1, 1.1, 1.2);
+        pod.position.set(0, wheelR + spec.h * 0.9, spec.l * 0.36);
+        group.add(pod);
+        // grab rail
+        const rail = new THREE.Mesh(new THREE.TorusGeometry(spec.w * 0.35, 0.025, 6, 12, Math.PI), mChrome);
+        rail.rotation.y = Math.PI / 2;
+        rail.position.set(0, wheelR + spec.h * 0.66, -spec.l * 0.30);
+        group.add(rail);
+        // mirrors
+        const mGeo = new THREE.SphereGeometry(0.05, 8, 6);
+        const mL = new THREE.Mesh(mGeo, mBlack); mL.position.set(-spec.w * 0.38, wheelR + spec.h * 1.0, spec.l * 0.32); group.add(mL);
+        const mR = new THREE.Mesh(mGeo, mBlack); mR.position.set( spec.w * 0.38, wheelR + spec.h * 1.0, spec.l * 0.32); group.add(mR);
+        // seat
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.72, spec.h * 0.16, spec.l * 0.4), mBlack);
+        seat.position.set(0, wheelR + spec.h * 0.6, -spec.l * 0.1);
+        group.add(seat);
+        // bars
+        const bars = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 1.0, 0.05, 0.05), mBlack);
+        bars.position.set(0, wheelR + spec.h * 0.88, spec.l * 0.3);
+        group.add(bars);
       } else if (isCruiser) {
-        const tank = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.92, spec.h * 0.32, spec.l * 0.36), bodyMat);
-        tank.position.set(0, wheelR + spec.h * 0.46, spec.l * 0.12);
-        tank.castShadow = true;
+        // teardrop tank
+        const tank = new THREE.Mesh(new THREE.SphereGeometry(spec.w * 0.42, 12, 10), mBody);
+        tank.scale.set(1, 0.7, 1.35);
+        tank.position.set(0, wheelR + spec.h * 0.58, spec.l * 0.10);
         group.add(tank);
-      } else if (isAdventure) {
-        const tank = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.88, spec.h * 0.34, spec.l * 0.36), bodyMat);
-        tank.position.set(0, wheelR + spec.h * 0.48, spec.l * 0.12);
-        tank.castShadow = true;
-        group.add(tank);
-
-        const screen = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.7, spec.h * 0.32, 0.08), seatMat);
-        screen.position.set(0, wheelR + spec.h * 0.72, spec.l * 0.28);
-        screen.rotation.x = -0.25;
+        // engine block
+        const engine = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.55, spec.h * 0.35, spec.l * 0.28), mChrome);
+        engine.position.set(0, wheelR + spec.h * 0.25, 0);
+        group.add(engine);
+        // wide sprung seat
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.82, spec.h * 0.14, spec.l * 0.36), mBlack);
+        seat.position.set(0, wheelR + spec.h * 0.55, -spec.l * 0.16);
+        group.add(seat);
+        // exhaust silencer
+        const sil = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, spec.l * 0.4, 10), mChrome);
+        sil.rotation.x = Math.PI / 2;
+        sil.position.set(spec.w * 0.4, wheelR + 0.12, -spec.l * 0.12);
+        group.add(sil);
+        // headlight nacelle
+        const nac = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.2, 12), mChrome);
+        nac.rotation.x = Math.PI / 2;
+        nac.position.set(0, wheelR + spec.h * 0.78, spec.l * 0.36);
+        group.add(nac);
+        const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.02, 12), mHead);
+        lens.rotation.x = Math.PI / 2;
+        lens.position.set(0, wheelR + spec.h * 0.78, spec.l * 0.46);
+        group.add(lens);
+        // wide handlebar
+        const bars = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, spec.w * 1.25, 8), mChrome);
+        bars.rotation.z = Math.PI / 2;
+        bars.position.set(0, wheelR + spec.h * 0.86, spec.l * 0.30);
+        group.add(bars);
+        // fork gaiters
+        const gaiterGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.3, 8);
+        const gl = new THREE.Mesh(gaiterGeo, mBlack); gl.position.set(-0.15, wheelR + spec.h * 0.4, wheelZf); group.add(gl);
+        const gr = new THREE.Mesh(gaiterGeo, mBlack); gr.position.set( 0.15, wheelR + spec.h * 0.4, wheelZf); group.add(gr);
+        // rear shocks
+        const shockGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.32, 8);
+        const sl = new THREE.Mesh(shockGeo, mChrome); sl.position.set(-0.22, wheelR + 0.2, wheelZr + 0.08); group.add(sl);
+        const sr = new THREE.Mesh(shockGeo, mChrome); sr.position.set( 0.22, wheelR + 0.2, wheelZr + 0.08); group.add(sr);
+      } else if (isSports) {
+        // sharp fairing
+        const fairing = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.78, spec.h * 0.5, spec.l * 0.32), mBody);
+        fairing.position.set(0, wheelR + spec.h * 0.52, spec.l * 0.18);
+        fairing.rotation.x = 0.15;
+        group.add(fairing);
+        // windscreen
+        const screen = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.55, spec.h * 0.22, 0.03), mGlass);
+        screen.position.set(0, wheelR + spec.h * 0.82, spec.l * 0.34);
+        screen.rotation.x = 0.4;
         group.add(screen);
-      } else {
-        const tank = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.82, spec.h * 0.28, spec.l * 0.32), bodyMat);
-        tank.position.set(0, wheelR + spec.h * 0.44, spec.l * 0.1);
-        tank.castShadow = true;
+        // tank hump
+        const tank = new THREE.Mesh(new THREE.SphereGeometry(spec.w * 0.38, 10, 8), mBody);
+        tank.scale.set(1, 0.85, 1.2);
+        tank.position.set(0, wheelR + spec.h * 0.62, spec.l * 0.02);
         group.add(tank);
+        // tail section
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.5, spec.h * 0.18, spec.l * 0.24), mBody);
+        tail.position.set(0, wheelR + spec.h * 0.7, -spec.l * 0.34);
+        tail.rotation.x = -0.2;
+        group.add(tail);
+        // seat
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.55, spec.h * 0.1, spec.l * 0.28), mBlack);
+        seat.position.set(0, wheelR + spec.h * 0.68, -spec.l * 0.16);
+        group.add(seat);
+        // clip-on bars
+        const barGeo = new THREE.CylinderGeometry(0.02, 0.02, spec.w * 0.9, 6);
+        const bars = new THREE.Mesh(barGeo, mBlack);
+        bars.rotation.z = Math.PI / 2;
+        bars.position.set(0, wheelR + spec.h * 0.8, spec.l * 0.28);
+        group.add(bars);
+        // exhaust
+        const exh = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, spec.l * 0.32, 8), mChrome);
+        exh.rotation.x = Math.PI / 2;
+        exh.position.set(spec.w * 0.38, wheelR + 0.14, -spec.l * 0.14);
+        group.add(exh);
+      } else if (isAdv) {
+        // tall windscreen
+        const screen = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.6, spec.h * 0.4, 0.04), mGlass);
+        screen.position.set(0, wheelR + spec.h * 0.95, spec.l * 0.28);
+        screen.rotation.x = 0.25;
+        group.add(screen);
+        // high front fender
+        const fender = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.36, 0.05, spec.l * 0.28), mBody);
+        fender.position.set(0, wheelR + spec.h * 0.5, wheelZf);
+        group.add(fender);
+        // tank
+        const tank = new THREE.Mesh(new THREE.SphereGeometry(spec.w * 0.42, 10, 8), mBody);
+        tank.scale.set(1, 0.85, 1.25);
+        tank.position.set(0, wheelR + spec.h * 0.6, spec.l * 0.02);
+        group.add(tank);
+        // upright seat
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.75, spec.h * 0.13, spec.l * 0.35), mBlack);
+        seat.position.set(0, wheelR + spec.h * 0.55, -spec.l * 0.18);
+        group.add(seat);
+        // crash guard
+        const cg = new THREE.Mesh(new THREE.TorusGeometry(spec.w * 0.45, 0.03, 6, 10, Math.PI), mChrome);
+        cg.rotation.z = Math.PI / 2;
+        cg.position.set(0, wheelR + spec.h * 0.35, spec.l * 0.12);
+        group.add(cg);
+        // wide bars
+        const bars = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, spec.w * 1.15, 6), mBlack);
+        bars.rotation.z = Math.PI / 2;
+        bars.position.set(0, wheelR + spec.h * 0.85, spec.l * 0.26);
+        group.add(bars);
+        // headlight
+        const hl = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), mHead);
+        hl.position.set(0, wheelR + spec.h * 0.8, spec.l * 0.36);
+        group.add(hl);
+      } else {
+        // generic commuter
+        const tank = new THREE.Mesh(new THREE.SphereGeometry(spec.w * 0.4, 10, 8), mBody);
+        tank.scale.set(1, 0.75, 1.2);
+        tank.position.set(0, wheelR + spec.h * 0.55, spec.l * 0.06);
+        group.add(tank);
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.68, spec.h * 0.14, spec.l * 0.34), mBlack);
+        seat.position.set(0, wheelR + spec.h * 0.52, -spec.l * 0.15);
+        group.add(seat);
+        const bars = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, spec.w * 1.0, 6), mBlack);
+        bars.rotation.z = Math.PI / 2;
+        bars.position.set(0, wheelR + spec.h * 0.78, spec.l * 0.28);
+        group.add(bars);
+        const hl = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), mHead);
+        hl.position.set(0, wheelR + spec.h * 0.72, spec.l * 0.34);
+        group.add(hl);
       }
 
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, spec.l * 0.34), seatMat);
-      seat.position.set(0, wheelR + spec.h * 0.42, -spec.l * 0.18);
-      seat.castShadow = true;
-      group.add(seat);
-
-      const bars = new THREE.Mesh(new THREE.BoxGeometry(isCruiser ? 1.02 : 0.76, 0.1, 0.14), trimMat);
-      bars.position.set(0, wheelR + spec.h * 0.62, spec.l * 0.24);
-      group.add(bars);
-
-      const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), headLightMat);
-      headlight.position.set(0, wheelR + spec.h * 0.52, spec.l * 0.36);
-      group.add(headlight);
-
-      const riderTorso = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.56, 0.26), bodyMat);
-      riderTorso.position.set(0, wheelR + spec.h * 0.72, -0.05);
-      riderTorso.rotation.x = isSports ? 0.32 : 0.14;
-      riderTorso.castShadow = true;
-      group.add(riderTorso);
-
-      const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.21, 10, 10), skinMat);
-      helmet.position.set(0, wheelR + spec.h * 1.12, 0.04);
-      helmet.castShadow = true;
+      // ---- rider (posture per family) ----
+      const lean = isSports ? 0.55 : isAdv ? 0.05 : isCruiser ? -0.05 : 0.15;
+      const seatY = wheelR + spec.h * (isSports ? 0.72 : isAdv ? 0.6 : 0.62);
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.48, spec.h * 0.5, spec.w * 0.36), mRider);
+      torso.position.set(0, seatY + spec.h * 0.35, -spec.l * 0.06);
+      torso.rotation.x = lean;
+      group.add(torso);
+      // legs hint
+      const legGeo = new THREE.BoxGeometry(0.1, spec.h * 0.34, 0.12);
+      const ll = new THREE.Mesh(legGeo, mBlack); ll.position.set(-spec.w * 0.22, seatY + spec.h * 0.02, -spec.l * 0.05); ll.rotation.x = -0.4; group.add(ll);
+      const rl = new THREE.Mesh(legGeo, mBlack); rl.position.set( spec.w * 0.22, seatY + spec.h * 0.02, -spec.l * 0.05); rl.rotation.x = -0.4; group.add(rl);
+      // helmet
+      const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), mRider);
+      helmet.position.set(0, seatY + spec.h * 0.68, -spec.l * 0.06 + lean * 0.2);
       group.add(helmet);
 
+      group.add(frontWheel);
+      group.add(rearWheel);
       return { group, wheels: [frontWheel, rearWheel] };
     }
 
@@ -2125,53 +2263,89 @@ const skinColors = [0xf1c27d, 0xe0ac69, 0x8d5524, 0xc68642, 0xffdbac];
     }
   }
 
-  _respawnPedestrian(ped, playerPos, initial = false) {
-    const block = this.blockCenters[Math.floor(Math.random() * this.blockCenters.length)] || { x: 0, z: 0 };
-    const halfB = WORLD_CFG.blockSize * 0.5 - 0.8;
-    const edgeChoice = Math.floor(Math.random() * 4);
-    let x = block.x;
-    let z = block.z;
-    let vx = 0;
-    let vz = 0;
-
-    const along = randRange(-halfB, halfB);
-    const dir = Math.random() < 0.5 ? 1 : -1;
-
-    if (edgeChoice === 0) {
-      x = block.x + along;
-      z = block.z - halfB;
-      vx = dir * ped.speed;
-    } else if (edgeChoice === 1) {
-      x = block.x + along;
-      z = block.z + halfB;
-      vx = dir * ped.speed;
-    } else if (edgeChoice === 2) {
-      x = block.x - halfB;
-      z = block.z + along;
-      vz = dir * ped.speed;
-    } else {
-      x = block.x + halfB;
-      z = block.z + along;
-      vz = dir * ped.speed;
-    }
-
+_respawnPedestrian(ped, playerPos, initial = false) {
+    const SC = this.streetCoords;
+    const halfSpan = WORLD_CFG.gridSpan * 0.5;
+    // 1) Choose a target anchor near the player (or anywhere for initial).
+    let ax = playerPos.x, az = playerPos.z;
     if (!initial) {
-      const angle = randRange(0, Math.PI * 2);
-      const dist = randRange(PED_CFG.spawnMinDist, PED_CFG.spawnMaxDist);
-      x = clamp(playerPos.x + Math.cos(angle) * dist, -WORLD_CFG.halfSpan + 4, WORLD_CFG.halfSpan - 4);
-      z = clamp(playerPos.z + Math.sin(angle) * dist, -WORLD_CFG.halfSpan + 4, WORLD_CFG.halfSpan - 4);
+      const ang = Math.random() * Math.PI * 2;
+      const r = PED_CFG.spawnMinDist + Math.random() * (PED_CFG.spawnMaxDist - PED_CFG.spawnMinDist);
+      ax = playerPos.x + Math.cos(ang) * r;
+      az = playerPos.z + Math.sin(ang) * r;
+    } else {
+      ax = (Math.random() * 2 - 1) * halfSpan * 0.9;
+      az = (Math.random() * 2 - 1) * halfSpan * 0.9;
     }
 
-    ped.vx = vx;
-    ped.vz = vz;
-    ped.dodgeOffsetX = 0;
-    ped.dodgeOffsetZ = 0;
-    ped.root.position.set(x, WORLD_CFG.sidewalkHeight, z);
-    if (Math.abs(vx) > 0.01) {
-      ped.root.rotation.y = vx > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+    // 2) Snap to nearest street coordinate along each axis.
+    const nearestStreet = (v) => {
+      let best = SC[0], bd = Math.abs(v - SC[0]);
+      for (let i = 1; i < SC.length; i++) {
+        const d = Math.abs(v - SC[i]);
+        if (d < bd) { bd = d; best = SC[i]; }
+      }
+      return best;
+    };
+    // 3) Quantize the along-road coordinate to a fixed slot grid so crowds look ordered.
+    const slotSpacing = PED_CFG.slotSpacing || 2.6;
+    const quantize = (v) => Math.round(v / slotSpacing) * slotSpacing;
+
+    const halfRoad = WORLD_CFG.roadWidth * 0.5;
+    const sideBase = halfRoad + WORLD_CFG.sidewalkWidth * 0.5;
+    const laneJitter = (PED_CFG.sidewalkLaneCount || 2) > 1
+      ? (Math.random() * ((PED_CFG.sidewalkLaneCount || 2) - 1)) * 0.6
+      : 0;
+
+    // 4) Pick a random street (x=const or z=const) and a side.
+    const alongX = Math.random() < 0.5; // true => walk along X on a Z=const sidewalk
+    let streetCoord, alongCoord, side, crossCoord;
+
+    if (alongX) {
+      streetCoord = nearestStreet(az);
+      // clamp near range so ped lands near player even after snap
+      const cand = [streetCoord - (sideBase + laneJitter), streetCoord + (sideBase + laneJitter)];
+      side = (Math.random() < 0.5) ? -1 : 1;
+      crossCoord = cand[side < 0 ? 0 : 1];
+      alongCoord = quantize(nearestStreet(ax) + (Math.random() * 2 - 1) * 20);
+      // keep inside a block span (never inside a building)
+      const blockHalf = WORLD_CFG.blockSize * 0.5;
+      const streetIdx = SC.indexOf(streetCoord);
+      // clamp along-road coord between this street and the next
+      const nextStreet = SC[Math.min(streetIdx + 1, SC.length - 1)];
+      const prevStreet = SC[Math.max(streetIdx - 1, 0)];
+      if (alongCoord < prevStreet + halfRoad + 0.5) alongCoord = prevStreet + halfRoad + 0.5;
+      if (alongCoord > nextStreet - halfRoad - 0.5) alongCoord = nextStreet - halfRoad - 0.5;
+      ped.root.position.set(alongCoord, WORLD_CFG.sidewalkHeight, crossCoord);
+      // keep-right: peds on the +side walk toward -alongX, on -side toward +alongX
+      ped.sidewalkAxis = 'x';
+      ped.dir = side > 0 ? -1 : 1;
+      ped.lane = laneJitter > 0 ? 1 : 0;
+      ped.sidewalkStreetCoord = streetCoord;
     } else {
-      ped.root.rotation.y = vz > 0 ? 0 : Math.PI;
+      streetCoord = nearestStreet(ax);
+      const cand = [streetCoord - (sideBase + laneJitter), streetCoord + (sideBase + laneJitter)];
+      side = (Math.random() < 0.5) ? -1 : 1;
+      crossCoord = cand[side < 0 ? 0 : 1];
+      alongCoord = quantize(nearestStreet(az) + (Math.random() * 2 - 1) * 20);
+      const streetIdx = SC.indexOf(streetCoord);
+      const nextStreet = SC[Math.min(streetIdx + 1, SC.length - 1)];
+      const prevStreet = SC[Math.max(streetIdx - 1, 0)];
+      if (alongCoord < prevStreet + halfRoad + 0.5) alongCoord = prevStreet + halfRoad + 0.5;
+      if (alongCoord > nextStreet - halfRoad - 0.5) alongCoord = nextStreet - halfRoad - 0.5;
+      ped.root.position.set(crossCoord, WORLD_CFG.sidewalkHeight, alongCoord);
+      ped.sidewalkAxis = 'z';
+      ped.dir = side > 0 ? 1 : -1;
+      ped.lane = laneJitter > 0 ? 1 : 0;
+      ped.sidewalkStreetCoord = streetCoord;
     }
+
+    // 5) Legacy velocity fields kept so other systems don't break; they mirror dir on the sidewalk axis.
+    ped.vx = ped.sidewalkAxis === 'x' ? ped.dir * ped.speed : 0;
+    ped.vz = ped.sidewalkAxis === 'z' ? ped.dir * ped.speed : 0;
+    ped.root.rotation.y = Math.atan2(ped.vx, ped.vz);
+    ped.phase = Math.random() * Math.PI * 2;
+    ped.dodgeOffsetX = 0; ped.dodgeOffsetZ = 0;
   }
 
   _updateTrafficLights(dt) {
@@ -2318,43 +2492,153 @@ const skinColors = [0xf1c27d, 0xe0ac69, 0x8d5524, 0xc68642, 0xffdbac];
     }
   }
 
-  _updatePedestrians(dt, playerPos) {
-    for (const ped of this.pedPool) {
-      const pos = ped.root.position;
-      const distToPlayer = Math.hypot(pos.x - playerPos.x, pos.z - playerPos.z);
-      if (distToPlayer > PED_CFG.recycleDist) {
-        this._respawnPedestrian(ped, playerPos, false);
+_updatePedestrians(dt, playerPos) {
+    const halfSpan = WORLD_CFG.gridSpan * 0.5;
+    const SC = this.streetCoords;
+    const halfRoad = WORLD_CFG.roadWidth * 0.5;
+    const sideBase = halfRoad + WORLD_CFG.sidewalkWidth * 0.5;
+    const turnProb = PED_CFG.turnProbability != null ? PED_CFG.turnProbability : 0.75;
+
+    // Precompute nearest-street helper index for turn detection
+    const nearestStreetIdx = (v) => {
+      let bi = 0, bd = Math.abs(v - SC[0]);
+      for (let i = 1; i < SC.length; i++) {
+        const d = Math.abs(v - SC[i]);
+        if (d < bd) { bd = d; bi = i; }
+      }
+      return bi;
+    };
+
+    for (let i = 0; i < this.pedPool.length; i++) {
+      const ped = this.pedPool[i];
+      ped.turnCooldown = Math.max(0, (ped.turnCooldown || 0) - dt);
+      const p = ped.root.position;
+
+      // ---- recycle far peds ----
+      const dx = p.x - playerPos.x;
+      const dz = p.z - playerPos.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 > PED_CFG.recycleDist * PED_CFG.recycleDist) {
+        this._respawnPedestrian(ped, playerPos);
         continue;
       }
 
-      let targetDodgeX = 0;
-      let targetDodgeZ = 0;
-      if (distToPlayer < PED_CFG.avoidRadius && distToPlayer > 0.01) {
-        const awayX = (pos.x - playerPos.x) / distToPlayer;
-        const awayZ = (pos.z - playerPos.z) / distToPlayer;
-        const strength = (1 - distToPlayer / PED_CFG.avoidRadius) * PED_CFG.avoidStepDist;
-        targetDodgeX = awayX * strength;
-        targetDodgeZ = awayZ * strength;
+      // ---- player dodge (only on cross-road axis to preserve flows) ----
+      const dist = Math.sqrt(d2) || 1;
+      let dodgeX = 0, dodgeZ = 0;
+      if (dist < PED_CFG.avoidRadius) {
+        const s = (PED_CFG.avoidRadius - dist) / PED_CFG.avoidRadius;
+        dodgeX = (dx / dist) * s * PED_CFG.avoidStepDist * 4;
+        dodgeZ = (dz / dist) * s * PED_CFG.avoidStepDist * 4;
+      }
+      ped.dodgeOffsetX += (dodgeX - ped.dodgeOffsetX) * Math.min(1, dt * 6);
+      ped.dodgeOffsetZ += (dodgeZ - ped.dodgeOffsetZ) * Math.min(1, dt * 6);
+
+      // ---- advance along the sidewalk ----
+      const step = ped.speed * dt;
+      let along, cross, axis = ped.sidewalkAxis || 'x';
+      if (axis === 'x') {
+        along = p.x + ped.dir * step;
+        cross = p.z;
+        // clamp cross to sidewalk strip: street ± (sideBase + [0,0.6,...])
+        const sIdx = nearestStreetIdx(cross);
+        const sc = SC[sIdx];
+        const sign = (cross - sc) >= 0 ? 1 : -1;
+        const laneOff = sideBase + (ped.lane || 0) * 0.6;
+        const minOff = halfRoad + WORLD_CFG.sidewalkWidth * 0.15;
+        const maxOff = halfRoad + WORLD_CFG.sidewalkWidth + 0.6;
+        let off = Math.abs(cross - sc);
+        if (off < minOff) off = minOff;
+        if (off > maxOff) off = maxOff;
+        cross = sc + sign * Math.min(off, laneOff + 0.6);
+        // clamp along between the bounding streets so no one walks into a building
+        const nIdx = Math.min(sIdx + (ped.dir > 0 ? 1 : -1), SC.length - 1);
+        const nIdx2 = Math.max(nIdx, 0);
+        const limit = SC[nIdx2];
+        const lo = Math.min(sc, limit) + halfRoad + 0.4;
+        const hi = Math.max(sc, limit) - halfRoad - 0.4;
+        if (along < lo) along = lo;
+        if (along > hi) along = hi;
+        p.x = along;
+        p.z = cross;
+      } else {
+        along = p.z + ped.dir * step;
+        cross = p.x;
+        const sIdx = nearestStreetIdx(cross);
+        const sc = SC[sIdx];
+        const sign = (cross - sc) >= 0 ? 1 : -1;
+        const laneOff = sideBase + (ped.lane || 0) * 0.6;
+        const minOff = halfRoad + WORLD_CFG.sidewalkWidth * 0.15;
+        const maxOff = halfRoad + WORLD_CFG.sidewalkWidth + 0.6;
+        let off = Math.abs(cross - sc);
+        if (off < minOff) off = minOff;
+        if (off > maxOff) off = maxOff;
+        cross = sc + sign * Math.min(off, laneOff + 0.6);
+        const nIdx = Math.min(sIdx + (ped.dir > 0 ? 1 : -1), SC.length - 1);
+        const nIdx2 = Math.max(nIdx, 0);
+        const limit = SC[nIdx2];
+        const lo = Math.min(sc, limit) + halfRoad + 0.4;
+        const hi = Math.max(sc, limit) - halfRoad - 0.4;
+        if (along < lo) along = lo;
+        if (along > hi) along = hi;
+        p.z = along;
+        p.x = cross;
       }
 
-      ped.dodgeOffsetX = lerp(ped.dodgeOffsetX, targetDodgeX, dt * 8);
-      ped.dodgeOffsetZ = lerp(ped.dodgeOffsetZ, targetDodgeZ, dt * 8);
+      // ---- apply dodge offset on the cross axis only (keeps flows parallel) ----
+      if (ped.sidewalkAxis === 'x') {
+        p.x += ped.dodgeOffsetX * dt * 4;
+        p.z += ped.dodgeOffsetZ * dt * 4;
+      } else {
+        p.z += ped.dodgeOffsetZ * dt * 4;
+        p.x += ped.dodgeOffsetX * dt * 4;
+      }
 
-      pos.x += ped.vx * dt + ped.dodgeOffsetX * dt * 4;
-      pos.z += ped.vz * dt + ped.dodgeOffsetZ * dt * 4;
+      // ---- corner turn: at the end of a block, turn onto the perpendicular sidewalk ----
+      const axisNow = ped.sidewalkAxis || 'x';
+      const alongVal = axisNow === 'x' ? p.x : p.z;
+      const crossVal = axisNow === 'x' ? p.z : p.x;
+      const crossSC = SC[nearestStreetIdx(crossVal)];
+      const endSC = SC[nearestStreetIdx(alongVal)];
+      const alongSign = (alongVal - endSC) >= 0 ? 1 : -1;
+      const cornerEdge = endSC + alongSign * (halfRoad + 0.45);
+      const atCorner = Math.abs(alongVal - cornerEdge) < 0.7;
 
-      const halfSpan = WORLD_CFG.halfSpan - 2;
-      if (Math.abs(pos.x) > halfSpan || Math.abs(pos.z) > halfSpan) {
-        this._respawnPedestrian(ped, playerPos, false);
+      if (atCorner && (ped.turnCooldown || 0) <= 0 && Math.random() < turnProb) {
+        ped.turnCooldown = 1.4;
+        ped.lane = (Math.random() * (PED_CFG.sidewalkLaneCount || 2)) | 0;
+        const laneOff = sideBase + ped.lane * 0.6;
+        const crossSign = (crossVal - crossSC) >= 0 ? 1 : -1;
+        const newCross = endSC + alongSign * laneOff;
+        if (axisNow === 'x') {
+          // was walking along X, now walk along Z beside the street we just reached
+          p.x = newCross;
+          ped.sidewalkAxis = 'z';
+          ped.dir = crossSign > 0 ? 1 : -1;
+        } else {
+          // was walking along Z, now walk along X beside the street we just reached
+          p.z = newCross;
+          ped.sidewalkAxis = 'x';
+          ped.dir = crossSign > 0 ? -1 : 1;
+        }
+      }
+      ped.vx = ped.sidewalkAxis === 'x' ? ped.dir * ped.speed : 0;
+      ped.vz = ped.sidewalkAxis === 'z' ? ped.dir * ped.speed : 0;
+
+      // ---- bounds recycle ----
+      if (Math.abs(p.x) > halfSpan || Math.abs(p.z) > halfSpan) {
+        this._respawnPedestrian(ped, playerPos);
         continue;
       }
 
-      ped.phase += dt * ped.speed * 4.2;
-      const swing = Math.sin(ped.phase) * 0.65;
-      ped.leftLeg.rotation.x = swing;
-      ped.rightLeg.rotation.x = -swing;
-      ped.leftArm.rotation.x = -swing * 0.75;
-      ped.rightArm.rotation.x = swing * 0.75;
+      // ---- facing + limb animation (unchanged feel) ----
+      ped.root.rotation.y = Math.atan2(ped.vx, ped.vz);
+      ped.phase += dt * (2.2 + ped.speed * 0.9);
+      const sAnim = Math.sin(ped.phase);
+      ped.leftLeg.rotation.x = sAnim * 0.7;
+      ped.rightLeg.rotation.x = -sAnim * 0.7;
+      ped.leftArm.rotation.x = -sAnim * 0.6;
+      ped.rightArm.rotation.x = sAnim * 0.6;
       ped.bodyPivot.position.y = Math.abs(Math.cos(ped.phase)) * 0.05;
     }
   }

@@ -200,6 +200,15 @@ const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5
           legShield.rotation.x = -0.18;
           legShield.castShadow = true;
           this.chassis.add(legShield);
+
+          const frontMudguard = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.36, 0.07, l * 0.2), this.bodyMat);
+          frontMudguard.position.set(0, wheelR + 0.34, -l * 0.34);
+          frontMudguard.rotation.x = -0.12;
+          this.chassis.add(frontMudguard);
+
+          const headPod = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), headLightMat);
+          headPod.position.set(0, wheelR + lowerH * 0.92, -l * 0.36);
+          this.chassis.add(headPod);
         } else if (isSports) {
           const fairing = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.94, lowerH * 0.72, l * 0.36), this.accentMat);
           fairing.position.set(0, wheelR + lowerH * 0.74, -l * 0.22);
@@ -217,8 +226,9 @@ const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5
           rearSettle.rotation.x = -0.12;
           this.chassis.add(rearSettle);
         } else if (isCruiser) {
-          const teardropTank = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.96, lowerH * 0.44, l * 0.36), this.bodyMat);
-          teardropTank.position.set(0, wheelR + lowerH * 0.88, -l * 0.12);
+          const teardropTank = new THREE.Mesh(new THREE.SphereGeometry(bodyW * 0.48, 12, 10), this.bodyMat);
+          teardropTank.scale.set(1, 0.68, 1.45);
+          teardropTank.position.set(0, wheelR + lowerH * 0.9, -l * 0.12);
           teardropTank.castShadow = true;
           this.chassis.add(teardropTank);
 
@@ -230,8 +240,9 @@ const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5
           uprightBars.position.set(0, wheelR + lowerH * 1.24, -l * 0.24);
           this.chassis.add(uprightBars);
         } else if (isAdventure) {
-          const advTank = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.94, lowerH * 0.46, l * 0.36), this.bodyMat);
-          advTank.position.set(0, wheelR + lowerH * 0.9, -l * 0.12);
+          const advTank = new THREE.Mesh(new THREE.SphereGeometry(bodyW * 0.46, 12, 10), this.bodyMat);
+          advTank.scale.set(1, 0.8, 1.3);
+          advTank.position.set(0, wheelR + lowerH * 0.92, -l * 0.12);
           advTank.castShadow = true;
           this.chassis.add(advTank);
 
@@ -243,9 +254,19 @@ const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5
           const luggageRail = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.86, 0.12, l * 0.26), trimMat);
           luggageRail.position.set(0, wheelR + lowerH * 1.05, l * 0.34);
           this.chassis.add(luggageRail);
+
+          const highFender = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.4, 0.07, l * 0.22), this.bodyMat);
+          highFender.position.set(0, wheelR + lowerH * 0.58, -l * 0.34);
+          this.chassis.add(highFender);
+
+          const crashBar = new THREE.Mesh(new THREE.TorusGeometry(bodyW * 0.5, 0.035, 6, 10, Math.PI), chromeMat);
+          crashBar.rotation.z = Math.PI * 0.5;
+          crashBar.position.set(0, wheelR + lowerH * 0.5, -l * 0.16);
+          this.chassis.add(crashBar);
         } else {
-          const tank = new THREE.Mesh(new THREE.BoxGeometry(bodyW * 0.84, lowerH * 0.36, l * 0.32), this.bodyMat);
-          tank.position.set(0, wheelR + lowerH * 0.86, -l * 0.1);
+          const tank = new THREE.Mesh(new THREE.SphereGeometry(bodyW * 0.42, 12, 10), this.bodyMat);
+          tank.scale.set(1, 0.72, 1.3);
+          tank.position.set(0, wheelR + lowerH * 0.88, -l * 0.1);
           tank.castShadow = true;
           this.chassis.add(tank);
 
@@ -263,16 +284,21 @@ const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5
         exhaust.position.set(bodyW * 0.42, wheelR + 0.16, l * 0.22);
         this.chassis.add(exhaust);
 
-        const riderBody = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.58, 0.28), this.accentMat);
+        const jacketMat = new THREE.MeshStandardMaterial({ color: isSports ? 0x111827 : 0x1e293b, roughness: 0.7 });
+        const riderBody = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.58, 0.28), jacketMat);
         riderBody.position.set(0, wheelR + lowerH + 0.32, l * 0.05);
         riderBody.rotation.x = isSports ? 0.36 : (isCruiser || isAdventure ? 0.08 : 0.18);
         riderBody.castShadow = true;
         this.chassis.add(riderBody);
 
-        const riderHead = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), skinMat);
+        const riderHead = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), this.bodyMat);
         riderHead.position.set(0, wheelR + lowerH + 0.72, -l * 0.04);
         riderHead.castShadow = true;
         this.chassis.add(riderHead);
+
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.09, 0.1), cabinMat);
+        visor.position.set(0, wheelR + lowerH + 0.74, -l * 0.04 - 0.16);
+        this.chassis.add(visor);
 
         const hLight = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.08), headLightMat);
         hLight.position.set(0, wheelR + lowerH * 0.95, -l * 0.38);
@@ -426,6 +452,19 @@ if (isHeli) {
       pivot.position.set(c.x, wheelR, c.z);
       const wm = new THREE.Mesh(wheelGeo, tireMat);
       wm.castShadow = true;
+      if (isBike) {
+        const rimGeo = new THREE.CylinderGeometry(wheelR * 0.5, wheelR * 0.5, CAR_CFG.wheelWidth + 0.02, 12);
+        rimGeo.rotateZ(Math.PI * 0.5);
+        const rimMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, metalness: 0.7, roughness: 0.4 });
+        const rim = new THREE.Mesh(rimGeo, rimMat);
+        wm.add(rim);
+        if (/(himalayan|xpulse)/.test(typeKey)) {
+          const knobGeo = new THREE.TorusGeometry(wheelR * 0.94, 0.035, 6, 12);
+          knobGeo.rotateY(Math.PI * 0.5);
+          const knob = new THREE.Mesh(knobGeo, tireMat);
+          wm.add(knob);
+        }
+      }
       pivot.add(wm);
       this.chassis.add(pivot);
       this.wheels.push(wm);

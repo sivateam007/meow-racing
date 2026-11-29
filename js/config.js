@@ -140,7 +140,7 @@ export const TRAFFIC_CFG = {
 };
 
 export const PED_CFG = {
-  poolSize: 140,
+  poolSize: 160,
   spawnMinDist: 14,
   spawnMaxDist: 130,
   recycleDist: 170,
@@ -149,6 +149,9 @@ export const PED_CFG = {
   avoidRadius: 5.2,
   avoidStepDist: 1.6,
   collisionRadius: 0.75,
+  sidewalkLaneCount: 2,
+  slotSpacing: 2.6,
+  turnProbability: 0.75,
   shirtColors: [0x38bdf8, 0xf472b6, 0xfacc15, 0x4ade80, 0xfb923c, 0xc084fc, 0xf8fafc],
   pantsColors: [0x1e293b, 0x334155, 0x1d4ed8, 0x3f3f46]
 };

@@ -691,6 +691,39 @@ dial steers on touch; dial hides when driving; zero console errors.
 
 ---
 
+## Step 30 — DeepSeek (Gemini limit): orderly sidewalk crowds + professional Indian bikes
+
+> Gemini was rate-limited, so the same workflow was used with DeepSeek. The prompt included a
+> deep game brief: architecture (config/world/game/car), exact city geometry (pitch 58,
+> streetCoords -580+58i, block centers street+29, roadWidth 14, sidewalkWidth 2.6), PED_CFG
+> values, current pedestrian bugs (random respawn into roads, no corner turning), all Indian
+> bike type keys and the current boxy bike mesh branch, mobile performance budget, and a
+> demand for a numbered plan plus labeled surgical patches.
+
+**DeepSeek's plan:** add sidewalk fields to PED_CFG; snap respawns to sidewalk lanes; advance
+along one axis and turn at intersections; rewrite the bike branch per family.
+
+**Applied with corrections:**
+- config.js: PED_CFG poolSize 160, `sidewalkLaneCount:2`, `slotSpacing:2.6`, `turnProbability:0.75`.
+- world.js `_respawnPedestrian()`: replaced random-around-player respawn with nearest-street
+  sidewalk snapping, quantized slots, keep-right direction and lane offsets; fixed Y to
+  `WORLD_CFG.sidewalkHeight`.
+- world.js `_updatePedestrians()`: replaced with axis-based sidewalk walking, cross-axis clamp,
+  dodge, turn cooldown, and a **fixed corner turn** (DeepSeek's original trigger never fired
+  because peds stop 7.4 units from the street centre). Corrected `this.pedestrians` → `this.pedPool`.
+- world.js `_createVehicleMesh()` bike branch: replaced with DeepSeek's per-family design
+  (scooter / cruiser / sports / adventure / commuter) with rims, fairings, silencers, screens,
+  crash guards and family-specific rider posture. Replaced undefined `this._mat*` helpers with
+  local materials.
+- car.js (player bike, which DeepSeek did not know about): added rim discs, knobby tyre rings,
+  spherical cruiser/generic/adventure tanks, scooter mudguard + headlight pod, adventure high
+  fender + crash bar, dark rider jacket and helmet visor.
+
+**Acceptance:** 160/160 peds on sidewalk strips; 30/30 sampled peds moved and 15 turned corners
+in 3 s; player and traffic bikes built with 17-21 meshes and 2 wheels; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
