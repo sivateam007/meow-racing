@@ -740,6 +740,31 @@ brake material changed to `ff2020` while held and restored on release; zero cons
 
 ---
 
+## Step 32 — Next-level pack: audio, bike handling/camera, street races
+
+User selected all three upgrades.
+
+**Sound pack (new `js/audio.js`):** procedural WebAudio only, no assets. Engine oscillators
+(idle/rev per vehicle type), police siren tied to wanted, ambient traffic hum, tyre skid,
+gunshot, footsteps, horn. Hooks: `GO` starts/resumes context, `M` or the new `SND` HUD button
+toggles sound, `H` sounds the horn, `_shoot()` fires gunshot, `_updateFoot()` feeds step state,
+`_loop()` updates engine/siren/skid parameters.
+
+**Bike handling + camera:** car.js detects bike type in `update()`; sport bikes steer harder,
+all bikes lean with speed-scaled roll and pitch their nose up on acceleration; game.js
+`_updateCamera()` uses a closer/lower bike chase camera (7.2 back, 3.2 high, 9 ahead).
+
+**Street races:** three new race missions in config.js (`r1_street_duel`, `r2_night_racers`,
+`r3_king_of_roads`) with rivals, checkpoints and timers. game.js adds `_clearRaceRivals()` and
+`_updateRaceRivals()`, spawns rival cars at race start, updates them toward each checkpoint,
+fails the race if a rival finishes first, and cleans up rivals on completion/failure.
+
+**Acceptance:** AudioContext running with master 0.55 and engine node; bike roll −0.24 and
+camera 7.4 units behind while riding; race mission started with 2 rivals/3 checkpoints and
+completed with 0 rivals left; SND button toggles on mobile; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

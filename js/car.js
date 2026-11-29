@@ -619,6 +619,9 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
 
   update(dt, input = {}) {
     const safeDt = Math.min(dt, 0.05);
+    const typeKeyNow = String(this.vehicleType || this.typeKey || '');
+    const isBikeNow = typeKeyNow.includes('bike') || typeKeyNow.endsWith('_bike');
+    const isSportBike = /(pulsar|r15|mt15|duke|rtr|zx10r|ns200|220f)/.test(typeKeyNow);
     const forward = Boolean(input.forward);
     const backward = Boolean(input.backward);
     if (this.brakeLightMat) {
@@ -665,7 +668,7 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
 
     const reverseSign = this.speed < -0.25 ? -1 : 1;
     const speedAuthority = clamp(Math.abs(this.speed) / 7, 0.15, 1);
-    const steerMult = this.drifting ? CAR_CFG.driftSteerMult : 1;
+    const steerMult = this.drifting ? CAR_CFG.driftSteerMult : (isBikeNow ? (isSportBike ? 1.22 : 1.1) : 1);
     const yawDelta = -steerDir * CAR_CFG.steerSpeed * steerMult * speedAuthority * reverseSign * safeDt;
     this.heading += yawDelta;
 
@@ -688,12 +691,16 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
     this.steerAngle = lerp(this.steerAngle, -steerDir * 0.48, safeDt * 12);
     this.wheelSpin -= (this.speed * safeDt) / CAR_CFG.wheelRadius;
 
-    const targetRoll = clamp(-steerDir * CAR_CFG.rollMax * (this.drifting ? 1.35 : 0.8), -0.28, 0.28);
-    const targetPitch = forward
-      ? -CAR_CFG.pitchMax * 0.5
-      : backward && this.speed > 1
-        ? CAR_CFG.pitchMax
-        : 0;
+    const targetRoll = isBikeNow
+      ? clamp(-steerDir * (isSportBike ? 0.5 : 0.4) * speedAuthority, -0.5, 0.5)
+      : clamp(-steerDir * CAR_CFG.rollMax * (this.drifting ? 1.35 : 0.8), -0.28, 0.28);
+    const targetPitch = isBikeNow && forward && this.speed > 8
+      ? -(isSportBike ? 0.22 : 0.15)
+      : forward
+        ? -CAR_CFG.pitchMax * 0.5
+        : backward && this.speed > 1
+          ? CAR_CFG.pitchMax
+          : 0;
 
     this.roll = lerp(this.roll, targetRoll, safeDt * 10);
     this.pitch = lerp(this.pitch, targetPitch, safeDt * 9);

@@ -8,6 +8,7 @@ import Car from './car.js';
 import World from './world.js';
 import Effects from './effects.js';
 import { CityStorage } from './cityStorage.js';
+import { AudioManager } from './audio.js';
 
 export class Game {
   constructor() {
@@ -54,6 +55,7 @@ export class Game {
     this.collisionCooldown = 0;
 
     this.keys = new Set();
+    this.audio = new AudioManager();
     this.touchInput = {
       left: false,
       right: false,
@@ -181,7 +183,12 @@ export class Game {
       const wasDown = this.keys.has(e.code);
       this.keys.add(e.code);
       if (wasDown) return;
-      if (e.code === 'KeyT') {
+      if (e.code === 'KeyM') {
+        const on = this.audio.toggle();
+        if (typeof this._toast === 'function') this._toast(on ? 'SOUND ON' : 'SOUND OFF', 1000);
+      } else if (e.code === 'KeyH') {
+        this.audio.horn();
+      } else if (e.code === 'KeyT') {
         this.taxiMode = !this.taxiMode;
         if (!this.taxiMode) {
           this.taxiPassenger = null;
@@ -256,7 +263,21 @@ export class Game {
 
     if (this.goButton) {
       this.goButton.addEventListener('click', () => {
+        this.audio.ensure();
+        this.audio.resume();
         this.startGame();
+      });
+    }
+
+    const soundBtn = document.getElementById('touch-sound');
+    if (soundBtn) {
+      soundBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.audio.ensure();
+        this.audio.resume();
+        const on = this.audio.toggle();
+        if (typeof this._toast === 'function') this._toast(on ? 'SOUND ON' : 'SOUND OFF', 1000);
       });
     }
 
@@ -882,13 +903,15 @@ export class Game {
     if (!this.car) return;
     const pos = this.car.getPosition();
     const heading = this.car.getHeading();
+    const vType = String(this.currentVehicle || this.car.vehicleType || this.car.typeKey || '');
+    const isBike = vType.includes('bike') || vType.endsWith('_bike');
 
     const sinH = Math.sin(heading);
     const cosH = Math.cos(heading);
 
-    const offX = CAR_CFG.cameraOffset.x;
-    const offY = CAR_CFG.cameraOffset.y;
-    const offZ = CAR_CFG.cameraOffset.z;
+    const offX = isBike ? 0 : CAR_CFG.cameraOffset.x;
+    const offY = isBike ? 3.2 : CAR_CFG.cameraOffset.y;
+    const offZ = isBike ? 7.2 : CAR_CFG.cameraOffset.z;
 
     const desiredX = pos.x + offX * cosH + offZ * sinH;
     const desiredY = pos.y + offY;
@@ -899,9 +922,10 @@ export class Game {
     this.camera.position.y += (desiredY - this.camera.position.y) * lerpFactor;
     this.camera.position.z += (desiredZ - this.camera.position.z) * lerpFactor;
 
-    const lookX = pos.x - sinH * Math.abs(CAR_CFG.cameraLookAhead.z);
-    const lookY = pos.y + CAR_CFG.cameraLookAhead.y;
-    const lookZ = pos.z - cosH * Math.abs(CAR_CFG.cameraLookAhead.z);
+    const lookAhead = isBike ? 9 : Math.abs(CAR_CFG.cameraLookAhead.z);
+    const lookX = pos.x - sinH * lookAhead;
+    const lookY = pos.y + (isBike ? 1.1 : CAR_CFG.cameraLookAhead.y);
+    const lookZ = pos.z - cosH * lookAhead;
 
     this.camera.lookAt(lookX, lookY, lookZ);
 
@@ -1064,6 +1088,44 @@ _clearMissionMarker() {
     if (this.activeMission && this.activeMission.marker && this.world && this.world.scene) {
       this.world.scene.remove(this.activeMission.marker);
       this.activeMission.marker = null;
+    }
+    this._clearRaceRivals();
+  }
+
+  _clearRaceRivals() {
+    if (!Array.isArray(this.raceRivals)) {
+      this.raceRivals = [];
+      return;
+    }
+    for (const rival of this.raceRivals) {
+      if (rival && rival.group && rival.group.parent) rival.group.parent.remove(rival.group);
+    }
+    this.raceRivals.length = 0;
+  }
+
+  _updateRaceRivals(dt, target) {
+    if (!Array.isArray(this.raceRivals) || !target) return;
+    const safeDt = Math.min(Math.max(dt, 0), 0.05);
+    for (const rival of this.raceRivals) {
+      if (!rival || !rival.group) continue;
+      const pos = rival.group.position;
+      const dx = target.x - pos.x;
+      const dz = target.z - pos.z;
+      const dist = Math.hypot(dx, dz);
+      const desired = Math.atan2(-dx, -dz);
+      let diff = desired - rival.heading;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      rival.heading += diff * Math.min(1, safeDt * 3.2);
+      rival.group.rotation.y = rival.heading;
+      const step = rival.speed * safeDt;
+      pos.x += -Math.sin(rival.heading) * step;
+      pos.z += -Math.cos(rival.heading) * step;
+      if (dist < 9 && rival.lastTarget !== target) {
+        rival.progress = (rival.progress || 0) + 1;
+        rival.lastTarget = target;
+      }
+      if (Math.abs(pos.x) > 560 || Math.abs(pos.z) > 560) rival.heading += Math.PI;
     }
   }
 
@@ -2088,6 +2150,8 @@ _updateFoot(dt = 0, input = {}) {
   const dialMove = (this.touchInput && typeof this.touchInput.footMove === 'number') ? this.touchInput.footMove : 0;
   const moveDir = clamp(((input.forward ? 1 : 0) - (input.backward ? 1 : 0)) + dialMove, -1, 1);
   const walkSpeed = input.nos ? 11.5 : 6.2;
+  this._footMoving = Math.abs(moveDir) > 0.01;
+  this._footRunning = Boolean(input.nos);
   const nextX = this.player.x + Math.sin(this.player.heading) * moveDir * walkSpeed * safeDt;
   const nextZ = this.player.z + Math.cos(this.player.heading) * moveDir * walkSpeed * safeDt;
 
@@ -2150,6 +2214,7 @@ _shoot() {
   }
 
   this._fireCooldown = cfg.cooldown || 0.3;
+  this.audio.gunshot();
   if (wKey !== 'fists' && this.ammo) {
     this.ammo[wKey] = Math.max(0, curAmmo - 1);
   }
@@ -2352,6 +2417,38 @@ _updateEnemies(dt = 0) {
       this._updateHud();
       return;
     }
+    if (def.type === 'race') {
+      const pt = this._pickMissionStreetPoint(pPos, 80);
+      const marker = this._createMissionRing(pt.x, pt.z, 0xf97316);
+      this.raceRivals = [];
+      const rivalCount = Math.max(1, Math.min(5, def.rivals || 2));
+      const colors = [0xef4444, 0xfacc15, 0x22d3ee, 0xa855f7, 0xf8fafc];
+      for (let i = 0; i < rivalCount; i++) {
+        const built = this.world && typeof this.world._createVehicleMesh === 'function'
+          ? this.world._createVehicleMesh(i % 2 ? 'muscle' : 'sports', colors[i % colors.length])
+          : null;
+        if (!built) continue;
+        const g = built.group || built;
+        const angle = (i / rivalCount) * Math.PI * 2;
+        g.position.set((pPos.x || 0) + Math.cos(angle) * 10, 0, (pPos.z || 0) + Math.sin(angle) * 10);
+        g.rotation.y = angle;
+        if (this.scene) this.scene.add(g);
+        this.raceRivals.push({ group: g, heading: angle, speed: 17 + i * 1.6, progress: 0 });
+      }
+      this.activeMission = {
+        id: def.id, def, isReplay, progress: 0,
+        target: def.checkpointCount || 3,
+        timeLeft: def.timeLimit || null,
+        checkpointTarget: pt,
+        marker,
+        race: true
+      };
+      if (typeof this._toast === 'function') {
+        this._toast(`RACE START: ${def.name.toUpperCase()} - ${rivalCount} RIVALS`, 1900);
+      }
+      this._updateHud();
+      return;
+    }
 
     const totalCheckpoints = def.type === 'sprint' ? (def.checkpointCount || 3) : 1;
     const pt = this._pickMissionStreetPoint(pPos, 65);
@@ -2443,19 +2540,34 @@ _updateEnemies(dt = 0) {
       } else {
         mState.progress += safeDt;
       }
-    } else if (def.type === 'delivery' || def.type === 'sprint') {
+    } else if (def.type === 'delivery' || def.type === 'sprint' || def.type === 'race') {
       if (mState.marker) {
         mState.marker.rotation.y += safeDt * 2.2;
       }
       const target = mState.checkpointTarget;
-      const radius = 12;
+      const radius = def.type === 'race' ? 13 : 12;
+      if (def.type === 'race') this._updateRaceRivals(safeDt, target);
+      if (def.type === 'race' && Array.isArray(this.raceRivals)) {
+        for (const rival of this.raceRivals) {
+          if ((rival.progress || 0) >= mState.target && mState.progress < mState.target) {
+            this._clearMissionMarker();
+            this.activeMission = null;
+            if (typeof this._toast === 'function') this._toast('RACE LOST - RIVAL FINISHED FIRST', 1900);
+            this._updateHud();
+            return;
+          }
+        }
+      }
       if (target && Math.hypot(px - target.x, pz - target.z) <= radius) {
         mState.progress += 1;
-        this._clearMissionMarker();
+        if (mState.marker && this.world && this.world.scene) {
+          this.world.scene.remove(mState.marker);
+          mState.marker = null;
+        }
         if (mState.progress < mState.target) {
-          const nextPt = this._pickMissionStreetPoint({ x: px, z: pz }, 70);
+          const nextPt = this._pickMissionStreetPoint({ x: px, z: pz }, def.type === 'race' ? 85 : 70);
           mState.checkpointTarget = nextPt;
-          mState.marker = this._createMissionRing(nextPt.x, nextPt.z, 0x00f5d4);
+          mState.marker = this._createMissionRing(nextPt.x, nextPt.z, def.type === 'race' ? 0xf97316 : 0x00f5d4);
         }
       }
     }
@@ -3004,6 +3116,16 @@ _updateMinimap() {
 
     const speedFactor = clamp(Math.abs(this.car.speed) / Math.max(1, CAR_CFG.maxSpeed), 0, 1);
     this.effects.update(dt, this.car, speedFactor);
+    this.audio.update(dt, {
+      speed: this.car.speed || 0,
+      throttle: Boolean(input.forward || input.gas),
+      drifting: Boolean(this.car.drifting),
+      onFoot: Boolean(this.onFoot),
+      moving: Boolean(this._footMoving),
+      running: Boolean(this._footRunning),
+      wanted: this.wanted || 0,
+      type: this.currentVehicle || ''
+    });
 
     this._updateCamera(dt);
     if (this.flightMode && typeof this._updateFlight === 'function') {
