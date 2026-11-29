@@ -269,18 +269,6 @@ export class Game {
       });
     }
 
-    const soundBtn = document.getElementById('touch-sound');
-    if (soundBtn) {
-      soundBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        this.audio.ensure();
-        this.audio.resume();
-        const on = this.audio.toggle();
-        if (typeof this._toast === 'function') this._toast(on ? 'SOUND ON' : 'SOUND OFF', 1000);
-      });
-    }
-
     document.querySelectorAll('[data-vehicle]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const vType = btn.getAttribute('data-vehicle');
