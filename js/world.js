@@ -1658,6 +1658,7 @@ _buildStreetFurniture() {
     const tireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
     const hazardMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
     const lightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const tailMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
 
 if (typeKey.includes('bike') || typeKey.endsWith('_bike')) {
       const wheelR = Math.max(0.32, spec.w * 0.45);
@@ -1891,6 +1892,10 @@ if (typeKey.includes('bike') || typeKey.endsWith('_bike')) {
       helmet.position.set(0, seatY + spec.h * 0.68, -spec.l * 0.06 + lean * 0.2);
       group.add(helmet);
 
+      const tailLight = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.34, 0.1, 0.08), tailMat);
+      tailLight.position.set(0, wheelR + spec.h * 0.42, -spec.l * 0.38);
+      group.add(tailLight);
+
       group.add(frontWheel);
       group.add(rearWheel);
       return { group, wheels: [frontWheel, rearWheel] };
@@ -1921,6 +1926,10 @@ if (typeKey.includes('helicopter') || typeKey === 'mini_chopper') {
       tail.position.set(0, baseY + h * 0.08, l * 0.42);
       tail.castShadow = true;
       group.add(tail);
+
+      const tailBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), tailMat);
+      tailBeacon.position.set(0, baseY + h * 0.2, l * 0.66);
+      group.add(tailBeacon);
 
       for (const side of [-1, 1]) {
         const skid = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, l * 0.62), darkMat);
@@ -1959,10 +1968,15 @@ if (typeKey.includes('helicopter') || typeKey === 'mini_chopper') {
     group.add(lower);
 
     const hlGeo = new THREE.BoxGeometry(0.32, 0.18, 0.1);
+    const tlGeo = new THREE.BoxGeometry(0.34, 0.16, 0.1);
     for (const side of [-1, 1]) {
       const hl = new THREE.Mesh(hlGeo, lightMat);
       hl.position.set(side * (w * 0.34), wheelR + lowerH * 0.55, -l * 0.5 - 0.03);
       group.add(hl);
+
+      const tl = new THREE.Mesh(tlGeo, tailMat);
+      tl.position.set(side * (w * 0.34), wheelR + lowerH * 0.58, l * 0.5 + 0.03);
+      group.add(tl);
     }
 
     if (typeKey === 'oil_tanker') {

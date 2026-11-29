@@ -724,6 +724,22 @@ in 3 s; player and traffic bikes built with 17-21 meshes and 2 wheels; zero cons
 
 ---
 
+## Step 31 — Red tail lights on every vehicle
+
+> User requested: "add redlight to every vehicle".
+
+**Applied:**
+- world.js `_createVehicleMesh()`: added a shared red `tailMat`; two red rear lamps on all
+  cars/trucks/vans, one red tail lamp on every bike, and a red tail beacon on helicopters.
+- car.js `setVehicleType()`: two red rear lamps on all cars (already present), one on every
+  bike, a red tail beacon on helicopters; stored the material as `this.brakeLightMat`.
+- car.js `update()`: brake lights brighten from `ef4444` to `ff2020` while REV/backward is held.
+
+**Acceptance:** player sedan 2 red lamps, bike 1, helicopter 1; traffic car 2, traffic bike 1;
+brake material changed to `ff2020` while held and restored on release; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

@@ -176,6 +176,7 @@ const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5
     const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.2, metalness: 0.85 });
     const headLightMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
     const tailLightMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    this.brakeLightMat = tailLightMat;
     const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.7 });
 
     const isHeli = typeKey.includes('helicopter') || typeKey === 'mini_chopper';
@@ -303,6 +304,10 @@ const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5
         const hLight = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.08), headLightMat);
         hLight.position.set(0, wheelR + lowerH * 0.95, -l * 0.38);
         this.chassis.add(hLight);
+
+        const tLight = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.11, 0.08), tailLightMat);
+        tLight.position.set(0, wheelR + lowerH * 0.93, l * 0.38);
+        this.chassis.add(tLight);
     } else if (!isHeli) {
       const baseY = wheelR + lowerH * 0.5;
       const midBody = new THREE.Mesh(new THREE.BoxGeometry(bodyW, lowerH * 0.78, l * 0.54), this.bodyMat);
@@ -394,6 +399,10 @@ if (isHeli) {
       tailBoom.position.set(0, bodyY + h * 0.08, l * 0.42);
       tailBoom.castShadow = true;
       this.chassis.add(tailBoom);
+
+      const tailBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), tailLightMat);
+      tailBeacon.position.set(0, bodyY + h * 0.2, l * 0.68);
+      this.chassis.add(tailBeacon);
 
       const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.14, h * 0.42, l * 0.14), heliMat);
       tailFin.position.set(0, bodyY + h * 0.22, l * 0.64);
@@ -612,6 +621,9 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
     const safeDt = Math.min(dt, 0.05);
     const forward = Boolean(input.forward);
     const backward = Boolean(input.backward);
+    if (this.brakeLightMat) {
+      this.brakeLightMat.color.setHex(backward ? 0xff2020 : 0xef4444);
+    }
     const left = Boolean(input.left);
     const right = Boolean(input.right);
     const nosKey = Boolean(input && input.nos);
