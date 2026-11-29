@@ -1429,3 +1429,30 @@ body[data-layout="right"] .drive-pod-left {
     height: 36px;
   }
 }
+
+/* === FLIGHT ALTITUDE PAD (Gemini) === */
+/* css/style.css ADD-ONLY */
+.flight-altitude-pad {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 2px;
+  pointer-events: none;
+}
+
+.touch-alt-btn {
+  width: 46px;
+  height: 46px;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 13px;
+  border-color: rgba(56, 189, 248, 0.8);
+  background: rgba(15, 23, 42, 0.78);
+  color: #e0f2fe;
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .touch-alt-btn {
+    width: 44px;
+    height: 44px;
+  }
+}

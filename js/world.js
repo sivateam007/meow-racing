@@ -503,158 +503,174 @@ const palettes = [
     }
   }
 
-  _buildPizzaShops() {
-    if (!this.cityGroup || !Array.isArray(this.blockCenters) || this.blockCenters.length === 0) return;
-    const cfg = typeof PIZZA !== 'undefined' ? PIZZA : { shopCount: 3 };
-    const count = Math.min(cfg.shopCount || 3, this.blockCenters.length);
-    this.pizzaShops = [];
+_buildPizzaShops() {
+    if (!this.cityGroup || typeof THREE === 'undefined') return;
 
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.7 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.75 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 });
-    const yardMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.92 });
-    const winMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, emissive: 0xf59e0b, emissiveIntensity: 0.6 });
-    const bodyGeo = new THREE.BoxGeometry(16, 5, 13);
-    const gableGeo = new THREE.BoxGeometry(9.2, 0.5, 14);
-    const porchGeo = new THREE.BoxGeometry(16, 0.4, 3.2);
-    const colGeo = new THREE.CylinderGeometry(0.24, 0.24, 3.1, 8);
-    const winGeo = new THREE.BoxGeometry(2.2, 1.7, 0.2);
-    const yardGeo = new THREE.PlaneGeometry(38, 38);
+    this.pizzaShops = [];
+    const baseY = WORLD_CFG.sidewalkHeight || 0;
+
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.72, metalness: 0.08 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.5, metalness: 0.2 });
+    const awningMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.65 });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0xfde68a,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.25,
+      roughness: 0.15,
+      metalness: 0.4,
+      transparent: true,
+      opacity: 0.65
+    });
+    const yardMat = new THREE.MeshStandardMaterial({ color: 0x3f7d44, roughness: 0.88 });
+    const tableMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 });
+    const umbrellaMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 });
+    const scooterMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4, metalness: 0.3 });
+    const ventMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.5, metalness: 0.7 });
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xfb923c,
+      transparent: true,
+      opacity: 0.48,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+
+    const pCanvas = document.createElement('canvas');
+    pCanvas.width = 128;
+    pCanvas.height = 64;
+    const pCtx = pCanvas.getContext('2d');
+    pCtx.fillStyle = '#1e1b18';
+    pCtx.fillRect(0, 0, 128, 64);
+    pCtx.strokeStyle = '#fb923c';
+    pCtx.lineWidth = 4;
+    pCtx.strokeRect(4, 4, 120, 56);
+    pCtx.fillStyle = '#fdba74';
+    pCtx.font = 'bold 22px sans-serif';
+    pCtx.textAlign = 'center';
+    pCtx.textBaseline = 'middle';
+    pCtx.fillText('PIZZA OPEN', 64, 34);
+    const pTex = new THREE.CanvasTexture(pCanvas);
+    pTex.colorSpace = THREE.SRGBColorSpace;
+    const neonMat = new THREE.MeshBasicMaterial({ map: pTex });
+
+    const yardGeo = new THREE.PlaneGeometry(22, 22);
     yardGeo.rotateX(-Math.PI * 0.5);
-    const ringGeo = new THREE.RingGeometry(3.4, 4.4, 24);
+    const shopGeo = new THREE.BoxGeometry(9.6, 3.8, 7.6);
+    const winGeo = new THREE.BoxGeometry(7.2, 1.6, 0.14);
+    const awningGeo = new THREE.BoxGeometry(7.8, 0.32, 1.8);
+    const neonGeo = new THREE.BoxGeometry(5.6, 1.05, 0.22);
+    const tableTopGeo = new THREE.CylinderGeometry(0.85, 0.85, 0.12, 12);
+    const legGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.9, 6);
+    const umbGeo = new THREE.ConeGeometry(1.5, 0.9, 10);
+    const scooterBodyGeo = new THREE.BoxGeometry(0.65, 0.75, 1.55);
+    const ventGeo = new THREE.BoxGeometry(1.1, 0.8, 1.1);
+    const ringGeo = new THREE.RingGeometry(2.5, 3.2, 24);
     ringGeo.rotateX(-Math.PI * 0.5);
 
-    for (let i = 0; i < count; i++) {
-      const keys = Array.from(this.pizzaBlockKeys || []);
-      const b = this.blockCenters[keys[i]];
-      if (!b) continue;
-      const px = b.x;
-      const pz = b.z;
-      const color = (cfg.shopPalette || [0xef4444])[i % (cfg.shopPalette || [0xef4444]).length];
+    const reservedIndices = Array.isArray(this.pizzaBlockKeys) && this.pizzaBlockKeys.length >= 3
+      ? this.pizzaBlockKeys.slice(0, 3)
+      : [18, 74, 132];
 
-      const group = new THREE.Group();
-      group.position.set(px, 0, pz);
+    for (let i = 0; i < reservedIndices.length; i++) {
+      const b = this.blockCenters && this.blockCenters[reservedIndices[i]];
+      if (!b) continue;
+
+      const grp = new THREE.Group();
+      grp.position.set(b.x, baseY, b.z);
 
       const yard = new THREE.Mesh(yardGeo, yardMat);
-      yard.position.y = 0.26;
+      yard.position.y = 0.03;
       yard.receiveShadow = true;
-      group.add(yard);
+      grp.add(yard);
 
-      const base = new THREE.Mesh(bodyGeo, wallMat);
-      base.position.y = 2.75;
-      base.castShadow = true;
-      base.receiveShadow = true;
-      group.add(base);
+      const building = new THREE.Mesh(shopGeo, wallMat);
+      building.position.set(0, 1.95, -2.2);
+      building.castShadow = true;
+      building.receiveShadow = true;
+      grp.add(building);
 
-      const gableL = new THREE.Mesh(gableGeo, roofMat);
-      gableL.position.set(-4.1, 6.3, 0);
-      gableL.rotation.z = 0.42;
-      gableL.castShadow = true;
-      group.add(gableL);
-      const gableR = new THREE.Mesh(gableGeo, roofMat);
-      gableR.position.set(4.1, 6.3, 0);
-      gableR.rotation.z = -0.42;
-      gableR.castShadow = true;
-      group.add(gableR);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.35, 7.8), trimMat);
+      band.position.set(0, 3.75, -2.2);
+      grp.add(band);
 
-      const porch = new THREE.Mesh(porchGeo, trimMat);
-      porch.position.set(0, 0.45, 7.6);
-      group.add(porch);
-      for (const cx of [-6.5, 6.5]) {
-        const col = new THREE.Mesh(colGeo, trimMat);
-        col.position.set(cx, 2.1, 8.2);
-        group.add(col);
+      const win = new THREE.Mesh(winGeo, glassMat);
+      win.position.set(0, 1.75, 1.65);
+      grp.add(win);
+
+      const awning = new THREE.Mesh(awningGeo, awningMat);
+      awning.position.set(0, 2.85, 2.35);
+      awning.rotation.x = 0.25;
+      awning.castShadow = true;
+      grp.add(awning);
+
+      const neon = new THREE.Mesh(neonGeo, neonMat);
+      neon.position.set(0, 4.35, 1.55);
+      grp.add(neon);
+
+      const vent = new THREE.Mesh(ventGeo, ventMat);
+      vent.position.set(-3.2, 4.25, -4.2);
+      grp.add(vent);
+
+      for (const tx of [-5.8, -2.8]) {
+        const leg = new THREE.Mesh(legGeo, trimMat);
+        leg.position.set(tx, 0.45, 5.2);
+        const top = new THREE.Mesh(tableTopGeo, tableMat);
+        top.position.set(tx, 0.92, 5.2);
+        const umb = new THREE.Mesh(umbGeo, umbrellaMat);
+        umb.position.set(tx, 2.25, 5.2);
+        grp.add(leg, top, umb);
       }
-      for (const wx of [-4.5, 0, 4.5]) {
-        const win = new THREE.Mesh(winGeo, winMat);
-        win.position.set(wx, 3.1, 6.62);
-        group.add(win);
+
+      const scooter = new THREE.Mesh(scooterBodyGeo, scooterMat);
+      scooter.position.set(5.4, 0.52, 4.6);
+      scooter.rotation.y = 0.45;
+      scooter.castShadow = true;
+      grp.add(scooter);
+
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.position.set(0, 0.12, 7.6);
+      grp.add(ring);
+
+      this.cityGroup.add(grp);
+      this.pizzaShops.push({ x: b.x, z: b.z + 7.6, ring });
+
+      if (Array.isArray(this.colliders)) {
+        this.colliders.push({ x: b.x, z: b.z - 2.2, halfW: 4.9, halfD: 3.9, height: 4.0 });
       }
-
-      const canvas = document.createElement('canvas');
-      canvas.width = 256;
-      canvas.height = 64;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#1c1917';
-      ctx.fillRect(0, 0, 256, 64);
-      ctx.strokeStyle = '#f97316';
-      ctx.lineWidth = 5;
-      ctx.strokeRect(3, 3, 250, 58);
-      ctx.fillStyle = '#fde047';
-      ctx.font = '900 34px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('PIZZA', 128, 34);
-      const signTex = new THREE.CanvasTexture(canvas);
-      signTex.colorSpace = THREE.SRGBColorSpace;
-      const sign = new THREE.Mesh(
-        new THREE.PlaneGeometry(7, 1.75),
-        new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide })
-      );
-      sign.position.set(0, 4.6, 6.8);
-      group.add(sign);
-
-      const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({
-        color, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false
-      }));
-      ring.position.set(0, 0.3, 12);
-      group.add(ring);
-
-      this.cityGroup.add(group);
-      this.pizzaShops.push({ x: px, z: pz + 12 });
-      this.colliders.push({
-        minX: px - 8.4, maxX: px + 8.4,
-        minZ: pz - 6.6, maxZ: pz + 6.6
-      });
     }
 
-    const edge = (WORLD_CFG.halfSpan || 300) + 90;
+    const span = (typeof WORLD_CFG !== 'undefined' && WORLD_CFG.gridSpan) ? WORLD_CFG.gridSpan : 1100;
+    const edge = span * 0.54;
     const outposts = [
       { x: -edge, z: -edge * 0.45 },
-      { x: edge, z: edge * 0.4 },
-      { x: -edge * 0.5, z: edge },
-      { x: edge * 0.55, z: -edge }
+      { x: edge, z: -edge * 0.35 },
+      { x: -edge * 0.45, z: edge },
+      { x: edge * 0.45, z: edge }
     ];
-    const outRoofGeo = new THREE.BoxGeometry(17, 0.8, 14);
-    for (let i = 0; i < outposts.length; i++) {
-      const o = outposts[i];
-      const group = new THREE.Group();
-      group.position.set(o.x, 0, o.z);
-      const base = new THREE.Mesh(bodyGeo, wallMat);
-      base.position.y = 2.75;
-      base.castShadow = true;
-      group.add(base);
-      const roof = new THREE.Mesh(outRoofGeo, roofMat);
-      roof.position.y = 5.8;
-      group.add(roof);
 
-      const canvas = document.createElement('canvas');
-      canvas.width = 256;
-      canvas.height = 64;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#1c1917';
-      ctx.fillRect(0, 0, 256, 64);
-      ctx.fillStyle = '#fb923c';
-      ctx.font = '900 34px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('PIZZA', 128, 34);
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      const sign = new THREE.Mesh(
-        new THREE.PlaneGeometry(6.4, 1.6),
-        new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })
-      );
-      sign.position.set(0, 2.4, 3.6);
-      group.add(sign);
+    for (let o = 0; o < outposts.length; o++) {
+      const pt = outposts[o];
+      const oGrp = new THREE.Group();
+      oGrp.position.set(pt.x, 0, pt.z);
 
-      const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({
-        color: 0xf97316, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false
-      }));
-      ring.position.set(0, 0.05, 5.5);
-      group.add(ring);
-      this.cityGroup.add(group);
-      this.pizzaShops.push({ x: o.x, z: o.z + 5.5, outside: true });
+      const kiosk = new THREE.Mesh(new THREE.BoxGeometry(7.2, 3.2, 5.8), wallMat);
+      kiosk.position.y = 1.6;
+      kiosk.castShadow = true;
+      oGrp.add(kiosk);
+
+      const oSign = new THREE.Mesh(neonGeo, neonMat);
+      oSign.position.set(0, 3.65, 2.95);
+      oGrp.add(oSign);
+
+      const oRing = new THREE.Mesh(ringGeo, ringMat);
+      oRing.position.set(0, 0.12, 5.5);
+      oGrp.add(oRing);
+
+      this.cityGroup.add(oGrp);
+      this.pizzaShops.push({ x: pt.x, z: pt.z + 5.5, ring: oRing });
+
+      if (Array.isArray(this.colliders)) {
+        this.colliders.push({ x: pt.x, z: pt.z, halfW: 3.7, halfD: 3.0, height: 3.4 });
+      }
     }
   }
 
@@ -1412,7 +1428,12 @@ _addEnvironmentReflections() {
 
 if (typeKey.includes('bike') || typeKey.endsWith('_bike')) {
       const wheelR = spec.wheelRadius || 0.38;
-      const wheelGeo = new THREE.CylinderGeometry(wheelR, wheelR, 0.24, 14);
+      const isScooter = /(activa|jupiter|access|ntorq)/.test(typeKey);
+      const isSports = /(pulsar|r15|mt15|duke|rtr|zx10r)/.test(typeKey);
+      const isCruiser = /(classic|bullet|jawa)/.test(typeKey);
+      const isAdventure = /(himalayan|xpulse)/.test(typeKey);
+
+      const wheelGeo = new THREE.CylinderGeometry(wheelR, wheelR, isAdventure ? 0.28 : 0.24, 14);
       wheelGeo.rotateZ(Math.PI * 0.5);
       const tireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
       const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.3, metalness: 0.45 });
@@ -1436,20 +1457,42 @@ if (typeKey.includes('bike') || typeKey.endsWith('_bike')) {
       frame.castShadow = true;
       group.add(frame);
 
-      if (typeKey === 'scooter_bike') {
-        const floor = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.82, 0.12, spec.l * 0.38), seatMat);
-        floor.position.set(0, wheelR + 0.2, l * 0.04);
+      if (isScooter) {
+        const floor = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.84, 0.12, spec.l * 0.38), seatMat);
+        floor.position.set(0, wheelR + 0.2, spec.l * 0.04);
         group.add(floor);
 
-        const shield = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.85, spec.h * 0.45, 0.2), bodyMat);
+        const shield = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.86, spec.h * 0.45, 0.2), bodyMat);
         shield.position.set(0, wheelR + spec.h * 0.32, spec.l * 0.22);
         shield.castShadow = true;
         group.add(shield);
+      } else if (isSports) {
+        const fairing = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.88, spec.h * 0.36, spec.l * 0.34), bodyMat);
+        fairing.position.set(0, wheelR + spec.h * 0.44, spec.l * 0.18);
+        fairing.rotation.x = 0.25;
+        fairing.castShadow = true;
+        group.add(fairing);
+
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.68, 0.16, spec.l * 0.3), bodyMat);
+        tail.position.set(0, wheelR + spec.h * 0.52, -spec.l * 0.24);
+        group.add(tail);
+      } else if (isCruiser) {
+        const tank = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.92, spec.h * 0.32, spec.l * 0.36), bodyMat);
+        tank.position.set(0, wheelR + spec.h * 0.46, spec.l * 0.12);
+        tank.castShadow = true;
+        group.add(tank);
+      } else if (isAdventure) {
+        const tank = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.88, spec.h * 0.34, spec.l * 0.36), bodyMat);
+        tank.position.set(0, wheelR + spec.h * 0.48, spec.l * 0.12);
+        tank.castShadow = true;
+        group.add(tank);
+
+        const screen = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.7, spec.h * 0.32, 0.08), seatMat);
+        screen.position.set(0, wheelR + spec.h * 0.72, spec.l * 0.28);
+        screen.rotation.x = -0.25;
+        group.add(screen);
       } else {
-        const tank = new THREE.Mesh(
-          new THREE.BoxGeometry(spec.w * (typeKey === 'enfield_bike' ? 0.56 : 0.44), spec.h * 0.28, spec.l * 0.34),
-          bodyMat
-        );
+        const tank = new THREE.Mesh(new THREE.BoxGeometry(spec.w * 0.82, spec.h * 0.28, spec.l * 0.32), bodyMat);
         tank.position.set(0, wheelR + spec.h * 0.44, spec.l * 0.1);
         tank.castShadow = true;
         group.add(tank);
@@ -1460,7 +1503,7 @@ if (typeKey.includes('bike') || typeKey.endsWith('_bike')) {
       seat.castShadow = true;
       group.add(seat);
 
-      const bars = new THREE.Mesh(new THREE.BoxGeometry(typeKey === 'enfield_bike' ? 1.02 : 0.76, 0.1, 0.14), trimMat);
+      const bars = new THREE.Mesh(new THREE.BoxGeometry(isCruiser ? 1.02 : 0.76, 0.1, 0.14), trimMat);
       bars.position.set(0, wheelR + spec.h * 0.62, spec.l * 0.24);
       group.add(bars);
 
@@ -1470,7 +1513,7 @@ if (typeKey.includes('bike') || typeKey.endsWith('_bike')) {
 
       const riderTorso = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.56, 0.26), bodyMat);
       riderTorso.position.set(0, wheelR + spec.h * 0.72, -0.05);
-      riderTorso.rotation.x = typeKey === 'enfield_bike' ? 0.08 : 0.28;
+      riderTorso.rotation.x = isSports ? 0.32 : 0.14;
       riderTorso.castShadow = true;
       group.add(riderTorso);
 
@@ -2713,116 +2756,160 @@ _buildGreenDistricts() {
   }
 
 _buildFuelStation() {
-    if (!this.cityGroup) return;
+    if (!this.cityGroup || typeof THREE === 'undefined') return;
 
-    const keys = Array.from(this.fuelBlockKeys || []);
-    const spots = keys.map((idx) => {
-      const b = this.blockCenters[idx];
-      return b ? { x: b.x, z: b.z } : { x: 0, z: 0 };
-    });
-    this.fuelStations = spots.map((s) => ({ x: s.x, z: s.z }));
-    this.fuelStation = this.fuelStations[0];
+    this.fuelStations = [];
+    this.fuelStation = null;
 
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.7 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 });
-    const yardMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.92 });
-    const pumpMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.4, metalness: 0.35 });
-    const winMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.7 });
+    const baseY = WORLD_CFG.sidewalkHeight || 0;
+    const forecourtMat = new THREE.MeshStandardMaterial({ color: 0x1e2430, roughness: 0.9, metalness: 0.05 });
+    const canopyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.35 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.4, metalness: 0.3 });
+    const colMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.75 });
+    const pumpMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4, metalness: 0.3 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.15, metalness: 0.7, transparent: true, opacity: 0.5 });
+    const storeMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75, metalness: 0.15 });
+    const binMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.75 });
+    const stripMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+    const bayMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
 
-    const bodyGeo = new THREE.BoxGeometry(16, 5, 13);
-    const gableGeo = new THREE.BoxGeometry(9.2, 0.5, 14);
-    const yardGeo = new THREE.PlaneGeometry(34, 34);
-    yardGeo.rotateX(-Math.PI * 0.5);
-    const porchGeo = new THREE.BoxGeometry(16, 0.4, 3);
-    const colGeo = new THREE.CylinderGeometry(0.24, 0.24, 3, 8);
-    const winGeo = new THREE.BoxGeometry(2.2, 1.7, 0.2);
-    const pumpGeo = new THREE.BoxGeometry(1.4, 2.2, 1.4);
-
-    const radius = (typeof FUEL !== 'undefined' && FUEL.stationRadius) || 11;
-    const ringGeo = new THREE.RingGeometry(radius - 0.7, radius, 32);
-    ringGeo.rotateX(-Math.PI * 0.5);
     this.fuelMarkerMat = new THREE.MeshBasicMaterial({
-      color: 0x22d3ee, transparent: true, opacity: 0.65, side: THREE.DoubleSide
+      color: 0xfacc15,
+      transparent: true,
+      opacity: 0.45,
+      side: THREE.DoubleSide,
+      depthWrite: false
     });
 
-    for (const st of this.fuelStations) {
-      const group = new THREE.Group();
-      group.position.set(st.x, 0, st.z);
+    const forecourtGeo = new THREE.BoxGeometry(24, 0.12, 24);
+    const canopyGeo = new THREE.BoxGeometry(16, 0.55, 11);
+    const stripGeo = new THREE.BoxGeometry(14.6, 0.12, 0.35);
+    const colGeo = new THREE.CylinderGeometry(0.26, 0.3, 4.4, 10);
+    const pumpGeo = new THREE.BoxGeometry(0.75, 1.55, 0.55);
+    const screenGeo = new THREE.BoxGeometry(0.45, 0.24, 0.08);
+    const storeGeo = new THREE.BoxGeometry(8.5, 3.6, 6.2);
+    const winGeo = new THREE.BoxGeometry(6.8, 1.5, 0.12);
+    const signGeo = new THREE.BoxGeometry(5.2, 0.95, 0.22);
+    const bayGeo = new THREE.PlaneGeometry(3.2, 0.18);
+    bayGeo.rotateX(-Math.PI * 0.5);
+    const binGeo = new THREE.CylinderGeometry(0.32, 0.28, 0.85, 8);
+    const ringGeo = new THREE.RingGeometry(2.6, 3.3, 24);
+    ringGeo.rotateX(-Math.PI * 0.5);
 
-      const yard = new THREE.Mesh(yardGeo, yardMat);
-      yard.position.set(0, 0.26, 4);
-      yard.receiveShadow = true;
-      group.add(yard);
+    const signCanvas = document.createElement('canvas');
+    signCanvas.width = 128;
+    signCanvas.height = 64;
+    const sCtx = signCanvas.getContext('2d');
+    sCtx.fillStyle = '#0f172a';
+    sCtx.fillRect(0, 0, 128, 64);
+    sCtx.strokeStyle = '#facc15';
+    sCtx.lineWidth = 4;
+    sCtx.strokeRect(4, 4, 120, 56);
+    sCtx.fillStyle = '#fef08a';
+    sCtx.font = 'bold 22px sans-serif';
+    sCtx.textAlign = 'center';
+    sCtx.textBaseline = 'middle';
+    sCtx.fillText('FUEL MART', 64, 34);
+    const signTex = new THREE.CanvasTexture(signCanvas);
+    signTex.colorSpace = THREE.SRGBColorSpace;
+    const signMat = new THREE.MeshBasicMaterial({ map: signTex });
 
-      const body = new THREE.Mesh(bodyGeo, wallMat);
-      body.position.set(0, 2.75, 8);
-      body.castShadow = true;
-      body.receiveShadow = true;
-      group.add(body);
+    const blockIndices = Array.isArray(this.fuelBlockKeys) && this.fuelBlockKeys.length > 0
+      ? this.fuelBlockKeys
+      : [10, 42, 95, 160];
 
-      for (const side of [-1, 1]) {
-        const gable = new THREE.Mesh(gableGeo, roofMat);
-        gable.position.set(side * 4.1, 6.3, 8);
-        gable.rotation.z = side * -0.42;
-        gable.castShadow = true;
-        group.add(gable);
+    for (let idx = 0; idx < blockIndices.length; idx++) {
+      const bIdx = blockIndices[idx];
+      const b = this.blockCenters && this.blockCenters[bIdx];
+      if (!b) continue;
+
+      const grp = new THREE.Group();
+      grp.position.set(b.x, baseY, b.z);
+
+      const court = new THREE.Mesh(forecourtGeo, forecourtMat);
+      court.position.y = 0.06;
+      court.receiveShadow = true;
+      grp.add(court);
+
+      const canopy = new THREE.Mesh(canopyGeo, canopyMat);
+      canopy.position.set(0, 4.5, 2.5);
+      canopy.castShadow = true;
+      canopy.receiveShadow = true;
+      grp.add(canopy);
+
+      const fascia = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.24, 11.2), trimMat);
+      fascia.position.set(0, 4.22, 2.5);
+      grp.add(fascia);
+
+      for (const zOff of [-1.8, 6.8]) {
+        const lightStrip = new THREE.Mesh(stripGeo, stripMat);
+        lightStrip.position.set(0, 4.18, zOff);
+        grp.add(lightStrip);
       }
 
-      const porch = new THREE.Mesh(porchGeo, trimMat);
-      porch.position.set(0, 0.45, 12);
-      group.add(porch);
-      for (const cx of [-6.5, 6.5]) {
-        const col = new THREE.Mesh(colGeo, trimMat);
-        col.position.set(cx, 2.1, 12.6);
-        group.add(col);
-      }
-      for (const wx of [-4.5, 0, 4.5]) {
-        const win = new THREE.Mesh(winGeo, winMat);
-        win.position.set(wx, 3.1, 14.62);
-        group.add(win);
+      for (const cx of [-5.2, 5.2]) {
+        for (const cz of [-0.5, 5.5]) {
+          const col = new THREE.Mesh(colGeo, colMat);
+          col.position.set(cx, 2.2, cz);
+          col.castShadow = true;
+          grp.add(col);
+        }
       }
 
-      for (const pmx of [-3.2, 3.2]) {
+      for (let p = 0; p < 4; p++) {
+        const px = -4.5 + p * 3.0;
+        const pz = 2.5;
         const pump = new THREE.Mesh(pumpGeo, pumpMat);
-        pump.position.set(pmx, 1.1, -5);
+        pump.position.set(px, 0.85, pz);
         pump.castShadow = true;
-        group.add(pump);
-        this.colliders.push({
-          minX: st.x + pmx - 0.8, maxX: st.x + pmx + 0.8,
-          minZ: st.z - 5.8, maxZ: st.z - 4.2
-        });
+        grp.add(pump);
+
+        const disp = new THREE.Mesh(screenGeo, stripMat);
+        disp.position.set(px, 1.25, pz + 0.3);
+        grp.add(disp);
+
+        const bay = new THREE.Mesh(bayGeo, bayMat);
+        bay.position.set(px, 0.14, pz + 2.4);
+        grp.add(bay);
       }
 
-      const canvas = document.createElement('canvas');
-      canvas.width = 256;
-      canvas.height = 64;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(0, 0, 256, 64);
-      ctx.fillStyle = '#4ade80';
-      ctx.font = '900 34px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('FUEL', 128, 34);
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      const sign = new THREE.Mesh(
-        new THREE.PlaneGeometry(6.4, 1.6),
-        new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })
-      );
-      sign.position.set(0, 4.6, 14.8);
-      group.add(sign);
+      const store = new THREE.Mesh(storeGeo, storeMat);
+      store.position.set(0, 1.85, -7.2);
+      store.castShadow = true;
+      store.receiveShadow = true;
+      grp.add(store);
 
-      const marker = new THREE.Mesh(ringGeo, this.fuelMarkerMat);
-      marker.position.set(0, 0.06, 0);
-      group.add(marker);
+      const win = new THREE.Mesh(winGeo, glassMat);
+      win.position.set(0, 1.65, -4.02);
+      grp.add(win);
 
-      this.cityGroup.add(group);
-      this.colliders.push({
-        minX: st.x - 8.4, maxX: st.x + 8.4,
-        minZ: st.z + 1.4, maxZ: st.z + 14.6
-      });
+      const signBoard = new THREE.Mesh(signGeo, signMat);
+      signBoard.position.set(0, 4.15, -6.5);
+      grp.add(signBoard);
+
+      for (const bx of [-6.2, -5.2]) {
+        const bin = new THREE.Mesh(binGeo, binMat);
+        bin.position.set(bx, 0.52, -4.3);
+        grp.add(bin);
+      }
+
+      const ring = new THREE.Mesh(ringGeo, this.fuelMarkerMat);
+      ring.position.set(0, 0.16, 7.8);
+      grp.add(ring);
+
+      this.cityGroup.add(grp);
+      const stationData = { x: b.x, z: b.z + 7.8, ring };
+      this.fuelStations.push(stationData);
+      if (!this.fuelStation) this.fuelStation = stationData;
+
+      if (Array.isArray(this.colliders)) {
+        this.colliders.push({ x: b.x, z: b.z - 7.2, halfW: 4.4, halfD: 3.2, height: 3.8 });
+        for (const cx of [-5.2, 5.2]) {
+          for (const cz of [-0.5, 5.5]) {
+            this.colliders.push({ x: b.x + cx, z: b.z + cz, halfW: 0.4, halfD: 0.4, height: 4.5 });
+          }
+        }
+      }
     }
   }
 

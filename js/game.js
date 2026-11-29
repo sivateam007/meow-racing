@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import anime from 'animejs';
-import { WORLD_CFG, CAR_CFG, SPEED_LEVELS, FLIGHT, COLORS, INPUT, SURVIVAL, FUEL, PIZZA, TRAIN, TAXI, SHOP, VEHICLE_TYPES, MISSION_LIST, LEVEL_TITLES, clamp } from './config.js';
+import { WORLD_CFG, CAR_CFG, SPEED_LEVELS, FLIGHT, COLORS, INPUT, SURVIVAL, FUEL, PIZZA, TRAIN, TAXI, SHOP, VEHICLE_TYPES, MISSION_LIST, LEVEL_TITLES, clamp, lerp } from './config.js';
 import Car from './car.js';
 import World from './world.js';
 import Effects from './effects.js';
@@ -204,7 +204,9 @@ export class Game {
       { id: 'touch-right', key: 'right' },
       { id: 'touch-gas', key: 'gas' },
       { id: 'touch-brake', key: 'brake' },
-      { id: 'touch-nos', key: 'nos' }
+      { id: 'touch-nos', key: 'nos' },
+      { id: 'touch-up', key: 'flyUp' },
+      { id: 'touch-down', key: 'flyDown' }
     ];
 
     for (const item of touchMap) {
@@ -1298,6 +1300,122 @@ _clearContinuousMarker() {
     return `PIZZA ${stepLabel} ${dist}m • ${sec}s • ${dm.earned || 0}`;
   }
 
+_clearFlightMissionMarker() {
+    if (this.flightMission && this.flightMission.marker && this.world && this.world.scene) {
+      this.world.scene.remove(this.flightMission.marker);
+      this.flightMission.marker = null;
+    }
+  }
+
+  _startFlightMission(def) {
+    if (!def) return;
+    this._clearFlightMissionMarker();
+    if (!this.flightMode && typeof this._toggleFlight === 'function') {
+      this._toggleFlight();
+    }
+    const span = (typeof WORLD_CFG !== 'undefined' && WORLD_CFG.gridSpan) ? WORLD_CFG.gridSpan : 1100;
+    const isDelivery = def.flightTask === 'delivery';
+    const target = isDelivery
+      ? { x: span * 0.25, y: 18, z: span * 0.25 }
+      : { x: (Math.random() - 0.5) * span * 0.45, y: 24 + Math.random() * 22, z: (Math.random() - 0.5) * span * 0.45 };
+
+    const marker = (this.world && this.world.scene && typeof THREE !== 'undefined')
+      ? new THREE.Mesh(
+          new THREE.TorusGeometry(6.5, 0.55, 10, 24),
+          new THREE.MeshBasicMaterial({ color: isDelivery ? 0xfacc15 : 0x38bdf8 })
+        )
+      : null;
+    if (marker) {
+      marker.position.set(target.x, target.y, target.z);
+      this.world.scene.add(marker);
+    }
+
+    this.flightMission = {
+      def,
+      task: def.flightTask || 'checkpoints',
+      stage: isDelivery ? 'pickup' : 'ring',
+      progress: 0,
+      targetCount: isDelivery ? 1 : (def.checkpointCount || 4),
+      timeLeft: def.timeLimit || 100,
+      target,
+      marker
+    };
+    if (typeof this._toast === 'function') {
+      this._toast(isDelivery ? 'AIR DROP: HEAD TO AIRPORT PAD' : `FLIGHT MISSION: HIT ${this.flightMission.targetCount} RINGS`, 1800);
+    }
+  }
+
+  _updateFlightMission(dt = 0) {
+    const fm = this.flightMission;
+    if (!fm || !fm.def || this.state !== 'play' || this.paused) return;
+    const safeDt = Math.min(Math.max(dt, 0), 0.05);
+
+    fm.timeLeft = Math.max(0, (typeof fm.timeLeft === 'number' ? fm.timeLeft : 90) - safeDt);
+    if (fm.timeLeft <= 0) {
+      this._endFlightMission(false);
+      return;
+    }
+
+    if (fm.marker && fm.marker.rotation) {
+      fm.marker.rotation.y += safeDt * 1.4;
+    }
+
+    const pos = this.car && this.car.chassis && this.car.chassis.position
+      ? this.car.chassis.position
+      : { x: 0, y: this.flightAltitude || 0, z: 0 };
+    const t = fm.target || { x: 0, y: 20, z: 0 };
+    const dist = Math.hypot((pos.x || 0) - t.x, (pos.y || 0) - (t.y || 20), (pos.z || 0) - t.z);
+
+    if (dist <= 13) {
+      const span = (typeof WORLD_CFG !== 'undefined' && WORLD_CFG.gridSpan) ? WORLD_CFG.gridSpan : 1100;
+      if (fm.task === 'delivery' && fm.stage === 'pickup') {
+        fm.stage = 'dropoff';
+        fm.target = { x: (Math.random() - 0.5) * span * 0.45, y: 22, z: (Math.random() - 0.5) * span * 0.45 };
+        if (fm.marker) fm.marker.position.set(fm.target.x, fm.target.y, fm.target.z);
+        if (typeof this._toast === 'function') this._toast('CARGO PICKED UP - FLY TO DROP ZONE', 1600);
+      } else {
+        fm.progress += 1;
+        if (fm.progress >= fm.targetCount) {
+          this._endFlightMission(true);
+        } else {
+          fm.target = { x: (Math.random() - 0.5) * span * 0.45, y: 22 + Math.random() * 24, z: (Math.random() - 0.5) * span * 0.45 };
+          if (fm.marker) fm.marker.position.set(fm.target.x, fm.target.y, fm.target.z);
+          if (typeof this._toast === 'function') this._toast(`RING ${fm.progress}/${fm.targetCount} CLEAR`, 1400);
+        }
+      }
+    }
+  }
+
+  _endFlightMission(success = false) {
+    const fm = this.flightMission;
+    this._clearFlightMissionMarker();
+    this.flightMission = null;
+    if (!fm || !fm.def) return;
+
+    if (!success) {
+      if (typeof this._toast === 'function') this._toast('FLIGHT MISSION FAILED', 1800);
+      return;
+    }
+
+    const reward = fm.def.reward || 400;
+    const xpGain = fm.def.xp || 180;
+    if (typeof CityStorage !== 'undefined') {
+      if (typeof CityStorage.addCoins === 'function') CityStorage.addCoins(reward);
+      if (typeof CityStorage.addXp === 'function') {
+        const up = CityStorage.addXp(xpGain);
+        if (up && typeof up.level === 'number') this.level = up.level;
+      }
+      const prof = CityStorage.get ? CityStorage.get() : {};
+      const done = Array.isArray(prof.missionsCompleted) ? prof.missionsCompleted.slice() : [];
+      if (!done.includes(fm.def.id)) done.push(fm.def.id);
+      if (typeof CityStorage.save === 'function') {
+        CityStorage.save({ missionsCompleted: done, activeMission: null });
+      }
+    }
+    this.activeMission = null;
+    if (typeof this._toast === 'function') this._toast(`AIR MISSION COMPLETE +${reward} • +${xpGain}XP`, 2200);
+  }
+
   _toggleFlight() {
     const v=this.currentVehicle || '';
     if (!v.includes('helicopter') && v !== 'mini_chopper') {
@@ -1323,36 +1441,50 @@ _clearContinuousMarker() {
   }
 
 
-  _updateFlight(dt = 0, input = {}) {
+_updateFlight(dt = 0, input = {}) {
     if (!this.flightMode || !this.car || this.state !== 'play' || this.paused) return;
     const safeDt = Math.min(Math.max(dt, 0), 0.05);
     const cfg = typeof FLIGHT !== 'undefined' ? FLIGHT : { liftPerSec: 14, maxAltitude: 120, rotorSpeed: 12, forwardSpeed: 34 };
     const chassis = this.car.chassis;
     if (!chassis || !chassis.position) return;
 
-    const yawSpeed = 1.9;
-    const steerAxis = typeof input.steer === 'number' && Math.abs(input.steer) > 0.01
+    const yawInput = typeof input.steer === 'number' && Math.abs(input.steer) > 0.01
       ? -input.steer
       : ((input.left ? 1 : 0) - (input.right ? 1 : 0));
-    chassis.rotation.y += steerAxis * yawSpeed * safeDt;
+    this._flightYawRate = lerp(this._flightYawRate || 0, yawInput * 1.95, Math.min(1, safeDt * 9));
+    chassis.rotation.y += this._flightYawRate * safeDt;
+    if (typeof this.car.heading === 'number') {
+      this.car.heading = chassis.rotation.y;
+    }
 
+    const throttle = (input.forward ? 1 : 0) - (input.backward ? 1 : 0);
     const boostMul = input.nos ? 1.55 : 1.0;
-    const fwdSpeed = (cfg.forwardSpeed || 34) * boostMul;
-    const moveDir = (input.forward ? 1 : 0) - (input.backward ? 1 : 0);
-    const heading = this.car.heading ?? chassis.rotation.y ?? 0;
+    const targetSpeed = throttle * (cfg.forwardSpeed || 34) * boostMul;
+    this._flightVel = lerp(this._flightVel || 0, targetSpeed, Math.min(1, safeDt * 5.5));
 
-    chassis.position.x += Math.sin(heading) * moveDir * fwdSpeed * safeDt;
-    chassis.position.z += Math.cos(heading) * moveDir * fwdSpeed * safeDt;
+    const heading = chassis.rotation.y || 0;
+    chassis.position.x += Math.sin(heading) * this._flightVel * safeDt;
+    chassis.position.z += Math.cos(heading) * this._flightVel * safeDt;
 
-    const climbInput = (this.keys && this.keys.has('Space') ? 1 : 0) - (this.keys && this.keys.has('ShiftLeft') ? 1 : 0);
+    const upKeys = (typeof INPUT !== 'undefined' && Array.isArray(INPUT.flightUp)) ? INPUT.flightUp : ['Space', 'KeyR'];
+    const downKeys = (typeof INPUT !== 'undefined' && Array.isArray(INPUT.flightDown)) ? INPUT.flightDown : ['KeyC', 'ControlLeft'];
+    const climbKey = upKeys.some((k) => this.keys && this.keys.has(k)) || Boolean(this.touchInput && this.touchInput.flyUp);
+    const descendKey = downKeys.some((k) => this.keys && this.keys.has(k)) || Boolean(this.touchInput && this.touchInput.flyDown);
+    const liftDir = (climbKey ? 1 : 0) - (descendKey ? 1 : 0);
+
     const liftRate = cfg.liftPerSec || 14;
     const maxAlt = cfg.maxAltitude || 120;
-    this.flightAltitude = clamp((this.flightAltitude || 0) + climbInput * liftRate * safeDt, 0, maxAlt);
-    chassis.position.y = this.flightAltitude;
-    this.car.speed = moveDir * fwdSpeed;
+    const nextAlt = clamp((this.flightAltitude || 0) + liftDir * liftRate * safeDt, 0, maxAlt);
+    this.flightAltitude = nextAlt;
+    chassis.position.y = Math.max(0, nextAlt);
+    this.car.speed = this._flightVel;
+
+    chassis.rotation.x = lerp(chassis.rotation.x || 0, clamp(-this._flightVel * 0.008, -0.22, 0.22), Math.min(1, safeDt * 7));
+    chassis.rotation.z = lerp(chassis.rotation.z || 0, clamp(this._flightYawRate * 0.14, -0.25, 0.25), Math.min(1, safeDt * 7));
 
     if (Array.isArray(this.car.rotors)) {
-      const rSpd = (cfg.rotorSpeed || 12) * (input.nos ? 1.5 : 1.0);
+      const throttleFactor = 0.7 + Math.abs(this._flightVel) / Math.max(1, cfg.forwardSpeed || 34) + (liftDir !== 0 ? 0.35 : 0);
+      const rSpd = (cfg.rotorSpeed || 12) * throttleFactor * (input.nos ? 1.45 : 1.0);
       for (let i = 0; i < this.car.rotors.length; i++) {
         const r = this.car.rotors[i];
         if (r && r.rotation) r.rotation.y += rSpd * safeDt;
@@ -1360,18 +1492,12 @@ _clearContinuousMarker() {
     }
 
     if (this.camera && this.camera.position) {
-      const targetX = chassis.position.x - Math.sin(heading) * 11;
-      const targetY = chassis.position.y + 6.5;
-      const targetZ = chassis.position.z - Math.cos(heading) * 11;
-      this.camera.position.lerp(new THREE.Vector3(targetX, targetY, targetZ), Math.min(1, safeDt * 7));
-      this.camera.lookAt(chassis.position.x, chassis.position.y + 1.4, chassis.position.z);
+      const camX = chassis.position.x - Math.sin(heading) * 12;
+      const camY = chassis.position.y + 6.8;
+      const camZ = chassis.position.z - Math.cos(heading) * 12;
+      this.camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, safeDt * 6.5));
+      this.camera.lookAt(chassis.position.x, chassis.position.y + 1.5, chassis.position.z);
     }
-  }
-
-
-  _flightText() {
-    if (!this.flightMode) return 'ALT 0m';
-    return `ALT ${Math.round(this.flightAltitude || 0)}m`;
   }
 
   _startMission(id) {
@@ -1384,6 +1510,15 @@ _clearContinuousMarker() {
     const isReplay = Array.isArray(prof.missionsCompleted) && prof.missionsCompleted.includes(def.id);
     const pPos = this.car && typeof this.car.getPosition === 'function' ? this.car.getPosition() : { x: 0, z: 0 };
 
+    if (def.type === 'flight') {
+      this._startFlightMission(def);
+      this.activeMission = {
+        id: def.id, def, isReplay, progress: 0,
+        target: def.checkpointCount || 1, flight: true
+      };
+      this._updateHud();
+      return;
+    }
     if (def.type === 'pizza') {
       if (!this._startPizzaJob(def)) return;
       this.activeMission = { id: def.id, def, isReplay, progress: 0, target: def.orders || 1, pizza: true };
@@ -1436,6 +1571,10 @@ _clearContinuousMarker() {
     const px = carPos.x || 0;
     const pz = carPos.z || 0;
 
+    if (this.flightMission && typeof this._updateFlightMission === 'function') {
+      this._updateFlightMission(dt);
+      return;
+    }
     if (def.type === 'pizza') {
       if (mState.failed) {
         this.activeMission = null;
@@ -1578,8 +1717,9 @@ _clearContinuousMarker() {
     const nitroEl = document.getElementById('hud-nitro');
     if (nitroEl) {
       const nVal = Math.ceil((this.car && typeof this.car.nitro === 'number') ? this.car.nitro : 100);
+      const isBoosting = Boolean(this.car && this.car.boosting);
       nitroEl.textContent = `NOS ${nVal}%`;
-      nitroEl.classList.toggle('active', nVal < 30);
+      nitroEl.classList.toggle('active', isBoosting || nVal < 25);
     }
 
     const flightEl = document.getElementById('flight-hud');

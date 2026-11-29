@@ -158,7 +158,7 @@ export const INPUT = {
   backward: ['KeyS', 'ArrowDown'],
   left: ['KeyA', 'ArrowLeft'],
   right: ['KeyD', 'ArrowRight'],
-  nos: ['Space', 'ShiftLeft']
+  nos: ['ShiftLeft', 'KeyN']
 };
 
 export function clamp(value, min, max) {
@@ -298,6 +298,26 @@ pulsar_bike: { label: 'Pulsar Bike', w: 0.94, h: 1.28, l: 2.15, speedMin: 21, sp
   helicopter: { label: 'Helicopter', w: 2.35, h: 2.65, l: 7.4, speedMin: 18, speedMax: 34, spawnWeight: 6, colors: [0x2563eb, 0xf8fafc, 0xf59e0b] },
   army_helicopter: { label: 'Army Helicopter', w: 2.5, h: 2.8, l: 7.8, speedMin: 20, speedMax: 36, spawnWeight: 6, colors: [0x3f4d2b, 0x2f3a20, 0x4b5836] },
   mini_chopper: { label: 'Mini Chopper', w: 1.85, h: 2.15, l: 5.4, speedMin: 16, speedMax: 30, spawnWeight: 6, colors: [0xf97316, 0x38bdf8, 0xfacc15] },
+hero_splendor_bike: { label: 'Hero Splendor Plus', w: 0.78, h: 1.15, l: 2.00, speedMin: 13, speedMax: 21, spawnWeight: 8, colors: [0x1e293b, 0x6d28d9, 0xa16207, 0x15803d] },
+  honda_shine_bike: { label: 'Honda CB Shine', w: 0.80, h: 1.16, l: 2.04, speedMin: 14, speedMax: 22, spawnWeight: 8, colors: [0x475569, 0xdc2626, 0x0f172a, 0x64748b] },
+  bajaj_platina_bike: { label: 'Bajaj Platina 110', w: 0.78, h: 1.14, l: 2.01, speedMin: 13, speedMax: 21, spawnWeight: 7, colors: [0x0f172a, 0x991b1b, 0x0284c7] },
+  tvs_raider_bike: { label: 'TVS Raider 125', w: 0.81, h: 1.15, l: 2.07, speedMin: 16, speedMax: 24, spawnWeight: 7, colors: [0xeab308, 0xef4444, 0x111827, 0x2563eb] },
+  pulsar_ns200_bike: { label: 'Bajaj Pulsar NS200', w: 0.84, h: 1.18, l: 2.02, speedMin: 20, speedMax: 31, spawnWeight: 6, colors: [0x111827, 0xf8fafc, 0xb91c1c, 0x52525b] },
+  pulsar_220f_bike: { label: 'Bajaj Pulsar 220F', w: 0.82, h: 1.22, l: 2.04, speedMin: 20, speedMax: 31, spawnWeight: 6, colors: [0x1d4ed8, 0xdc2626, 0x991b1b, 0x0f172a] },
+  apache_rtr_bike: { label: 'TVS Apache RTR 200', w: 0.83, h: 1.16, l: 2.05, speedMin: 20, speedMax: 30, spawnWeight: 6, colors: [0x090d16, 0xf1f5f9, 0x1e40af] },
+  yamaha_r15_bike: { label: 'Yamaha R15 V4', w: 0.78, h: 1.18, l: 1.99, speedMin: 22, speedMax: 33, spawnWeight: 6, colors: [0x1d4ed8, 0xe11d48, 0x0f172a, 0xf8fafc] },
+  yamaha_mt15_bike: { label: 'Yamaha MT-15', w: 0.82, h: 1.14, l: 2.01, speedMin: 21, speedMax: 31, spawnWeight: 6, colors: [0x06b6d4, 0xf97316, 0x2563eb, 0x1e293b] },
+  ktm_duke390_bike: { label: 'KTM 390 Duke', w: 0.84, h: 1.17, l: 2.07, speedMin: 23, speedMax: 35, spawnWeight: 5, colors: [0xf97316, 0x1d4ed8, 0x3f3f46] },
+  classic_350_bike: { label: 'Royal Enfield Classic 350', w: 0.86, h: 1.18, l: 2.15, speedMin: 16, speedMax: 25, spawnWeight: 7, colors: [0x18181b, 0xb91c1c, 0x166534, 0xb45309] },
+  bullet_350_bike: { label: 'Royal Enfield Bullet 350', w: 0.86, h: 1.18, l: 2.16, speedMin: 16, speedMax: 24, spawnWeight: 7, colors: [0x090d16, 0xdc2626, 0x7f1d1d, 0x334155] },
+  jawa_42_bike: { label: 'Jawa 42 Bobber', w: 0.85, h: 1.14, l: 2.12, speedMin: 18, speedMax: 27, spawnWeight: 5, colors: [0xc2410c, 0xe2e8f0, 0xdc2626, 0x1e293b] },
+  honda_activa_bike: { label: 'Honda Activa 6G', w: 0.74, h: 1.16, l: 1.84, speedMin: 12, speedMax: 19, spawnWeight: 8, colors: [0xf8fafc, 0x1d4ed8, 0x475569, 0xdc2626] },
+  tvs_jupiter_bike: { label: 'TVS Jupiter 125', w: 0.74, h: 1.17, l: 1.85, speedMin: 12, speedMax: 19, spawnWeight: 8, colors: [0x52525b, 0xf1f5f9, 0xea580c, 0x0284c7] },
+  suzuki_access_bike: { label: 'Suzuki Access 125', w: 0.73, h: 1.16, l: 1.87, speedMin: 13, speedMax: 20, spawnWeight: 7, colors: [0xf8fafc, 0x881337, 0x4d7c0f, 0x1e40af] },
+  tvs_ntorq_bike: { label: 'TVS Ntorq 125', w: 0.76, h: 1.17, l: 1.86, speedMin: 14, speedMax: 22, spawnWeight: 7, colors: [0xdc2626, 0x1e3a8a, 0x65a30d, 0x475569] },
+  himalayan_450_bike: { label: 'RE Himalayan 450', w: 0.88, h: 1.32, l: 2.24, speedMin: 19, speedMax: 29, spawnWeight: 5, colors: [0x111827, 0xf8fafc, 0x64748b, 0x78350f] },
+  hero_xpulse_bike: { label: 'Hero XPulse 200', w: 0.86, h: 1.28, l: 2.22, speedMin: 17, speedMax: 26, spawnWeight: 6, colors: [0x0284c7, 0x1e3a8a, 0xef4444, 0xf1f5f9] },
+  ninja_zx10r_bike: { label: 'Kawasaki Ninja ZX-10R', w: 0.80, h: 1.16, l: 2.08, speedMin: 27, speedMax: 39, spawnWeight: 5, colors: [0x16a34a, 0x3f3f46, 0xf8fafc] },
 };
 
 export const SURVIVAL = {
@@ -389,7 +409,7 @@ export const SHOP = {
     supercar: 2200,
     bus: 1800
   },
-  stock: ['bike','coupe','muscle','supercar','bus','hatchback','wagon','minivan','roadster','rally_car','drift_car','limousine','grand_tourer','suv_luxury','pickup','tow_truck','box_truck','ambulance','fire_truck','swat_van','cement_mixer','dump_truck','cruiser_bike','dirt_bike','sport_bike', '']
+  stock: ['bike','coupe','muscle','supercar','bus','hatchback','wagon','minivan','roadster','rally_car','drift_car','limousine','grand_tourer','suv_luxury','pickup','tow_truck','box_truck','ambulance','fire_truck','swat_van','cement_mixer','dump_truck','cruiser_bike','dirt_bike','sport_bike', '', 'hero_splendor_bike','honda_shine_bike','bajaj_platina_bike','tvs_raider_bike','pulsar_ns200_bike','pulsar_220f_bike','apache_rtr_bike','yamaha_r15_bike','yamaha_mt15_bike','ktm_duke390_bike','classic_350_bike','bullet_350_bike','jawa_42_bike','honda_activa_bike','tvs_jupiter_bike','suzuki_access_bike','tvs_ntorq_bike','himalayan_450_bike','hero_xpulse_bike','ninja_zx10r_bike']
 };
 
 export const MISSION_LIST = [
@@ -407,7 +427,10 @@ export const MISSION_LIST = [
   { id: 'm12_city_legend', name: 'Open City Legend', type: 'cruise', minLevel: 10, reward: 900, xp: 500, target: 2000, description: 'Drive 2000m like a city legend.' },
   { id: 'pz1_first_slice', name: 'First Slice', type: 'pizza', minLevel: 1, reward: 120, xp: 60, orders: 1, orderTime: 50, description: 'Pick up 1 pizza and deliver it hot.' },
   { id: 'pz2_rush_hour', name: 'Rush Hour Run', type: 'pizza', minLevel: 3, reward: 320, xp: 150, orders: 3, orderTime: 42, description: 'Deliver 3 pizzas in one run.' },
-  { id: 'pz3_pizza_legend', name: 'Pizza Legend', type: 'pizza', minLevel: 6, reward: 650, xp: 320, orders: 5, orderTime: 36, description: 'Deliver 5 pizzas before the city goes cold.' }
+  { id: 'pz3_pizza_legend', name: 'Pizza Legend', type: 'pizza', minLevel: 6, reward: 650, xp: 320, orders: 5, orderTime: 36, description: 'Deliver 5 pizzas before the city goes cold.' },
+  { id: 'f1_air_delivery', name: 'Sky Drop', type: 'flight', flightTask: 'delivery', minLevel: 2, reward: 400, xp: 180, timeLimit: 95, description: 'Pick up at airport and drop at marker.' },
+  { id: 'f2_aerial_checkpoints', name: 'Rotor Rings', type: 'flight', flightTask: 'checkpoints', checkpointCount: 4, minLevel: 4, reward: 700, xp: 320, timeLimit: 110, description: 'Fly through 4 aerial rings.' },
+  { id: 'f3_skyline_run', name: 'Skyline Patrol', type: 'flight', flightTask: 'checkpoints', checkpointCount: 6, minLevel: 7, reward: 1200, xp: 600, timeLimit: 130, description: 'Fly through 6 high-altitude rings.' }
 ];
 
 ;

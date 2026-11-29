@@ -72,6 +72,26 @@
     <button type="button" data-vehicle="cruiser_bike" data-category="bikes">CRUISER BIKE - FREE</button>
     <button type="button" data-vehicle="dirt_bike" data-category="bikes">DIRT BIKE - FREE</button>
     <button type="button" data-vehicle="sport_bike" data-category="bikes">SPORT BIKE - FREE</button>
+<button type="button" data-vehicle="hero_splendor_bike" data-category="indian">HERO SPLENDOR PLUS - FREE</button>
+<button type="button" data-vehicle="honda_shine_bike" data-category="indian">HONDA CB SHINE - FREE</button>
+<button type="button" data-vehicle="bajaj_platina_bike" data-category="indian">BAJAJ PLATINA 110 - FREE</button>
+<button type="button" data-vehicle="tvs_raider_bike" data-category="indian">TVS RAIDER 125 - FREE</button>
+<button type="button" data-vehicle="pulsar_ns200_bike" data-category="indian">BAJAJ PULSAR NS200 - FREE</button>
+<button type="button" data-vehicle="pulsar_220f_bike" data-category="indian">BAJAJ PULSAR 220F - FREE</button>
+<button type="button" data-vehicle="apache_rtr_bike" data-category="indian">TVS APACHE RTR 200 - FREE</button>
+<button type="button" data-vehicle="yamaha_r15_bike" data-category="indian">YAMAHA R15 V4 - FREE</button>
+<button type="button" data-vehicle="yamaha_mt15_bike" data-category="indian">YAMAHA MT-15 - FREE</button>
+<button type="button" data-vehicle="ktm_duke390_bike" data-category="indian">KTM 390 DUKE - FREE</button>
+<button type="button" data-vehicle="classic_350_bike" data-category="indian">ROYAL ENFIELD CLASSIC 350 - FREE</button>
+<button type="button" data-vehicle="bullet_350_bike" data-category="indian">ROYAL ENFIELD BULLET 350 - FREE</button>
+<button type="button" data-vehicle="jawa_42_bike" data-category="indian">JAWA 42 BOBBER - FREE</button>
+<button type="button" data-vehicle="honda_activa_bike" data-category="indian">HONDA ACTIVA 6G - FREE</button>
+<button type="button" data-vehicle="tvs_jupiter_bike" data-category="indian">TVS JUPITER 125 - FREE</button>
+<button type="button" data-vehicle="suzuki_access_bike" data-category="indian">SUZUKI ACCESS 125 - FREE</button>
+<button type="button" data-vehicle="tvs_ntorq_bike" data-category="indian">TVS NTORQ 125 - FREE</button>
+<button type="button" data-vehicle="himalayan_450_bike" data-category="indian">RE HIMALAYAN 450 - FREE</button>
+<button type="button" data-vehicle="hero_xpulse_bike" data-category="indian">HERO XPULSE 200 - FREE</button>
+<button type="button" data-vehicle="ninja_zx10r_bike" data-category="indian">KAWASAKI NINJA ZX-10R - FREE</button>
 <button type="button" data-vehicle="pulsar_bike" data-category="indian">PULSAR BIKE - FREE</button>
 <button type="button" data-vehicle="enfield_bike" data-category="indian">ENFIELD BIKE - FREE</button>
 <button type="button" data-vehicle="splendor_bike" data-category="indian">SPLENDOR BIKE - FREE</button>
@@ -132,6 +152,7 @@
       <div id="hud-mission" class="hud-chip hud-mission">EARN COINS VIA TAXI • JOBS • OPEN SHOP - ALL VEHICLES FREE</div>
       <div id="pizza-hud" class="hud-chip pizza-hud hidden">PIZZA 0/1</div>
       <div id="hud-nitro" class="hud-chip hud-nitro-chip">NOS 100%</div>
+      <div id="flight-hud" class="hud-chip hud-flight-chip hidden">ALT 0m</div>
       <div id="station-marker-label" class="station-marker-label">CENTRAL STATION</div>
     </div>
 
@@ -178,13 +199,14 @@
   </div>
   <div class="touch-group-right drive-pod drive-pod-right">
     <div class="pedal-cluster">
-<button id="touch-fly" class="touch-btn touch-fly" type="button" aria-label="Toggle Flight">FLY</button>
-
-
-<div id="flight-hud" class="hud-chip hud-flight-chip">ALT 0m</div>
+      <button id="touch-fly" class="touch-btn touch-fly" type="button" aria-label="Toggle Flight">FLY</button>
       <button id="touch-nos" class="touch-btn touch-nos" type="button" aria-label="Nitro Boost">NOS</button>
       <button id="touch-brake" class="touch-btn touch-brake" type="button" aria-label="Brake or Reverse">REV</button>
       <button id="touch-gas" class="touch-btn touch-gas" type="button" aria-label="Accelerate">GAS</button>
+      <div class="flight-altitude-pad">
+        <button id="touch-up" class="touch-btn touch-alt-btn" type="button" aria-label="Ascend">▲</button>
+        <button id="touch-down" class="touch-btn touch-alt-btn" type="button" aria-label="Descend">▼</button>
+      </div>
     </div>
   </div>
 </div>

@@ -478,6 +478,33 @@ appears at night, env reflections present, no console errors.
 
 ---
 
+## Step 20 — Real bike models, NOS boost, professional buildings and flight missions
+
+> LABEL PATCH 1/2 — config.js + index.html — ADD 20 real-world bike keys from Gemini's
+> popular-bike list (Hero Splendor, Honda Shine/Activa, Bajaj Pulsar NS200/220F, RE Classic/Bullet,
+> TVS Raider/Jupiter/Ntorq, Yamaha R15/MT15, KTM Duke, Jawa, Suzuki Access, XPulse, Himalayan,
+> Kawasaki ZX-10R) with realistic dimensions/colours, SHOP.stock entries and INDIAN buttons.
+>
+> LABEL PATCH 3/4 — car.js + world.js — category-specific silhouettes: scooter step-through,
+> sports fairing, cruiser tank/seat, adventure windscreen; two wheels for all bikes.
+>
+> LABEL PATCH 5/6/7 — config.js + car.js + game.js — NOS uses Shift/N key (Space reserved for
+> flight climb); GAS+NOS gives 2x acceleration and 1.45x speed cap while nitro drains 26/s;
+> HUD chip shows active boost.
+>
+> LABEL PATCH 1/2 (second prompt) — world.js — professional fuel station (canopy, pumps,
+> store, price board, floodlights) and pizza restaurant (glass front, awning, neon, seating).
+>
+> LABEL PATCH 3-8 (second prompt) — config.js + game.js + UI — 3 flight missions, proper
+> helicopter controls (throttle/yaw/climb/descend/boost), #touch-up/#touch-down buttons,
+> flight mission tracking/rewards.
+
+**Acceptance:** 63 vehicle types / 56 shop buttons, NOS+gas boost verified (<nitro 100%),
+fuel/pizza storefronts upgraded, flight climbs and mission progress increments, UP/DOWN
+buttons below pedals clear of HUD, zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
