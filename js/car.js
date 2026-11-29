@@ -591,6 +591,55 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
     }
     this.bodyColor = hex;
   }
+
+  setPart(name, on) {
+    if (!this.chassis) return;
+    this.partFlags = this.partFlags || {};
+    this.partFlags[name] = Boolean(on);
+    const key = '_part_' + name;
+    if (this[key]) {
+      this.chassis.remove(this[key]);
+      this[key] = null;
+    }
+    if (!on) return;
+    const typeKey = this.vehicleType || this.typeKey || 'sedan';
+    const spec = (typeof VEHICLE_TYPES !== 'undefined' && VEHICLE_TYPES[typeKey]) || {};
+    const l = spec.l || CAR_CFG.length || 4.2;
+    const h = spec.h || CAR_CFG.height || 1.3;
+    const w = spec.w || CAR_CFG.width || 2;
+    const wheelR = CAR_CFG.wheelRadius || 0.42;
+    const mat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.6 });
+    const g = new THREE.Group();
+    if (name === 'spoiler') {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(w * 1.05, 0.1, 0.42), mat);
+      wing.position.set(0, wheelR + h * 0.95, l * 0.43);
+      g.add(wing);
+      for (const side of [-1, 1]) {
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.3, 0.08), mat);
+        strut.position.set(side * w * 0.34, wheelR + h * 0.8, l * 0.43);
+        g.add(strut);
+      }
+    } else if (name === 'bullbar') {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(w * 1.12, 0.16, 0.18), mat);
+      bar.position.set(0, wheelR + h * 0.3, -l * 0.52);
+      g.add(bar);
+      for (const side of [-1, 1]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 0.12), mat);
+        post.position.set(side * w * 0.42, wheelR + h * 0.42, -l * 0.52);
+        g.add(post);
+      }
+    } else if (name === 'neon') {
+      const glow = new THREE.Mesh(
+        new THREE.BoxGeometry(w * 0.95, 0.08, l * 0.85),
+        new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.55 })
+      );
+      glow.position.set(0, 0.14, 0);
+      g.add(glow);
+    }
+    this.chassis.add(g);
+    this[key] = g;
+  }
+
   setSpeedLevel(index = 1) {
     const i = clamp(Math.round(index), 0, SPEED_LEVELS.length - 1);
     const level = SPEED_LEVELS[i];

@@ -834,6 +834,30 @@ customisation UI; bounty targets with police convoys.
 
 ---
 
+## Step 36 — Route HUD, boarding, garage parts, bounties, parking/bus-lane tickets
+
+User picked ideas 2, 3, 4, 5 and 6.
+
+- **Bus route HUD:** new `#bus-hud` chip shows `BUS: NEXT STOP Ns` while riding a bus.
+- **Boarding animation:** waiting peds walk to the bus door, hide for 3.2 s, then respawn elsewhere.
+- **Garage customisation:** garage panel gained colour swatches and SPOILER / BULL BAR /
+  UNDERGLOW toggles; `Car.setPart()` builds/removes the meshes; `G` key opens the panel;
+  flags persist in `CityStorage`.
+- **Bounties:** three missions (`b1_first_bounty`, `b2_convoy_hunter`, `b3_city_most_wanted`);
+  a marked traffic car is rammed N times while wanted brings police convoys.
+- **More tickets:** bus-lane misuse ($80 + 0.2 wanted after 2.5 s) and illegal parking
+  ($50 + 0.15 wanted after 8 s on a road).
+
+**Acceptance:** bus HUD text `BUS: NEXT STOP 15s` while riding; garage G key opened panel and
+fitted spoiler (`_part_spoiler` present); bus-lane ticket 5710→5630 coins and wanted 0→0.2;
+parking ticket 5630→5580 and wanted 0.2→0.35; bounty started with target/marker/wanted 3 and
+completed after rams; 2 peds entered boarding state; zero console errors.
+
+**Next ideas:** rain/night reflections + quality toggle; taxi meter upgrades; police pursuit
+chase missions; pedestrian dialogue; dynamic billboards; controller/gamepad mapping.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

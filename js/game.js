@@ -55,6 +55,8 @@ export class Game {
     this.collisionCooldown = 0;
     this._pedHitCooldown = 0;
     this._ticketCooldown = 0;
+    this._busLaneTimer = 0;
+    this._parkTimer = 0;
 
     this.keys = new Set();
     this.audio = new AudioManager();
@@ -208,6 +210,9 @@ export class Game {
       } else if (e.code === 'KeyB') {
         const panel = document.getElementById('shop-panel-vehicles');
         if (panel) panel.classList.toggle('hidden');
+      } else if (e.code === 'KeyG') {
+        const panel = document.getElementById('garage-panel');
+        if (panel) panel.classList.toggle('hidden');
       }
     });
 
@@ -350,6 +355,23 @@ export class Game {
     });
 
 
+
+    document.querySelectorAll('[data-part]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const part = btn.getAttribute('data-part');
+        if (!part || !this.car || typeof this.car.setPart !== 'function') return;
+        this.partFlags = this.partFlags || {};
+        const next = !this.partFlags[part];
+        this.partFlags[part] = next;
+        this.car.setPart(part, next);
+        btn.textContent = `${part.toUpperCase()}: ${next ? 'ON' : 'OFF'}`;
+        btn.classList.toggle('active', next);
+        if (typeof CityStorage.save === 'function') CityStorage.save({ partFlags: this.partFlags });
+        this._toast(`${part.toUpperCase()} ${next ? 'FITTED' : 'REMOVED'}`, 1300);
+      });
+    });
 
     const flyBtn = document.getElementById('touch-fly');
     if (flyBtn) {
@@ -755,6 +777,10 @@ export class Game {
     if (typeof startColor === 'number' && this.car && typeof this.car.setBodyColor === 'function') {
       this.car.setBodyColor(startColor);
     }
+    this.partFlags = profile.partFlags || {};
+    if (this.car && typeof this.car.setPart === 'function') {
+      for (const [part, on] of Object.entries(this.partFlags)) this.car.setPart(part, Boolean(on));
+    }
     this.health = SURVIVAL.maxHealth;
     this._lastCarPos = null;
     if (typeof FUEL !== 'undefined') this.fuel = FUEL.startAmount ?? FUEL.max ?? 100;
@@ -861,6 +887,13 @@ export class Game {
           pos.z += nz * overlap * 0.75;
           this.car.collide(nx, nz, 1.15);
 
+          if (agent === this.bountyTarget && this.activeMission && this.activeMission.bounty) {
+            this.activeMission.progress += 1;
+            if (typeof this._toast === 'function') {
+              this._toast(`BOUNTY HIT ${Math.floor(this.activeMission.progress)}/${this.activeMission.target}`, 1200);
+            }
+          }
+
           if (this.collisionCooldown <= 0) {
             this.collisionCooldown = 0.25;
             this.effects.shake(0.55, 280);
@@ -891,22 +924,57 @@ export class Game {
 
   _checkTrafficViolations(dt) {
     if (this._ticketCooldown > 0) this._ticketCooldown = Math.max(0, this._ticketCooldown - dt);
-    if (this.onFoot || !this.world || !Array.isArray(this.world.trafficLights)) return;
-    if (this._ticketCooldown > 0 || Math.abs(this.car.speed || 0) < 6) return;
+    if (this.onFoot || !this.world) return;
     const pos = this.car.getPosition();
-    const heading = this.car.heading || 0;
-    const alongZ = Math.abs(Math.cos(heading)) >= Math.abs(Math.sin(heading));
-    for (const light of this.world.trafficLights) {
-      const d = Math.hypot(pos.x - light.x, pos.z - light.z);
-      if (d > 6 || d < 1) continue;
-      const state = alongZ ? light.nsState : light.ewState;
-      if (state === 'red') {
-        this._ticketCooldown = 10;
-        this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.55);
-        this.coins = Math.max(0, (this.coins || 0) - 120);
-        if (typeof this._toast === 'function') this._toast('RED LIGHT TICKET - $120', 1900);
-        break;
+    const speed = Math.abs(this.car.speed || 0);
+    const isBus = String(this.currentVehicle || '') === 'bus';
+
+    if (this._ticketCooldown <= 0 && speed >= 6 && Array.isArray(this.world.trafficLights)) {
+      const heading = this.car.heading || 0;
+      const alongZ = Math.abs(Math.cos(heading)) >= Math.abs(Math.sin(heading));
+      for (const light of this.world.trafficLights) {
+        const d = Math.hypot(pos.x - light.x, pos.z - light.z);
+        if (d > 6 || d < 1) continue;
+        const state = alongZ ? light.nsState : light.ewState;
+        if (state === 'red') {
+          this._ticketCooldown = 10;
+          this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.55);
+          this.coins = Math.max(0, (this.coins || 0) - 120);
+          if (typeof this._toast === 'function') this._toast('RED LIGHT TICKET - $120', 1900);
+          break;
+        }
       }
+    }
+
+    let inBusLane = false;
+    if (!isBus && Array.isArray(this.world.busStops)) {
+      for (const stop of this.world.busStops) {
+        if (Math.abs(pos.x - stop.x) < 18 && Math.abs(pos.z - stop.z) < 1.4) { inBusLane = true; break; }
+      }
+    }
+    this._busLaneTimer = inBusLane ? (this._busLaneTimer || 0) + dt : 0;
+    if (this._busLaneTimer > 2.5 && this._ticketCooldown <= 0) {
+      this._busLaneTimer = 0;
+      this._ticketCooldown = 10;
+      this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.2);
+      this.coins = Math.max(0, (this.coins || 0) - 80);
+      if (typeof this._toast === 'function') this._toast('BUS LANE TICKET - $80', 1700);
+    }
+
+    let nearRoad = false;
+    if (Array.isArray(this.world.streetCoords)) {
+      for (const s of this.world.streetCoords) {
+        if (Math.abs(pos.x - s) < 7 || Math.abs(pos.z - s) < 7) { nearRoad = true; break; }
+      }
+    }
+    const parked = nearRoad && speed < 0.4 && !this.rideMode;
+    this._parkTimer = parked ? (this._parkTimer || 0) + dt : 0;
+    if (this._parkTimer > 8 && this._ticketCooldown <= 0) {
+      this._parkTimer = 0;
+      this._ticketCooldown = 10;
+      this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.15);
+      this.coins = Math.max(0, (this.coins || 0) - 50);
+      if (typeof this._toast === 'function') this._toast('ILLEGAL PARKING - $50', 1700);
     }
   }
 
@@ -1134,6 +1202,7 @@ _clearMissionMarker() {
       this.activeMission.marker = null;
     }
     this._clearRaceRivals();
+    this.bountyTarget = null;
   }
 
   _clearRaceRivals() {
@@ -2477,6 +2546,25 @@ _updateEnemies(dt = 0) {
       this._updateHud();
       return;
     }
+    if (def.type === 'bounty') {
+      const pool = (this.world && Array.isArray(this.world.trafficPool))
+        ? this.world.trafficPool.filter((a) => a && a.group && a.typeKey !== 'bus') : [];
+      const target = pool[Math.floor(Math.random() * pool.length)];
+      if (!target) return;
+      this.bountyTarget = target;
+      this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + (def.wanted || 3));
+      const tp = target.group.position;
+      const marker = this._createMissionRing(tp.x, tp.z, 0xef4444);
+      this.activeMission = {
+        id: def.id, def, isReplay, progress: 0,
+        target: def.hits || 4,
+        timeLeft: def.timeLimit || null,
+        marker, bounty: true
+      };
+      if (typeof this._toast === 'function') this._toast('BOUNTY: RAM THE RED TARGET - POLICE INBOUND', 2000);
+      this._updateHud();
+      return;
+    }
     if (def.type === 'heist') {
       const pt = this._pickMissionStreetPoint(pPos, 55);
       const marker = this._createMissionRing(pt.x, pt.z, 0xfacc15);
@@ -2611,6 +2699,16 @@ _updateEnemies(dt = 0) {
         mState.progress = 0;
       } else {
         mState.progress += safeDt;
+      }
+    } else if (def.type === 'bounty') {
+      if (this.bountyTarget && this.bountyTarget.group && mState.marker) {
+        const tp = this.bountyTarget.group.position;
+        mState.marker.position.set(tp.x, 1.1, tp.z);
+        mState.marker.rotation.y += safeDt * 2.4;
+      }
+      if (!this.bountyTarget || !this.bountyTarget.group) {
+        this.activeMission = null;
+        this._clearMissionMarker();
       }
     } else if (def.type === 'heist') {
       if (mState.marker) mState.marker.rotation.y += safeDt * 2.5;
@@ -2794,6 +2892,24 @@ _updateEnemies(dt = 0) {
       flightEl.textContent = `ALT ${altRounded}M • ${labels[lvlIdx]} • ${vState}`;
       flightEl.classList.toggle('active', Boolean(this.flightMode));
     }
+    const busHud = document.getElementById('bus-hud');
+    if (busHud) {
+      if (this.rideMode === 'bus' && this.rideVehicle) {
+        const bp = this.rideVehicle.position;
+        let next = null;
+        let best = Infinity;
+        for (const stop of (this.world && this.world.busStops) || []) {
+          const d = Math.hypot(stop.x - bp.x, stop.z - bp.z);
+          if (d < best) { best = d; next = stop; }
+        }
+        const eta = next ? Math.max(1, Math.round(best / 9)) : 0;
+        busHud.textContent = next ? `BUS: NEXT STOP ${eta}s` : 'BUS: IN SERVICE';
+        busHud.classList.remove('hidden');
+      } else {
+        busHud.classList.add('hidden');
+      }
+    }
+
     const weaponEl = document.getElementById('hud-weapon');
     if (weaponEl) {
       const wk = this.weapon || 'fists';

@@ -1520,3 +1520,5 @@ canvas,
 .foot-knob { position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; margin-left: -22px; margin-top: -22px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fdba74, #f97316 60%, #7c2d12); border: 2px solid rgba(255,255,255,.7); transform: translate(-50%, -50%); }
 .foot-dial.active .foot-knob { box-shadow: 0 8px 22px rgba(249,115,22,.8); }
 .foot-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 9px; font-weight: 900; letter-spacing: .12em; color: rgba(254,215,170,.7); pointer-events: none; }
+.hud-bus-chip { border-color: rgba(96,165,250,.6); background: rgba(30,64,175,.35); }
+.garage-section-label { margin: 8px 0 4px; font-size: 10px; font-weight: 900; letter-spacing: .12em; color: #7dd3fc; }

@@ -2398,6 +2398,8 @@ _respawnPedestrian(ped, playerPos, initial = false) {
     ped.phase = Math.random() * Math.PI * 2;
     ped.dodgeOffsetX = 0; ped.dodgeOffsetZ = 0;
     ped.scatterX = 0; ped.scatterZ = 0; ped.scatterTimer = 0;
+    ped.boarding = false; ped.boardTimer = 0;
+    if (ped.root) ped.root.visible = true;
   }
 
   scatterPeds(x, z, radius = 12, strength = 3.2) {
@@ -2523,7 +2525,11 @@ _respawnPedestrian(ped, playerPos, initial = false) {
               this.scatterPeds(stop.shelterX, stop.shelterZ, 9, 1.8);
               if (Array.isArray(this.pedPool)) {
                 for (const ped of this.pedPool) {
-                  if (ped.waiting && ped.busStop === stop) ped.waiting = false;
+                  if (ped.waiting && ped.busStop === stop) {
+                    ped.waiting = false;
+                    ped.boarding = true;
+                    ped.boardingTarget = { x: pos.x, z: pos.z };
+                  }
                 }
               }
               break;
@@ -2652,6 +2658,39 @@ _updatePedestrians(dt, playerPos) {
         ped.leftArm.rotation.x = -wSwing * 0.5;
         ped.rightArm.rotation.x = wSwing * 0.5;
         ped.bodyPivot.position.y = Math.abs(Math.cos(ped.phase)) * 0.03;
+        continue;
+      }
+
+      if (ped.boarding && ped.boardingTarget) {
+        const bx = ped.boardingTarget.x - p.x;
+        const bz = ped.boardingTarget.z - p.z;
+        const bd = Math.hypot(bx, bz);
+        if (bd <= 1.6) {
+          ped.boarding = false;
+          ped.boardTimer = 3.2;
+          ped.root.visible = false;
+        } else {
+          const bStep = ped.speed * 1.7 * dt;
+          p.x += (bx / bd) * bStep;
+          p.z += (bz / bd) * bStep;
+          ped.root.rotation.y = Math.atan2(bx, bz);
+          ped.phase += dt * 8;
+          const bSwing = Math.sin(ped.phase) * 0.7;
+          ped.leftLeg.rotation.x = bSwing;
+          ped.rightLeg.rotation.x = -bSwing;
+          ped.leftArm.rotation.x = -bSwing * 0.6;
+          ped.rightArm.rotation.x = bSwing * 0.6;
+          ped.bodyPivot.position.y = Math.abs(Math.cos(ped.phase)) * 0.05;
+        }
+        continue;
+      }
+
+      if ((ped.boardTimer || 0) > 0) {
+        ped.boardTimer -= dt;
+        if (ped.boardTimer <= 0) {
+          ped.root.visible = true;
+          this._respawnPedestrian(ped, playerPos, false);
+        }
         continue;
       }
 
