@@ -2528,6 +2528,40 @@ _updatePedestrians(dt, playerPos) {
       ped.turnCooldown = Math.max(0, (ped.turnCooldown || 0) - dt);
       const p = ped.root.position;
 
+      // ---- crossing a marked crosswalk while cross traffic is stopped ----
+      if (ped.crossing) {
+        const cAxis = ped.sidewalkAxis || 'x';
+        const cStep = ped.speed * 1.6 * dt;
+        if (cAxis === 'x') {
+          p.x += (ped.crossDir || 1) * cStep;
+          ped.vx = (ped.crossDir || 1) * ped.speed;
+          ped.vz = 0;
+          if ((ped.crossDir || 1) > 0 ? p.x >= ped.crossTarget : p.x <= ped.crossTarget) {
+            p.x = ped.crossTarget;
+            ped.crossing = false;
+            ped.turnCooldown = 1.2;
+          }
+        } else {
+          p.z += (ped.crossDir || 1) * cStep;
+          ped.vz = (ped.crossDir || 1) * ped.speed;
+          ped.vx = 0;
+          if ((ped.crossDir || 1) > 0 ? p.z >= ped.crossTarget : p.z <= ped.crossTarget) {
+            p.z = ped.crossTarget;
+            ped.crossing = false;
+            ped.turnCooldown = 1.2;
+          }
+        }
+        ped.root.rotation.y = Math.atan2(ped.vx, ped.vz);
+        ped.phase += dt * (2.2 + ped.speed * 0.9);
+        const cSwing = Math.sin(ped.phase);
+        ped.leftLeg.rotation.x = cSwing * 0.7;
+        ped.rightLeg.rotation.x = -cSwing * 0.7;
+        ped.leftArm.rotation.x = -cSwing * 0.6;
+        ped.rightArm.rotation.x = cSwing * 0.6;
+        ped.bodyPivot.position.y = Math.abs(Math.cos(ped.phase)) * 0.05;
+        continue;
+      }
+
       // ---- recycle far peds ----
       const dx = p.x - playerPos.x;
       const dz = p.z - playerPos.z;
@@ -2618,7 +2652,26 @@ _updatePedestrians(dt, playerPos) {
       const cornerEdge = endSC + alongSign * (halfRoad + 0.45);
       const atCorner = Math.abs(alongVal - cornerEdge) < 0.7;
 
-      if (atCorner && (ped.turnCooldown || 0) <= 0 && Math.random() < turnProb) {
+      let crossingLight = null;
+      let lightDist = Infinity;
+      if (Array.isArray(this.trafficLights)) {
+        for (const light of this.trafficLights) {
+          const ld = Math.hypot(light.x - endSC, light.z - crossSC);
+          if (ld < lightDist) { lightDist = ld; crossingLight = light; }
+        }
+      }
+      const crossTrafficStopped = crossingLight && lightDist < 8 &&
+        (axisNow === 'x' ? crossingLight.nsState === 'red' : crossingLight.ewState === 'red');
+
+      if (atCorner && (ped.turnCooldown || 0) <= 0 && crossTrafficStopped &&
+          Math.random() < (PED_CFG.crossProbability || 0.4)) {
+        // Wait at the curb until cross traffic is red, then use the marked crosswalk.
+        ped.lane = (Math.random() * (PED_CFG.sidewalkLaneCount || 2)) | 0;
+        ped.crossing = true;
+        ped.crossDir = -alongSign;
+        ped.crossTarget = endSC - alongSign * (sideBase + ped.lane * 0.6);
+        ped.turnCooldown = 2.5;
+      } else if (atCorner && (ped.turnCooldown || 0) <= 0 && Math.random() < turnProb) {
         ped.turnCooldown = 1.4;
         ped.lane = (Math.random() * (PED_CFG.sidewalkLaneCount || 2)) | 0;
         const laneOff = sideBase + ped.lane * 0.6;

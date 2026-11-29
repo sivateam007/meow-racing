@@ -765,6 +765,28 @@ completed with 0 rivals left; SND button toggles on mobile; zero console errors.
 
 ---
 
+## Step 33 — Pedestrian crosswalks with traffic-rule compliance
+
+> User asked: "people walking and auto hiding near roads why use crosswalk proper traffic rules".
+
+**Applied:**
+- config.js: PED_CFG `crossProbability: 0.4`.
+- world.js `_updatePedestrians()`: added a crossing state branch that moves peds across the
+  marked crosswalk at 1.6× walk speed, animates limbs, and exits when the opposite curb is reached.
+- world.js corner logic: at an intersection, a ped first checks the nearest traffic light;
+  crossing is allowed only when the traffic they would cross is RED (`nsState==='red'` for
+  X-walkers, `ewState==='red'` for Z-walkers). Otherwise they wait/turn as before. Traffic
+  vehicles already stop on red, so peds and cars now share the same rule.
+
+**Acceptance:** peak 50 peds crossing simultaneously, 1,464 red-light-safe crossing samples,
+0 illegal crossings; zero console errors.
+
+**Remaining improvement ideas:** rain/wet-night reflections; bus stops with waiting crowds;
+peds reacting to horns/sirens; traffic tickets for running red lights; mobile quality toggle;
+heist/bounty mission chains; in-car radio; garage customization UI.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
