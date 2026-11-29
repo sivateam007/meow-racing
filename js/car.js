@@ -18,6 +18,9 @@ export class Car {
     this.wheelSpin = 0;
     this.roll = 0;
     this.pitch = 0;
+    this.damage = 0;
+    this.damageMul = 1;
+    this.dentGroup = null;
 
     this.speedLevel = 1;
     this.maxSpeed = CAR_CFG.maxSpeed;
@@ -159,6 +162,7 @@ setVehicleType(typeKey) {
     while (this.chassis.children.length > 0) {
       this.chassis.remove(this.chassis.children[0]);
     }
+    this.dentGroup = null;
     this.wheels = [];
     this.frontPivots = [];
     this.rearWheelPositions = [];
@@ -573,6 +577,7 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
       this.chassis.add(wiper);
     }
 
+    this._applyDamageVisual();
   }
 
   setBodyColor(hex) {
@@ -590,6 +595,45 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
       );
     }
     this.bodyColor = hex;
+  }
+
+  addDamage(amount = 0) {
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    this.damage = clamp((this.damage || 0) + amount, 0, 100);
+    this._applyDamageVisual();
+  }
+
+  repairVehicle() {
+    this.damage = 0;
+    this._applyDamageVisual();
+  }
+
+  _applyDamageVisual() {
+    const t = (this.damage || 0) / 100;
+    this.damageMul = 1 - t * 0.28;
+    if (this.bodyMat) {
+      const base = new THREE.Color(this.bodyColor ?? COLORS.carBodyDefault);
+      base.lerp(new THREE.Color(0x3f3f46), t * 0.55);
+      this.bodyMat.color.copy(base);
+    }
+    if (!this.chassis) return;
+    if (!this.dentGroup || !this.dentGroup.parent) {
+      this.dentGroup = new THREE.Group();
+      this.chassis.add(this.dentGroup);
+    }
+    while (this.dentGroup.children.length > 0) this.dentGroup.remove(this.dentGroup.children[0]);
+    if (t <= 0.35) return;
+    const spec = (typeof VEHICLE_TYPES !== 'undefined' && VEHICLE_TYPES[this.vehicleType || this.typeKey]) || {};
+    const w = spec.w || 2;
+    const l = spec.l || 4.2;
+    const dentMat = new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.9, metalness: 0.35 });
+    const count = 1 + Math.floor(t * 3);
+    for (let i = 0; i < count; i++) {
+      const dent = new THREE.Mesh(new THREE.BoxGeometry(w * 0.28, 0.08, l * 0.18), dentMat);
+      dent.position.set((i % 2 ? 1 : -1) * w * 0.36, 0.75 + i * 0.16, (i - 1) * l * 0.2);
+      dent.rotation.z = i * 0.5;
+      this.dentGroup.add(dent);
+    }
   }
 
   setPart(name, on) {
@@ -684,7 +728,8 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
     const canBoost = nosKey && curNitro > 0;
     this.nitro = clamp(curNitro + (canBoost ? -26 : 10) * safeDt, 0, 100);
     this.boosting = canBoost && (gasKey || Math.abs(this.speed || 0) > 1);
-    const accelMul = this.boosting ? (gasKey ? 2.0 : 1.5) : 1;
+    const damageMul = this.damageMul || 1;
+    const accelMul = (this.boosting ? (gasKey ? 2.0 : 1.5) : 1) * damageMul;
     const limitMul = this.boosting ? 1.45 : 1;
 
     let steerDir = 0;
@@ -712,7 +757,7 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
     }
 
     this.drifting = false;
-    const maxFwd = this.maxSpeed * limitMul;
+    const maxFwd = this.maxSpeed * limitMul * damageMul;
     this.speed = clamp(this.speed, -CAR_CFG.reverseMaxSpeed, maxFwd);
 
     const reverseSign = this.speed < -0.25 ? -1 : 1;

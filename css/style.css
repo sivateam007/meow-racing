@@ -1522,3 +1522,4 @@ canvas,
 .foot-center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 9px; font-weight: 900; letter-spacing: .12em; color: rgba(254,215,170,.7); pointer-events: none; }
 .hud-bus-chip { border-color: rgba(96,165,250,.6); background: rgba(30,64,175,.35); }
 .garage-section-label { margin: 8px 0 4px; font-size: 10px; font-weight: 900; letter-spacing: .12em; color: #7dd3fc; }
+.hud-damage-chip { border-color: rgba(248,113,113,.6); background: rgba(127,29,29,.35); }

@@ -2628,6 +2628,29 @@ _respawnPedestrian(ped, playerPos, initial = false) {
           }
         }
       }
+      if (blocked && !redStop && !busWait) {
+        agent._blockedTime = (agent._blockedTime || 0) + dt;
+        agent._hornTimer = (agent._hornTimer || 0) + dt;
+        if (agent._hornTimer > 3 && typeof this.onHorn === 'function') {
+          this.onHorn(pos.x, pos.z);
+          agent._hornTimer = 0;
+        }
+        if (agent._blockedTime > 1.6 && !agent.turning && agent.typeKey !== 'bus') {
+          let base = this.streetCoords[0] || 0;
+          let bd = Infinity;
+          for (const s of this.streetCoords) {
+            const d = Math.abs(agent.laneCoord - s);
+            if (d < bd) { bd = d; base = s; }
+          }
+          const lim = WORLD_CFG.roadWidth * 0.5 - 1.4;
+          agent.laneCoord = clamp(agent.laneCoord + (Math.random() < 0.5 ? 1 : -1) * 1.7, base - lim, base + lim);
+          agent._blockedTime = 0;
+        }
+      } else {
+        agent._blockedTime = 0;
+        agent._hornTimer = 0;
+      }
+
       const targetSpeed = redStop || blocked || busWait ? 0 : agent.baseSpeed;
       agent.currentSpeed = lerp(agent.currentSpeed, targetSpeed, dt * 6);
 
@@ -2671,10 +2694,10 @@ _respawnPedestrian(ped, playerPos, initial = false) {
       const step = agent.currentSpeed * dt;
       if (agent.axis === 'z') {
         pos.z += agent.dir * step;
-        pos.x = lerp(pos.x, agent.laneCoord, dt * 5);
+        pos.x = lerp(pos.x, agent.laneCoord, Math.min(1, dt * 8));
       } else {
         pos.x += agent.dir * step;
-        pos.z = lerp(pos.z, agent.laneCoord, dt * 5);
+        pos.z = lerp(pos.z, agent.laneCoord, Math.min(1, dt * 8));
       }
 
       agent.group.rotation.y = agent.heading;

@@ -897,6 +897,24 @@ spawns enemies with reduced damage/cooldowns; zero console errors.
 
 ---
 
+## Step 39 — Damage/repairs, story & daily jobs, smarter traffic
+
+User picked vehicle damage + repairs, story + daily jobs, and smarter traffic AI.
+
+- **Damage:** `Car.addDamage()`, `repairVehicle()`, `_applyDamageVisual()` — body darkens,
+  dent meshes appear above 35% damage, speed/accel reduced up to 28%; HUD `DMG` chip shows
+  damage; crashes add 9 damage; garage `REPAIR - $200` button restores the car.
+- **Story/daily jobs:** `_checkLevelUp()` toasts level titles on distance/fare/XP level-ups;
+  three `daily:true` missions (Cruise/Fare/Drop Bonus) pay 1.5× and show `DAILY` in the HUD.
+- **Traffic:** blocked cars shift lanes to overtake after 1.6 s, snap back to lanes faster, and
+  honk (`world.onHorn`) after 3 s blocked, which also scatters nearby peds.
+
+**Acceptance:** 60 damage gave damageMul 0.832 / 2 dents / HUD visible, repair reset to 0;
+level-up toast `LEVEL UP! LV 3 - Block Runner`; daily cruise paid 5610→5880 with `DAILY` tag;
+traffic changed lane -112.6→-114.3 and horn fired when blocked; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

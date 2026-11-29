@@ -79,6 +79,10 @@ export class Game {
     this.car = new Car(this.scene);
     if (typeof this.car.setSpeedLevel === 'function') this.car.setSpeedLevel(this.speedLevel);
     this.world = new World(this.scene, this.sunLight);
+    this.world.onHorn = (x, z) => {
+      if (this.audio && typeof this.audio.horn === 'function') this.audio.horn();
+      if (typeof this.world.scatterPeds === 'function') this.world.scatterPeds(x, z, 10, 2.2);
+    };
     this.effects = new Effects(this.scene, this.camera, this.sunLight);
 
     this._bindEvents();
@@ -369,6 +373,28 @@ export class Game {
     });
 
 
+
+    const repairBtn = document.querySelector('[data-repair]');
+    if (repairBtn) {
+      repairBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const dmg = this.car && typeof this.car.damage === 'number' ? this.car.damage : 0;
+        if (dmg <= 0) {
+          if (typeof this._toast === 'function') this._toast('NO DAMAGE TO REPAIR', 1300);
+          return;
+        }
+        if ((this.coins || 0) < 200) {
+          if (typeof this._toast === 'function') this._toast('NEED $200 FOR REPAIRS', 1500);
+          return;
+        }
+        this.coins -= 200;
+        if (typeof this.car.repairVehicle === 'function') this.car.repairVehicle();
+        if (typeof CityStorage.save === 'function') CityStorage.save({ coins: this.coins });
+        if (typeof this._toast === 'function') this._toast('VEHICLE REPAIRED', 1400);
+        this._updateHud();
+      });
+    }
 
     document.querySelectorAll('[data-upgrade]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
@@ -1047,6 +1073,7 @@ export class Game {
   }
 
   _onCrash(worldPos) {
+    if (this.car && typeof this.car.addDamage === 'function') this.car.addDamage(9);
     this.health = (typeof this.health === 'number' ? this.health : SURVIVAL.maxHealth) - SURVIVAL.crashDamage;
     this._lastCrashTime = this.elapsedTime || 0;
     this.wanted = Math.min(SURVIVAL.wantedMax, (this.wanted || 0) + 1);
@@ -1231,6 +1258,7 @@ _toast(msg, ms = 1800) {
     if (farePaid > 0) {
       const p = CityStorage.addFare(farePaid);
       this.coins = p.coins;
+      this._checkLevelUp(this.level);
       this.level = p.level;
       this.faresCompleted = p.faresCompleted;
       if (typeof this._toast === 'function') {
@@ -2841,13 +2869,22 @@ _updateEnemies(dt = 0) {
     }
   }
 
+  _checkLevelUp(previous) {
+    const prev = typeof previous === 'number' ? previous : this.level;
+    if (!(this.level > prev)) return;
+    const titles = typeof LEVEL_TITLES !== 'undefined' ? LEVEL_TITLES : [];
+    const title = titles[Math.min(titles.length - 1, Math.max(0, this.level - 1))] || 'CITY DRIVER';
+    if (typeof this._toast === 'function') this._toast(`LEVEL UP! LV ${this.level} - ${title}`, 2600);
+  }
+
   _completeMission() {
     const mState = this.activeMission;
     if (!mState || !mState.def) return;
 
     const def = mState.def;
-    const reward = mState.isReplay ? Math.max(40, Math.round((def.reward || 100) * 0.45)) : (def.reward || 100);
-    const xpGain = mState.isReplay ? Math.max(15, Math.round((def.xp || 50) * 0.5)) : (def.xp || 50);
+    const dailyMul = def.daily ? 1.5 : 1;
+    const reward = Math.round((mState.isReplay ? Math.max(40, Math.round((def.reward || 100) * 0.45)) : (def.reward || 100)) * dailyMul);
+    const xpGain = Math.round((mState.isReplay ? Math.max(15, Math.round((def.xp || 50) * 0.5)) : (def.xp || 50)) * dailyMul);
 
     this._clearMissionMarker();
 
@@ -2858,6 +2895,7 @@ _updateEnemies(dt = 0) {
       if (typeof CityStorage.addXp === 'function') {
         const updated = CityStorage.addXp(xpGain);
         if (updated && typeof updated.level === 'number') {
+          this._checkLevelUp(this.level);
           this.level = updated.level;
         }
       }
@@ -2888,18 +2926,19 @@ _updateEnemies(dt = 0) {
     const cur = Math.min(mState.target, Math.floor(mState.progress || 0));
     const tgt = Math.floor(mState.target || 1);
     const timerPart = typeof mState.timeLeft === 'number' ? ` • ${Math.ceil(mState.timeLeft)}s` : '';
+    const dailyTag = def.daily ? 'DAILY ' : '';
 
     if (def.type === 'pizza') {
       const pp = this.car && typeof this.car.getPosition === 'function' ? this.car.getPosition() : null;
       return `PIZZA: ${this._pizzaText(pp) || 'GET READY'}`;
     }
     if (def.type === 'cruise') {
-      return `JOB: ${def.name.toUpperCase()} (${cur}/${tgt}m)${timerPart}`;
+      return `JOB: ${dailyTag}${def.name.toUpperCase()} (${cur}/${tgt}m)${timerPart}`;
     }
     if (def.type === 'survive') {
-      return `JOB: ${def.name.toUpperCase()} (${cur}/${tgt}s)${timerPart}`;
+      return `JOB: ${dailyTag}${def.name.toUpperCase()} (${cur}/${tgt}s)${timerPart}`;
     }
-    return `JOB: ${def.name.toUpperCase()} (${cur}/${tgt})${timerPart}`;
+    return `JOB: ${dailyTag}${def.name.toUpperCase()} (${cur}/${tgt})${timerPart}`;
   }
 
   _updateHud() {
@@ -3046,6 +3085,14 @@ _updateEnemies(dt = 0) {
       const maxFuel = (typeof FUEL !== 'undefined' && FUEL.max) || 100;
       const curFuel = typeof this.fuel === 'number' ? this.fuel : maxFuel;
       fuelEl.textContent = `${Math.ceil((curFuel / maxFuel) * 100)}%`;
+    }
+
+    const dmgEl = document.getElementById('hud-damage');
+    const dmgVal = document.getElementById('hud-damage-value');
+    if (dmgEl && dmgVal) {
+      const dmg = Math.round(this.car && typeof this.car.damage === 'number' ? this.car.damage : 0);
+      dmgEl.classList.toggle('hidden', dmg <= 0);
+      dmgVal.textContent = `${dmg}%`;
     }
 
     const taxiEl = document.getElementById('hud-taxi');
@@ -3353,6 +3400,7 @@ _updateMinimap() {
       this._lastCarPos = { x: carPos.x, z: carPos.z };
       if (this._distanceAccum >= 60) {
         const p = CityStorage.addDistance(this._distanceAccum);
+        this._checkLevelUp(this.level);
         this.level = p.level;
         this._distanceAccum = 0;
       }
