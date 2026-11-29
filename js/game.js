@@ -58,6 +58,7 @@ export class Game {
     this._ticketCooldown = 0;
     this._busLaneTimer = 0;
     this._parkTimer = 0;
+    this._playerHitCooldown = 0;
 
     this.keys = new Set();
     this.audio = new AudioManager();
@@ -2258,9 +2259,7 @@ _enterFoot() {
   this.flightMode = false;
   this.throttleLevel = 0;
   this.onFoot = true;
-  if (typeof this._spawnEnemies === 'function' && (!Array.isArray(this.enemies) || this.enemies.length === 0)) {
-    this._spawnEnemies(5);
-  }
+  this.enemies = [];
   if (typeof this._toast === 'function') this._toast('ON FOOT — USE GAS/REV/STEER & FIRE', 1500);
   if (typeof this._updateHud === 'function') this._updateHud();
 }
@@ -2525,7 +2524,9 @@ _updateEnemies(dt = 0) {
   const cfg = typeof ENEMIES !== 'undefined' ? ENEMIES : { health: 60, damage: 8, speed: 3.2, attackRange: 10, respawnSec: 20 };
 
   if (!Array.isArray(this.enemies) || this.enemies.length === 0) {
-    this._spawnEnemies(cfg.spawnCount || 5);
+    if (this.activeMission && this.activeMission.def && this.activeMission.def.type === 'combat') {
+      this._spawnEnemies(cfg.spawnCount || 2);
+    }
     return;
   }
 
@@ -2553,8 +2554,10 @@ _updateEnemies(dt = 0) {
       }
     }
 
-    if (dist <= (cfg.attackRange || 10) && en.attackCooldown <= 0) {
-      en.attackCooldown = 1.1;
+    this._playerHitCooldown = Math.max(0, (this._playerHitCooldown || 0) - safeDt);
+    if (dist <= (cfg.attackRange || 10) && en.attackCooldown <= 0 && (this._playerHitCooldown || 0) <= 0) {
+      en.attackCooldown = 2.2;
+      this._playerHitCooldown = 1.5;
       this.health = Math.max(0, (typeof this.health === 'number' ? this.health : 100) - (cfg.damage || 8));
       if (this.player) this.player.health = this.health;
       if (typeof SURVIVAL !== 'undefined') this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.03);
@@ -3259,7 +3262,9 @@ _updateMinimap() {
       ringColor = '#38bdf8';
     }
 
-    const carHeading = this.car && typeof this.car.getHeading === 'function' ? this.car.getHeading() : 0;
+    const carHeading = this.onFoot && this.player
+      ? (this.player.heading || 0)
+      : (this.car && typeof this.car.getHeading === 'function' ? this.car.getHeading() : 0);
     const playerX = toX(carPos.x || 0);
     const playerY = toY(carPos.z || 0);
 

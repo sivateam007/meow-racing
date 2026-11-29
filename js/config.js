@@ -495,10 +495,10 @@ export const WEAPONS = {
 
 export const ENEMIES = {
   health: 60,
-  damage: 8,
-  speed: 3.2,
-  attackRange: 10,
-  spawnCount: 5,
+  damage: 4,
+  speed: 2.6,
+  attackRange: 3.5,
+  spawnCount: 2,
   respawnSec: 20
 };
 

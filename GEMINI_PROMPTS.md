@@ -879,6 +879,24 @@ simulated gamepad axes/buttons produced correct `padInput`; zero console errors.
 
 ---
 
+## Step 38 — On-foot minimap heading and stop enemy swarm in free roam
+
+> User: "on foot the map is not working by walking on foot and many people comes to me and
+> reduce the health".
+
+- game.js `_updateMinimap()`: player arrow now uses `this.player.heading` when `onFoot`
+  (previously it always used the car heading, so the arrow did not turn while walking).
+- game.js `_enterFoot()`: no longer auto-spawns 5 enemies; free-roam on foot is peaceful.
+- game.js `_updateEnemies()`: only auto-spawns when a combat mission is active; added a global
+  `_playerHitCooldown` of 1.5 s so only one enemy can damage the player at a time; per-enemy
+  cooldown raised to 2.2 s.
+- config.js ENEMIES: damage 8→4, speed 3.2→2.6, attackRange 10→3.5, spawnCount 5→2.
+
+**Acceptance:** free-roam on foot kept 0 enemies and health 200 after 3 s; combat mission still
+spawns enemies with reduced damage/cooldowns; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
