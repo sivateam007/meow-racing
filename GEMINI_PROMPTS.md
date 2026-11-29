@@ -1215,6 +1215,25 @@ cooldown; store purchase cost 20000→15000, HUD showed `$20/wk`, one property m
 
 ---
 
+## Step 55 — Gang territories, combat upgrades and graphics polish
+
+User picked gang territories + combat/weapons upgrade and asked for graphics improvement.
+
+- **Territories:** 5 zones with ring markers; 3 turf missions (`tf1_downtown_turf`,
+  `tf2_harbour_turf`, `tf3_industrial_turf`) — clear rivals to claim a zone; owned zones pay
+  income each launch; rival-attack district event spawns a crew; HUD `TURF n/5`, minimap rings.
+- **Combat:** body armour $600 (+50, absorbs damage before health), reserve ammo + `R` reload
+  (1.2 s), `Z` aim-down-sights with 42° FOV and crosshair, ammo refill $200 in gun store; HUD
+  shows magazine/reserve/armour.
+- **Graphics:** 20 additive street-lamp light pools that brighten at night and two night-only
+  headlight beam cones on the player car.
+
+**Acceptance:** 5 territories, 20 glows, 2 beams; turf mission claimed Downtown and set owner
+`player`; armour purchase gave 50, reload refilled 3→12 with reserve 60→51, HUD showed
+`WEAPON: PISTOL • 12+51 • ARM 50`; aiming toggled crosshair; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

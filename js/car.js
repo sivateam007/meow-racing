@@ -600,6 +600,22 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
       this.chassis.add(wiper);
     }
 
+    // Night headlight beams (toggled by Game using the day/night phase).
+    this.headlightBeams = [];
+    if (typeof THREE !== 'undefined') {
+      for (const side of [-1, 1]) {
+        const beam = new THREE.Mesh(
+          new THREE.ConeGeometry(1.5, 18, 12, 1, true),
+          new THREE.MeshBasicMaterial({ color: 0xfef9c3, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide })
+        );
+        beam.rotation.x = Math.PI * 0.5;
+        beam.position.set(side * w * 0.34, wheelR + lowerH * 0.6, -l * 0.5 - 7);
+        beam.visible = false;
+        this.chassis.add(beam);
+        this.headlightBeams.push(beam);
+      }
+    }
+
     this._applyDamageVisual();
   }
 

@@ -476,6 +476,9 @@ export const MISSION_LIST = [
   { id: 'dr2_air_express', name: 'Air Express', type: 'drone', minLevel: 9, reward: 850, xp: 420, timeLimit: 110, description: 'Express drone delivery across the city.' },
   { id: 'hc1_first_heist', name: 'The Setup', type: 'heist_chain', minLevel: 5, reward: 900, xp: 420, timeLimit: 180, stages: 4, description: 'Plan, break in, escape and launder the score.' },
   { id: 'hc2_big_job', name: 'The Big Job', type: 'heist_chain', minLevel: 9, reward: 2200, xp: 1000, timeLimit: 220, stages: 4, description: 'A city-wide heist chain with maximum heat.' },
+  { id: 'tf1_downtown_turf', name: 'Downtown Turf', type: 'turf', territory: 'downtown', minLevel: 3, reward: 320, xp: 150, target: 4, description: 'Clear 4 rivals from Downtown and claim it.' },
+  { id: 'tf2_harbour_turf', name: 'Harbour Turf', type: 'turf', territory: 'harbour', minLevel: 5, reward: 480, xp: 230, target: 5, description: 'Take the Harbour docks from the rival crew.' },
+  { id: 'tf3_industrial_turf', name: 'Industrial Turf', type: 'turf', territory: 'industrial', minLevel: 8, reward: 760, xp: 380, target: 6, description: 'Claim the industrial yards in a turf war.' },
 ];
 
 export const LEVEL_TITLES = [
@@ -536,6 +539,14 @@ export const ACTS = [
   { id: 3, name: 'STREET JUSTICE', mission: 'w1_street_clear', reward: 200 },
   { id: 4, name: 'FULL THROTTLE', mission: 'r1_street_duel', reward: 300 },
   { id: 5, name: 'THE BIG SCORE', mission: 'h1_first_score', reward: 500 }
+];
+
+export const TERRITORIES = [
+  { id: 'downtown', name: 'DOWNTOWN', x: 0, z: 0, radius: 150, color: 0x22d3ee },
+  { id: 'harbour', name: 'HARBOUR', x: 0, z: 830, radius: 160, color: 0x38bdf8 },
+  { id: 'university', name: 'UNIVERSITY', x: -620, z: 120, radius: 150, color: 0xa855f7 },
+  { id: 'industrial', name: 'INDUSTRIAL', x: 800, z: 400, radius: 160, color: 0xf97316 },
+  { id: 'airport', name: 'AIRPORT', x: 380, z: -680, radius: 160, color: 0x4ade80 }
 ];
 
 export const STORY_NPCS = [

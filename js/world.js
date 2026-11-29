@@ -11,6 +11,7 @@ import {
   TRAIN,
   COLORS,
   STORY_NPCS,
+  TERRITORIES,
   clamp,
   lerp,
   randRange
@@ -425,6 +426,7 @@ const palettes = [
     this._buildDistricts();
     this._buildCityLife();
     this._buildPropertyMarkers();
+    this._buildTerritories();
     this._buildIsland();
     this._buildHarbour();
     this._buildCulDeSacs();
@@ -936,6 +938,22 @@ const palettes = [
     }
     this.marketZones.push({ x: mx, z: mz, radius: 30 });
 
+    // Street-lamp light pools that glow at night.
+    this.groundGlows = [];
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: 0xfde68a, transparent: true, opacity: 0, depthWrite: false,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+    });
+    for (let i = 0; i < 20; i++) {
+      const sx = S[(i * 2) % S.length];
+      const sz = S[(i * 3 + 1) % S.length];
+      const glow = new THREE.Mesh(new THREE.CircleGeometry(9, 20), glowMat.clone());
+      glow.rotation.x = -Math.PI * 0.5;
+      glow.position.set(sx, 0.09, sz);
+      this.scene.add(glow);
+      this.groundGlows.push(glow);
+    }
+
     const parade = new THREE.Group();
     for (let i = 0; i < 8; i++) {
       const p = new THREE.Mesh(
@@ -955,6 +973,12 @@ const palettes = [
     if (Array.isArray(this.shopSigns)) {
       for (const s of this.shopSigns) {
         if (s && s.material) s.material.emissiveIntensity = 0.25 + (1 - dayLight) * 0.9;
+      }
+    }
+    if (Array.isArray(this.groundGlows)) {
+      const glowOpacity = (1 - dayLight) * 0.16;
+      for (const g of this.groundGlows) {
+        if (g && g.material) g.material.opacity = glowOpacity;
       }
     }
     if (this.parade) {
@@ -1065,6 +1089,28 @@ const palettes = [
   setProperties(props = {}) {
     if (!Array.isArray(this.propertyMarkers)) return;
     for (const m of this.propertyMarkers) m.group.visible = (props[m.kind] || 0) > 0;
+  }
+
+  _buildTerritories() {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    this.territories = [];
+    for (const t of TERRITORIES) {
+      const mat = new THREE.MeshBasicMaterial({ color: t.color, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(t.radius - 4, t.radius, 40), mat);
+      ring.rotation.x = -Math.PI * 0.5;
+      ring.position.set(t.x, 0.12, t.z);
+      this.scene.add(ring);
+      this.territories.push({ ...t, ring, owner: 'neutral' });
+    }
+  }
+
+  setTerritories(owners = {}) {
+    if (!Array.isArray(this.territories)) return;
+    for (const t of this.territories) {
+      t.owner = owners[t.id] || 'neutral';
+      const color = t.owner === 'player' ? 0x22c55e : (t.owner === 'rival' ? 0xef4444 : t.color);
+      if (t.ring && t.ring.material) t.ring.material.color.setHex(color);
+    }
   }
 
   _buildIsland() {

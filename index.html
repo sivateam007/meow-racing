@@ -162,6 +162,10 @@
           <span class="chip-label">PROP</span>
           <span id="hud-property-value" class="chip-value">$0/wk</span>
         </div>
+        <div id="hud-territory" class="hud-chip hud-territory-chip">
+          <span class="chip-label">TURF</span>
+          <span id="hud-territory-value" class="chip-value">0/5</span>
+        </div>
       </div>
       <div class="hud-action-row">
         <button id="touch-taxi" class="touch-btn touch-action-btn" type="button" aria-label="Taxi Mode">TAXI</button>
@@ -261,6 +265,8 @@
   <button type="button" data-weapon="pistol">PISTOL — $300</button>
   <button type="button" data-weapon="smg">SMG — $900</button>
   <button type="button" data-weapon="rifle">RIFLE — $1800</button>
+  <button type="button" data-armor>BODY ARMOUR — $600</button>
+  <button type="button" data-ammo>AMMO REFILL — $200</button>
 </div>
 
 <div id="garage-panel" class="side-panel hidden">
@@ -345,6 +351,8 @@
       </div>
     </div>
   </div>
+
+  <div id="crosshair" class="crosshair hidden">+</div>
 
   <div id="dialogue-panel" class="overlay hidden">
     <div class="overlay-card">

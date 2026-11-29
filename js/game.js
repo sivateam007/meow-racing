@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import anime from 'animejs';
-import { WORLD_CFG, CAR_CFG, SPEED_LEVELS, FLIGHT, COLORS, INPUT, SURVIVAL, FUEL, PIZZA, TRAIN, TAXI, SHOP, VEHICLE_TYPES, MISSION_LIST, LEVEL_TITLES, WEAPONS, ENEMIES, ACTS, STORY_NPCS, clamp, lerp } from './config.js';
+import { WORLD_CFG, CAR_CFG, SPEED_LEVELS, FLIGHT, COLORS, INPUT, SURVIVAL, FUEL, PIZZA, TRAIN, TAXI, SHOP, VEHICLE_TYPES, MISSION_LIST, LEVEL_TITLES, WEAPONS, ENEMIES, ACTS, STORY_NPCS, TERRITORIES, clamp, lerp } from './config.js';
 import Car from './car.js';
 import World from './world.js';
 import Effects from './effects.js';
@@ -66,6 +66,11 @@ export class Game {
     this.catPhase = 0;
     this.catCooldown = 0;
     this.properties = this.profile.properties || { apartment: 0, store: 0, carpark: 0 };
+    this.territories = this.profile.territories || {};
+    this.armor = this.profile.armor || 0;
+    this.reserveAmmo = this.profile.reserveAmmo || { pistol: 60, smg: 180, rifle: 40 };
+    this._reloadTimer = 0;
+    this.aiming = false;
     this._playerHitCooldown = 0;
 
     this.keys = new Set();
@@ -97,6 +102,7 @@ export class Game {
     this.collectedPackages = new Set(Array.isArray(this.profile.packages) ? this.profile.packages : []);
     this.world.setCollectedPackages(this.collectedPackages);
     this.world.onCollectible = (i) => this._collectPackage(i);
+    if (typeof this.world.setTerritories === 'function') this.world.setTerritories(this.territories);
     this.effects = new Effects(this.scene, this.camera, this.sunLight);
 
     this._bindEvents();
@@ -257,6 +263,12 @@ export class Game {
         this._useMonorail();
       } else if (e.code === 'KeyC') {
         this._petCat();
+      } else if (e.code === 'KeyR') {
+        this._reload();
+      } else if (e.code === 'KeyZ') {
+        this.aiming = !this.aiming;
+        const cross = document.getElementById('crosshair');
+        if (cross) cross.classList.toggle('hidden', !this.aiming);
       }
     });
 
@@ -419,6 +431,35 @@ export class Game {
         if (typeof CityStorage.save === 'function') CityStorage.save({ coins: this.coins });
         if (typeof this._toast === 'function') this._toast('VEHICLE REPAIRED', 1400);
         this._updateHud();
+      });
+    }
+
+    const armorBtn = document.querySelector('[data-armor]');
+    if (armorBtn) {
+      armorBtn.addEventListener('click', () => {
+        if ((this.coins || 0) < 600 || this.armor >= 100) {
+          if (typeof this._toast === 'function') this._toast(this.armor >= 100 ? 'ARMOUR FULL' : 'NEED $600', 1400);
+          return;
+        }
+        this.coins -= 600;
+        this.armor = Math.min(100, this.armor + 50);
+        if (typeof CityStorage.save === 'function') CityStorage.save({ coins: this.coins, armor: this.armor });
+        if (typeof this._toast === 'function') this._toast(`BODY ARMOUR ${this.armor}/100`, 1600);
+      });
+    }
+    const ammoBtn = document.querySelector('[data-ammo]');
+    if (ammoBtn) {
+      ammoBtn.addEventListener('click', () => {
+        if ((this.coins || 0) < 200) {
+          if (typeof this._toast === 'function') this._toast('NEED $200', 1400);
+          return;
+        }
+        this.coins -= 200;
+        this.reserveAmmo.pistol += 60;
+        this.reserveAmmo.smg += 180;
+        this.reserveAmmo.rifle += 40;
+        if (typeof CityStorage.save === 'function') CityStorage.save({ coins: this.coins, reserveAmmo: this.reserveAmmo });
+        if (typeof this._toast === 'function') this._toast('RESERVE AMMO RESTOCKED', 1600);
       });
     }
 
@@ -976,6 +1017,15 @@ export class Game {
     const profile = CityStorage.get();
     this.coins = profile.coins || 0;
     this.properties = profile.properties || { apartment: 0, store: 0, carpark: 0 };
+    this.territories = profile.territories || {};
+    if (this.world && typeof this.world.setTerritories === 'function') this.world.setTerritories(this.territories);
+    const ownedZones = Object.values(this.territories).filter((v) => v === 'player').length;
+    const turfIncome = Math.floor(Math.max(0, Math.min((Date.now() - (profile.lastPlayed || Date.now())) / 1000, 8 * 3600)) / 60) * ownedZones * 8;
+    if (turfIncome > 0) {
+      this.coins += turfIncome;
+      CityStorage.save({ coins: this.coins });
+      if (typeof this._toast === 'function') this._toast(`TERRITORY INCOME +$${turfIncome}`, 2000);
+    }
     if (this.world && typeof this.world.setProperties === 'function') this.world.setProperties(this.properties);
     const propAway = Math.max(0, Math.min((Date.now() - (profile.lastPlayed || Date.now())) / 1000, 8 * 3600));
     const propRate = (this.properties.apartment || 0) * 12 + (this.properties.store || 0) * 20 + (this.properties.carpark || 0) * 15;
@@ -1238,6 +1288,11 @@ _onCrash(worldPos) {
         py + 1.4,
         pz + Math.cos(heading) * 4.0
       );
+      const targetFov = this.aiming ? 42 : 60;
+      if (Math.abs(this.camera.fov - targetFov) > 0.1) {
+        this.camera.fov = lerp(this.camera.fov, targetFov, Math.min(1, safeDt * 8));
+        if (typeof this.camera.updateProjectionMatrix === 'function') this.camera.updateProjectionMatrix();
+      }
       return;
     }
     if (!this.car) return;
@@ -2589,8 +2644,28 @@ _updateFoot(dt = 0, input = {}) {
 
 }
 
+  _reload() {
+    const wKey = this.weapon || 'fists';
+    if (wKey === 'fists' || this._reloadTimer > 0) return;
+    const cap = (typeof WEAPONS !== 'undefined' && WEAPONS[wKey] && WEAPONS[wKey].ammo) || 12;
+    const cur = typeof this.ammo[wKey] === 'number' ? this.ammo[wKey] : 0;
+    const reserve = typeof this.reserveAmmo[wKey] === 'number' ? this.reserveAmmo[wKey] : 0;
+    const take = Math.min(cap - cur, reserve);
+    if (take <= 0) {
+      if (typeof this._toast === 'function') this._toast('NO RESERVE AMMO', 1300);
+      return;
+    }
+    this.ammo[wKey] = cur + take;
+    this.reserveAmmo[wKey] = reserve - take;
+    this._reloadTimer = 1.2;
+    if (typeof CityStorage.save === 'function') CityStorage.save({ reserveAmmo: this.reserveAmmo });
+    if (typeof this._toast === 'function') this._toast('RELOADING...', 1200);
+    this._updateHud();
+  }
+
 _shoot() {
   if (!this.onFoot || this.state !== 'play' || this.paused) return;
+  if (this._reloadTimer > 0) return;
   if (typeof SURVIVAL !== 'undefined') {
     this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.04);
   }
@@ -2757,7 +2832,13 @@ _updateEnemies(dt = 0) {
     if (dist <= (cfg.attackRange || 10) && en.attackCooldown <= 0 && (this._playerHitCooldown || 0) <= 0) {
       en.attackCooldown = 2.2;
       this._playerHitCooldown = 1.5;
-      this.health = Math.max(0, (typeof this.health === 'number' ? this.health : 100) - (cfg.damage || 8));
+      let incoming = cfg.damage || 8;
+    if (this.armor > 0) {
+      const absorbed = Math.min(this.armor, incoming);
+      this.armor -= absorbed;
+      incoming -= absorbed;
+    }
+    this.health = Math.max(0, (typeof this.health === 'number' ? this.health : 100) - incoming);
       if (this.player) this.player.health = this.health;
       if (typeof SURVIVAL !== 'undefined') this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.03);
       if (typeof this._updateHud === 'function') this._updateHud();
@@ -2831,6 +2912,21 @@ _updateEnemies(dt = 0) {
         checkpointTarget: entry, marker, flyover: true
       };
       if (typeof this._toast === 'function') this._toast('FLYOVER: ENTER THE WEST RAMP', 2000);
+      this._updateHud();
+      return;
+    }
+    if (def.type === 'turf') {
+      if (!this.onFoot) this._enterFoot();
+      if (typeof this._spawnEnemies === 'function') this._spawnEnemies(def.target || 4);
+      this.activeMission = {
+        id: def.id, def, isReplay, progress: 0,
+        target: def.target || 4,
+        timeLeft: def.timeLimit || null,
+        combat: true, turf: true,
+        territory: def.territory || 'downtown',
+        baseKills: this.combatKills || 0
+      };
+      if (typeof this._toast === 'function') this._toast(`TURF WAR: ${def.name.toUpperCase()}`, 2000);
       this._updateHud();
       return;
     }
@@ -3217,6 +3313,14 @@ _updateEnemies(dt = 0) {
         mState.progress = 3;
         if (typeof this._toast === 'function') this._toast('FLYOVER COMPLETE', 1800);
       }
+    } else if (def.type === 'turf') {
+      mState.progress = Math.min(mState.target, (this.combatKills || 0) - (mState.baseKills || 0));
+      if (mState.progress >= mState.target) {
+        this.territories[mState.territory] = 'player';
+        if (typeof CityStorage.save === 'function') CityStorage.save({ territories: this.territories });
+        if (this.world && typeof this.world.setTerritories === 'function') this.world.setTerritories(this.territories);
+        if (typeof this._toast === 'function') this._toast('TERRITORY CLAIMED!', 2000);
+      }
     } else if (def.type === 'survive' || def.type === 'pursuit') {
       if (typeof this._lastCrashTime === 'number' && (this.elapsedTime || 0) - this._lastCrashTime < 0.25) {
         mState.progress = 0;
@@ -3480,7 +3584,8 @@ _updateEnemies(dt = 0) {
       { name: 'POLICE CONVOY', district: 'CENTRAL' },
       { name: 'PACKAGE DROP', district: 'HARBOUR' },
       { name: 'STREET RACE', district: 'FLYOVER' },
-      { name: 'SCHOOL RUN', district: 'UNIVERSITY' }
+      { name: 'SCHOOL RUN', district: 'UNIVERSITY' },
+      { name: 'RIVAL ATTACK', district: 'YOUR TURF' }
     ];
     const next = calendar[(this._eventIndex || 0) % calendar.length];
     const hudEvent = document.getElementById('hud-event-value');
@@ -3497,6 +3602,9 @@ _updateEnemies(dt = 0) {
       this._districtTarget = pt;
       this._districtMarker = this._createMissionRing(pt.x, pt.z, 0xa855f7);
       if (typeof this._toast === 'function') this._toast(`DISTRICT EVENT: ${next.name} (${next.district})`, 2000);
+    } else if (next.name === 'RIVAL ATTACK' && typeof this._spawnEnemies === 'function') {
+      this._spawnEnemies(4);
+      if (typeof this._toast === 'function') this._toast('DISTRICT EVENT: RIVAL CREW ATTACK!', 2200);
     } else {
       if (this.world && typeof this.world.scatterPeds === 'function') this.world.scatterPeds(p.x, p.z, 40, 1.4);
       if (typeof this._toast === 'function') this._toast(`DISTRICT EVENT: ${next.name} (${next.district})`, 2000);
@@ -3886,7 +3994,8 @@ _updateEnemies(dt = 0) {
     if (weaponEl) {
       const wk = this.weapon || 'fists';
       const am = wk === 'fists' ? '∞' : (typeof this.ammo?.[wk] === 'number' ? this.ammo[wk] : 0);
-      weaponEl.textContent = `WEAPON: ${wk.toUpperCase()} • ${am}`;
+      const res = wk === 'fists' ? '' : `+${typeof this.reserveAmmo?.[wk] === 'number' ? this.reserveAmmo[wk] : 0}`;
+      weaponEl.textContent = `WEAPON: ${wk.toUpperCase()} • ${am}${res} • ARM ${Math.floor(this.armor || 0)}`;
     }
 
     const pizzaHud = document.getElementById('pizza-hud');
@@ -3957,6 +4066,12 @@ _updateEnemies(dt = 0) {
       const pr = this.properties || {};
       const rate = (pr.apartment || 0) * 12 + (pr.store || 0) * 20 + (pr.carpark || 0) * 15;
       propVal.textContent = `$${rate}/wk`;
+    }
+
+    const turfVal = document.getElementById('hud-territory-value');
+    if (turfVal) {
+      const owned = Object.values(this.territories || {}).filter((v) => v === 'player').length;
+      turfVal.textContent = `${owned}/${(typeof TERRITORIES !== 'undefined' ? TERRITORIES.length : 5)}`;
     }
 
     const pkgVal = document.getElementById('hud-package-value');
@@ -4165,6 +4280,16 @@ _updateMinimap() {
       }
     }
 
+    if (this.world && Array.isArray(this.world.territories)) {
+      for (const t of this.world.territories) {
+        ctx.strokeStyle = t.owner === 'player' ? '#22c55e' : (t.owner === 'rival' ? '#ef4444' : '#64748b');
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(toX(t.x), toY(t.z), (t.radius / viewSpan) * w, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
     if (this.world && Array.isArray(this.world.districts)) {
       for (const d of this.world.districts) {
         ctx.fillStyle = '#f8fafc';
@@ -4282,6 +4407,7 @@ _updateMinimap() {
     const rawDt = (now - this.lastTime) / 1000;
     this.lastTime = now;
     const dt = clamp(rawDt, 0.001, 0.05);
+    if (this._reloadTimer > 0) this._reloadTimer = Math.max(0, this._reloadTimer - dt);
     this._fpsFrames += 1;
     this._fpsTimer += Math.min(rawDt, 0.5);
     if (this._fpsTimer >= 0.5) {
@@ -4470,6 +4596,14 @@ _updateMinimap() {
     }
     this._updateHud();
     this._updateMinimap();
+    const phaseNow = this.world && typeof this.world.lightPhase === 'number'
+      ? ((this.world.lightPhase % 1) + 1) % 1 : 0;
+    const dayLightNow = clamp(0.5 + 0.5 * Math.cos(phaseNow * Math.PI * 2), 0, 1);
+    if (this.car && Array.isArray(this.car.headlightBeams)) {
+      for (const beam of this.car.headlightBeams) {
+        if (beam) beam.visible = dayLightNow < 0.45 && !this.onFoot;
+      }
+    }
     if (this._bloomPass && this.world && typeof this.world.lightPhase === 'number') {
       const phase = ((this.world.lightPhase % 1) + 1) % 1;
       const dayLight = clamp(0.5 + 0.5 * Math.cos(phase * Math.PI * 2), 0, 1);
