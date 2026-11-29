@@ -2103,6 +2103,7 @@ const skinColors = [0xf1c27d, 0xe0ac69, 0x8d5524, 0xc68642, 0xffdbac];
     rightLeg.add(rLegMesh, rShoe);
     bodyPivot.add(rightLeg);
 
+      root.add(bodyPivot);
       this.pedGroup.add(root);
 
       const ped = {
@@ -2354,7 +2355,7 @@ const skinColors = [0xf1c27d, 0xe0ac69, 0x8d5524, 0xc68642, 0xffdbac];
       ped.rightLeg.rotation.x = -swing;
       ped.leftArm.rotation.x = -swing * 0.75;
       ped.rightArm.rotation.x = swing * 0.75;
-      ped.bodyPivot.position.y = WORLD_CFG.sidewalkHeight + 0.56 + Math.abs(Math.cos(ped.phase)) * 0.05;
+      ped.bodyPivot.position.y = Math.abs(Math.cos(ped.phase)) * 0.05;
     }
   }
 

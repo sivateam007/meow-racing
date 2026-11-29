@@ -61,7 +61,8 @@ export class Game {
       brake: false,
       nos: false,
       flyThrottle: false,
-      footSteer: 0
+      footSteer: 0,
+      footMove: 0
     };
 
     this._initScene();
@@ -211,6 +212,7 @@ export class Game {
       this.touchInput.nos = false;
       this.touchInput.flyThrottle = false;
       this.touchInput.footSteer = 0;
+      this.touchInput.footMove = 0;
     });
 
     const touchMap = [
@@ -457,18 +459,28 @@ export class Game {
       let activePointerId = null;
       const updateFootDial = (clientX, clientY) => {
         const rect = footDial.getBoundingClientRect();
-        const width = Math.max(1, rect.width);
-        const height = Math.max(1, rect.height);
-        const nx = clamp((clientX - rect.left) / width * 2 - 1, -1, 1);
-        const ny = clamp((clientY - rect.top) / height * 2 - 1, -1, 1);
-        this.touchInput.footSteer = nx;
+        const cx = rect.left + rect.width * 0.5;
+        const cy = rect.top + rect.height * 0.5;
+        const maxR = Math.max(24, rect.width * 0.42);
+        const dx = clientX - cx;
+        const dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        const clampedDist = Math.min(dist, maxR);
+        const angle = Math.atan2(dy, dx);
+        const kx = Math.cos(angle) * clampedDist;
+        const ky = Math.sin(angle) * clampedDist;
+        const nx = clamp(kx / maxR, -1, 1);
+        const ny = clamp(-ky / maxR, -1, 1);
+        this.touchInput.footSteer = Math.abs(nx) < 0.12 ? 0 : nx;
+        this.touchInput.footMove = Math.abs(ny) < 0.14 ? 0 : ny;
         if (footKnob) {
-          footKnob.style.transform = `translate(calc(-50% + ${nx * 40}%), calc(-50% + ${ny * 40}%))`;
+          footKnob.style.transform = `translate(calc(-50% + ${kx.toFixed(1)}px), calc(-50% + ${ky.toFixed(1)}px))`;
         }
       };
       const resetFootDial = () => {
         activePointerId = null;
         this.touchInput.footSteer = 0;
+        this.touchInput.footMove = 0;
         if (footKnob) footKnob.style.transform = 'translate(-50%, -50%)';
       };
       footDial.addEventListener('pointerdown', (e) => {
@@ -2010,7 +2022,8 @@ _updateFoot(dt = 0, input = {}) {
     : (typeof input.steer === 'number' && Math.abs(input.steer) > 0.02 ? -input.steer : 0);
   this.player.heading += clamp(steerVal, -1, 1) * 2.8 * safeDt;
 
-  const moveDir = (input.forward ? 1 : 0) - (input.backward ? 1 : 0);
+  const dialMove = (this.touchInput && typeof this.touchInput.footMove === 'number') ? this.touchInput.footMove : 0;
+  const moveDir = clamp(((input.forward ? 1 : 0) - (input.backward ? 1 : 0)) + dialMove, -1, 1);
   const walkSpeed = input.nos ? 11.5 : 6.2;
   const nextX = this.player.x + Math.sin(this.player.heading) * moveDir * walkSpeed * safeDt;
   const nextZ = this.player.z + Math.cos(this.player.heading) * moveDir * walkSpeed * safeDt;

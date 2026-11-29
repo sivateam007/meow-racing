@@ -140,10 +140,10 @@ export const TRAFFIC_CFG = {
 };
 
 export const PED_CFG = {
-  poolSize: 56,
-  spawnMinDist: 18,
-  spawnMaxDist: 95,
-  recycleDist: 120,
+  poolSize: 140,
+  spawnMinDist: 14,
+  spawnMaxDist: 130,
+  recycleDist: 170,
   walkSpeedMin: 1.6,
   walkSpeedMax: 2.9,
   avoidRadius: 5.2,

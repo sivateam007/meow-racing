@@ -613,6 +613,30 @@ dial steers on touch; dial hides when driving; zero console errors.
 
 ---
 
+## Step 26 — Foot dial moves the player, visible crowds with hands and legs (Gemini)
+
+> Ask Gemini: "Fix on-foot controls: the circular WALK dial only steers, the player never
+> moves. Make drag UP = forward and drag DOWN = backward while keeping GAS/REV as alternates.
+> Also make more people in the city with hands and legs - diagnose why current pedestrians
+> are not visible. Give a plan then labeled surgical patches."
+
+**Gemini's diagnosis and plan:**
+- Foot dial wrote only `touchInput.footSteer`; no `footMove` existed, so `_updateFoot` got `moveDir = 0`.
+- `world.js buildPedestrians()` never called `root.add(bodyPivot)`, so every pedestrian was an empty group.
+- `bodyPivot.position.y` also double-counted `WORLD_CFG.sidewalkHeight`, floating the meshes.
+
+**Applied patches:**
+- PATCH A1 — game.js: added `footMove: 0` to `touchInput` init and the window blur reset.
+- PATCH A2 — game.js: `updateFootDial()` now maps clamped 2D drag to `footSteer` (nx) and `footMove` (-ny, drag up = forward) with small deadzones; `resetFootDial()` clears both.
+- PATCH A3 — game.js: `_updateFoot()` combines GAS/REV with `footMove` and clamps to -1..1.
+- PATCH B1 — world.js: added `root.add(bodyPivot);` before `this.pedGroup.add(root);`.
+- PATCH B2 — world.js: `bodyPivot.position.y = Math.abs(Math.cos(ped.phase)) * 0.05;` only.
+- PATCH B3 — config.js: PED_CFG `poolSize: 140`, `spawnMinDist: 14`, `spawnMaxDist: 130`, `recycleDist: 170`; speeds unchanged.
+
+**Acceptance:** 140/140 pedestrian roots visible with 1,470 limb/body meshes; on-foot dial drag moved the player 3.41 units in 0.7 s (`footMove` 1, `footSteer` 0, both reset on release); zero console errors at `http://localhost:3000/`.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
