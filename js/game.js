@@ -55,9 +55,6 @@ export class Game {
     this._distanceAccum = 0;
     this.collisionCooldown = 0;
     this._pedHitCooldown = 0;
-    this._ticketCooldown = 0;
-    this._busLaneTimer = 0;
-    this._parkTimer = 0;
     this._playerHitCooldown = 0;
 
     this.keys = new Set();
@@ -1060,63 +1057,7 @@ export class Game {
     }
   }
 
-  _checkTrafficViolations(dt) {
-    if (this._ticketCooldown > 0) this._ticketCooldown = Math.max(0, this._ticketCooldown - dt);
-    if (this.onFoot || !this.world) return;
-    const pos = this.car.getPosition();
-    const speed = Math.abs(this.car.speed || 0);
-    const isBus = String(this.currentVehicle || '') === 'bus';
-
-    if (this._ticketCooldown <= 0 && speed >= 6 && Array.isArray(this.world.trafficLights)) {
-      const heading = this.car.heading || 0;
-      const alongZ = Math.abs(Math.cos(heading)) >= Math.abs(Math.sin(heading));
-      for (const light of this.world.trafficLights) {
-        const d = Math.hypot(pos.x - light.x, pos.z - light.z);
-        if (d > 6 || d < 1) continue;
-        const state = alongZ ? light.nsState : light.ewState;
-        if (state === 'red') {
-          this._ticketCooldown = 10;
-          this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.55);
-          this.coins = Math.max(0, (this.coins || 0) - 120);
-          if (typeof this._toast === 'function') this._toast('RED LIGHT TICKET - $120', 1900);
-          break;
-        }
-      }
-    }
-
-    let inBusLane = false;
-    if (!isBus && Array.isArray(this.world.busStops)) {
-      for (const stop of this.world.busStops) {
-        if (Math.abs(pos.x - stop.x) < 18 && Math.abs(pos.z - stop.z) < 1.4) { inBusLane = true; break; }
-      }
-    }
-    this._busLaneTimer = inBusLane ? (this._busLaneTimer || 0) + dt : 0;
-    if (this._busLaneTimer > 2.5 && this._ticketCooldown <= 0) {
-      this._busLaneTimer = 0;
-      this._ticketCooldown = 10;
-      this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.2);
-      this.coins = Math.max(0, (this.coins || 0) - 80);
-      if (typeof this._toast === 'function') this._toast('BUS LANE TICKET - $80', 1700);
-    }
-
-    let nearRoad = false;
-    if (Array.isArray(this.world.streetCoords)) {
-      for (const s of this.world.streetCoords) {
-        if (Math.abs(pos.x - s) < 7 || Math.abs(pos.z - s) < 7) { nearRoad = true; break; }
-      }
-    }
-    const parked = nearRoad && speed < 0.4 && !this.rideMode;
-    this._parkTimer = parked ? (this._parkTimer || 0) + dt : 0;
-    if (this._parkTimer > 8 && this._ticketCooldown <= 0) {
-      this._parkTimer = 0;
-      this._ticketCooldown = 10;
-      this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.15);
-      this.coins = Math.max(0, (this.coins || 0) - 50);
-      if (typeof this._toast === 'function') this._toast('ILLEGAL PARKING - $50', 1700);
-    }
-  }
-
-  _onCrash(worldPos) {
+_onCrash(worldPos) {
     if (this.car && typeof this.car.addDamage === 'function') this.car.addDamage(9);
     this.health = (typeof this.health === 'number' ? this.health : SURVIVAL.maxHealth) - SURVIVAL.crashDamage;
     this._lastCrashTime = this.elapsedTime || 0;
@@ -3711,7 +3652,6 @@ _updateMinimap() {
       this.car.update(dt, input);
       if (this.state === 'play') {
         this._resolveCollisions(dt);
-      this._checkTrafficViolations(dt);
       }
     }
 
