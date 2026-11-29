@@ -262,13 +262,14 @@ export class Game {
           this.car.setVehicleType(vType);
         }
         const isHeliChoice = vType === 'helicopter' || vType === 'army_helicopter' || vType === 'mini_chopper';
-        if (!isHeliChoice) {
+        {
           this.flightMode = false;
           this.flightAltitude = 0;
           this._flightVel = 0;
           this._flightYawRate = 0;
           if (this.car) {
-            this.car.rotors = [];
+            if (isHeliChoice && !Array.isArray(this.car.rotors)) this.car.rotors = [];
+            if (!isHeliChoice) this.car.rotors = [];
             if (this.car.chassis && this.car.chassis.position) {
               this.car.chassis.position.y = 0;
               this.car.chassis.rotation.x = 0;
@@ -1325,8 +1326,12 @@ _clearFlightMissionMarker() {
   _startFlightMission(def) {
     if (!def) return;
     this._clearFlightMissionMarker();
-    if (!this.flightMode && typeof this._toggleFlight === 'function') {
-      this._toggleFlight();
+    if (!this.flightMode) {
+      this.flightMode = true;
+      this.flightAltitude = 18;
+      if (this.car && this.car.chassis && this.car.chassis.position) {
+        this.car.chassis.position.y = 18;
+      }
     }
     const span = (typeof WORLD_CFG !== 'undefined' && WORLD_CFG.gridSpan) ? WORLD_CFG.gridSpan : 1100;
     const isDelivery = def.flightTask === 'delivery';
@@ -1469,17 +1474,23 @@ _clearFlightMissionMarker() {
     this.flightMode = !this.flightMode;
     const alt = (typeof FLIGHT !== 'undefined' && typeof FLIGHT.liftPerSec === 'number') ? FLIGHT.liftPerSec : 14;
     if (this.flightMode) {
-      this.flightAltitude = Math.max(2, this.flightAltitude || 2);
+      this.flightAltitude = 18;
+      this._flightVel = 0;
+      this._flightYawRate = 0;
       if (this.car && this.car.chassis && this.car.chassis.position) {
-        this.car.chassis.position.y = Math.max(this.car.chassis.position.y, this.flightAltitude);
+        this.car.chassis.position.y = this.flightAltitude;
       }
-      if (typeof this._toast === 'function') this._toast(`FLIGHT MODE ON (LIFT ${alt}/s)`, 1500);
+      if (typeof this._toast === 'function') this._toast('TAKEOFF - GAS FORWARD / REV BACK', 1800);
     } else {
       this.flightAltitude = 0;
+      this._flightVel = 0;
+      this._flightYawRate = 0;
       if (this.car && this.car.chassis && this.car.chassis.position) {
         this.car.chassis.position.y = 0;
+        this.car.chassis.rotation.x = 0;
+        this.car.chassis.rotation.z = 0;
       }
-      if (typeof this._toast === 'function') this._toast('FLIGHT MODE OFF', 1500);
+      if (typeof this._toast === 'function') this._toast('LANDED', 1500);
     }
     this._updateHud();
   }
@@ -1518,7 +1529,7 @@ _updateFlight(dt = 0, input = {}) {
       chassis.position.z += Math.cos(heading) * this._flightVel * safeDt;
     }
 
-    const liftDir = throttle;
+    const liftDir = 0;
 
     const liftRate = cfg.liftPerSec || 14;
     const maxAlt = cfg.maxAltitude || 120;
@@ -1550,11 +1561,15 @@ _updateFlight(dt = 0, input = {}) {
       const wx = groupPos ? groupPos.x : chassis.position.x;
       const wz = groupPos ? groupPos.z : chassis.position.z;
       const wy = chassis.position.y;
-      const desiredX = wx - Math.sin(heading) * 30;
-      const desiredY = Math.max(4, wy + 14);
-      const desiredZ = wz - Math.cos(heading) * 30;
-      this.camera.position.lerp(new THREE.Vector3(desiredX, desiredY, desiredZ), Math.min(1, safeDt * 12));
-      this.camera.lookAt(wx, wy + 1.8, wz);
+      const desiredX = wx - Math.sin(heading) * 18;
+      const desiredY = Math.max(3.5, wy + 7.5);
+      const desiredZ = wz - Math.cos(heading) * 18;
+      this.camera.position.lerp(new THREE.Vector3(desiredX, desiredY, desiredZ), Math.min(1, safeDt * 10));
+      this.camera.lookAt(
+        wx + Math.sin(heading) * 10,
+        wy + 2.2,
+        wz + Math.cos(heading) * 10
+      );
     }
   }
 
