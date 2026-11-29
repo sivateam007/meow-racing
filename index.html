@@ -149,6 +149,7 @@
         <button id="touch-ride" class="touch-btn touch-action-btn hidden" type="button" aria-label="Ride Public Transport">RIDE</button>
         <button id="touch-metro" class="touch-btn touch-action-btn hidden" type="button" aria-label="Use Metro">METRO</button>
         <button id="touch-enter" class="touch-btn touch-action-btn hidden" type="button" aria-label="Enter Shop">ENTER</button>
+        <button id="touch-talk" class="touch-btn touch-action-btn hidden" type="button" aria-label="Talk to NPC">TALK</button>
         <button id="touch-gun" class="touch-btn touch-action-btn hidden" type="button" aria-label="Gun Store">GUN</button>
         <button id="touch-garage" class="touch-btn touch-action-btn hidden" type="button" aria-label="Garage">GARAGE</button>
       </div>
@@ -309,6 +310,28 @@
       </div>
       <div class="overlay-actions" style="margin-top:16px;">
         <button type="button" class="primary-button" onclick="document.getElementById('settings-panel').classList.add('hidden')">DONE</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dialogue-panel" class="overlay hidden">
+    <div class="overlay-card">
+      <h2 id="dialogue-name" class="pause-title">NPC</h2>
+      <p id="dialogue-text" class="game-subtitle"></p>
+      <div class="overlay-actions">
+        <button id="dialogue-next" type="button" class="primary-button">NEXT</button>
+        <button id="dialogue-close" type="button" class="secondary-button">CLOSE</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="level-overlay" class="overlay hidden">
+    <div class="overlay-card">
+      <h2 class="pause-title">LEVEL UP</h2>
+      <div id="level-number" class="mission-level-label">LEVEL 2</div>
+      <p id="level-title" class="game-subtitle">CITY DRIVER</p>
+      <div class="overlay-actions">
+        <button id="level-continue" type="button" class="primary-button">CONTINUE</button>
       </div>
     </div>
   </div>

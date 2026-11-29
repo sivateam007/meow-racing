@@ -509,3 +509,19 @@ export const ENEMIES = {
 // { id: 'w1_street_clear', name: 'Street Clear', type: 'combat', target: 5, minLevel: 3, reward: 400, xp: 180, description: 'Defeat 5 hostile street targets.' },
 // { id: 'w2_gun_run', name: 'Gun Run', type: 'combat', target: 10, minLevel: 5, reward: 800, xp: 360, description: 'Defeat 10 hostile targets across the city.' },
 // { id: 'w3_city_war', name: 'City War', type: 'combat', target: 20, minLevel: 8, reward: 1600, xp: 700, description: 'Defeat 20 hostile targets in high-heat zones.' }
+
+
+export const ACTS = [
+  { id: 1, name: 'WELCOME TO MEOW CITY', mission: 'm1_first_cruise', reward: 0 },
+  { id: 2, name: 'EARN YOUR STRIPES', mission: 'm3_parcel_drop', reward: 100 },
+  { id: 3, name: 'STREET JUSTICE', mission: 'w1_street_clear', reward: 200 },
+  { id: 4, name: 'FULL THROTTLE', mission: 'r1_street_duel', reward: 300 },
+  { id: 5, name: 'THE BIG SCORE', mission: 'h1_first_score', reward: 500 }
+];
+
+export const STORY_NPCS = [
+  { name: 'MEERA', x: -29, z: -29, reward: 120, lines: ['Welcome to Meow City!', 'The roads are yours - stay sharp.', 'Take this for a good start.'] },
+  { name: 'ARJUN', x: 87, z: 29, reward: 160, lines: ['Nice wheels, friend.', 'The garage has parts for sale.', 'Drive safe out there.'] },
+  { name: 'PRIYA', x: -87, z: 87, reward: 180, lines: ['Have you seen the harbour?', 'Cargo ships dock down south.', 'A real city explorer checks it out.'] },
+  { name: 'INSPECTOR RAO', x: 29, z: -87, reward: 220, lines: ['Keep your hands clean.', 'Red lights and bus lanes cost money.', 'Respect the rules and stay free.'] }
+];

@@ -10,6 +10,7 @@ import {
   PIZZA,
   TRAIN,
   COLORS,
+  STORY_NPCS,
   clamp,
   lerp,
   randRange
@@ -416,6 +417,7 @@ const palettes = [
     this._buildMetro();
     this._buildRefinery();
     this._buildShopInteriors();
+    this._buildStoryNPCs();
     this._buildPizzaShops();
     this._buildStarkTower();
     this._addHelipads();
@@ -683,6 +685,35 @@ const palettes = [
     g.position.set(radius, 0, radius * 0.55);
     this.scene.add(g);
     this.refinery = { x: g.position.x, z: g.position.z };
+  }
+
+  _buildStoryNPCs() {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    this.storyNpcs = [];
+    const colors = [0x22d3ee, 0xf59e0b, 0xa855f7, 0xf43f5e];
+    for (let i = 0; i < STORY_NPCS.length; i++) {
+      const def = STORY_NPCS[i];
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(0.62, 0.85, 0.36),
+        new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.6 })
+      );
+      body.position.y = 1.05;
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.23, 10, 10),
+        new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.7 })
+      );
+      head.position.y = 1.68;
+      const marker = new THREE.Mesh(
+        new THREE.ConeGeometry(0.32, 0.7, 6),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+      );
+      marker.position.y = 2.5;
+      g.add(body, head, marker);
+      g.position.set(def.x, WORLD_CFG.sidewalkHeight, def.z);
+      this.scene.add(g);
+      this.storyNpcs.push({ name: def.name, x: def.x, z: def.z, reward: def.reward, lines: def.lines, index: 0, done: false, group: g, marker });
+    }
   }
 
   _buildShopInteriors() {
@@ -3302,6 +3333,12 @@ _updatePedestrians(dt, playerPos) {
     this._updateSpeech(safeDt);
     this._updateBillboards(safeDt);
     if (this.harbourCrane && this.harbourCrane.arm) this.harbourCrane.arm.rotation.y += safeDt * 0.3;
+    if (Array.isArray(this.storyNpcs)) {
+      for (const npc of this.storyNpcs) {
+        if (!npc || npc.done || !npc.marker) continue;
+        npc.marker.rotation.y += safeDt * 2;
+      }
+    }
     this._updateDayNight(safeDt);
     this._updatePolice(safeDt, playerPos, wantedLevel || 0, Boolean(onFoot));
 

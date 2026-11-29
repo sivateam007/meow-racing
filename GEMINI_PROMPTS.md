@@ -981,6 +981,24 @@ exit restored y=0; district event created a target; zero console errors.
 
 ---
 
+## Step 43 — Professional acts, mission ranks and NPC story dialogues
+
+User asked for "professional game levels mission" and NPC story dialogues.
+
+- **Acts:** config.js exports `ACTS` (5 chapters) and `STORY_NPCS` (4 named characters).
+  Starting the first mission of an act shows `ACT n: NAME` and the mission panel still gates by level.
+- **Mission ranks:** completion computes 1–3 stars from remaining time or vehicle damage, saves the
+  best rank in `CityStorage.missionRanks`, shows stars in the toast and in the JOB list.
+- **Level-up screen:** `_checkLevelUp()` now opens a proper `LEVEL UP` overlay with level title and
+  CONTINUE button (pauses until dismissed) instead of only a toast.
+- **NPC dialogues:** world.js builds 4 story NPCs with golden markers; `Y` key or contextual TALK
+  button opens a dialogue panel, NEXT advances lines, finishing pays a reward and hides the marker.
+
+**Acceptance:** 4 NPCs; talking to MEERA advanced 3 lines, paid 5620→5740 and marked done; level
+overlay shown + paused, CONTINUE resumed; mission completion toast `★★★ +390 +165XP`; zero errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

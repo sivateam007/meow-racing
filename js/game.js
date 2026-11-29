@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import anime from 'animejs';
-import { WORLD_CFG, CAR_CFG, SPEED_LEVELS, FLIGHT, COLORS, INPUT, SURVIVAL, FUEL, PIZZA, TRAIN, TAXI, SHOP, VEHICLE_TYPES, MISSION_LIST, LEVEL_TITLES, WEAPONS, ENEMIES, clamp, lerp } from './config.js';
+import { WORLD_CFG, CAR_CFG, SPEED_LEVELS, FLIGHT, COLORS, INPUT, SURVIVAL, FUEL, PIZZA, TRAIN, TAXI, SHOP, VEHICLE_TYPES, MISSION_LIST, LEVEL_TITLES, WEAPONS, ENEMIES, ACTS, STORY_NPCS, clamp, lerp } from './config.js';
 import Car from './car.js';
 import World from './world.js';
 import Effects from './effects.js';
@@ -239,6 +239,8 @@ export class Game {
       } else if (e.code === 'KeyI') {
         if (this._inShop) this._exitShop();
         else this._enterShop();
+      } else if (e.code === 'KeyY') {
+        this._talkNearestNpc();
       }
     });
 
@@ -489,6 +491,28 @@ export class Game {
         e.stopPropagation();
         if (this._inShop) this._exitShop();
         else this._enterShop();
+      });
+    }
+
+    const levelContinue = document.getElementById('level-continue');
+    if (levelContinue) {
+      levelContinue.addEventListener('click', () => {
+        const overlay = document.getElementById('level-overlay');
+        if (overlay) overlay.classList.add('hidden');
+        this.paused = false;
+      });
+    }
+
+    const talkBtn = document.getElementById('touch-talk');
+    if (talkBtn) talkBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this._talkNearestNpc(); });
+    const dialogueNext = document.getElementById('dialogue-next');
+    if (dialogueNext) dialogueNext.addEventListener('click', () => this._advanceDialogue());
+    const dialogueClose = document.getElementById('dialogue-close');
+    if (dialogueClose) {
+      dialogueClose.addEventListener('click', () => {
+        const panel = document.getElementById('dialogue-panel');
+        if (panel) panel.classList.add('hidden');
+        this._dialogueNpc = null;
       });
     }
 
@@ -1418,12 +1442,14 @@ _clearMissionMarker() {
       const unlocked = curLevel >= (m.minLevel || 1);
       const isDone = completedIds.includes(m.id);
       const payout = isDone ? Math.max(40, Math.round((m.reward || 100) * 0.45)) : (m.reward || 100);
+      const rank = (prof.missionRanks && prof.missionRanks[m.id]) || 0;
+      const rankStars = rank ? ` ${'★'.repeat(rank)}${'☆'.repeat(3 - rank)}` : '';
 
       const row = document.createElement('div');
       row.className = `mission-item${unlocked ? '' : ' locked'}`;
 
       const info = document.createElement('div');
-      info.innerHTML = `<strong>${m.name}</strong> <small>(LV ${m.minLevel || 1})</small><div>${m.description} +${payout} / +${m.xp || 50}XP</div>`;
+      info.innerHTML = `<strong>${m.name}${rankStars}</strong> <small>(LV ${m.minLevel || 1})</small><div>${m.description} +${payout} / +${m.xp || 50}XP</div>`;
 
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -2637,6 +2663,13 @@ _updateEnemies(dt = 0) {
 
     const prof = typeof CityStorage !== 'undefined' && CityStorage.get ? CityStorage.get() : (this.profile || {});
     const isReplay = Array.isArray(prof.missionsCompleted) && prof.missionsCompleted.includes(def.id);
+    if (typeof ACTS !== 'undefined') {
+      const act = ACTS.find((a) => a.mission === def.id);
+      const done = Array.isArray(prof.missionsCompleted) ? prof.missionsCompleted : [];
+      if (act && !done.includes(def.id) && typeof this._toast === 'function') {
+        this._toast(`ACT ${act.id}: ${act.name}`, 2600);
+      }
+    }
     const pPos = this.car && typeof this.car.getPosition === 'function' ? this.car.getPosition() : { x: 0, z: 0 };
 
     if (def.type === 'combat') {
@@ -2889,6 +2922,57 @@ _updateEnemies(dt = 0) {
     }
   }
 
+  _talkNearestNpc() {
+    const w = this.world;
+    if (!w || !Array.isArray(w.storyNpcs)) return;
+    const p = this.onFoot && this.player ? this.player : this.car.getPosition();
+    let near = null;
+    let best = 8;
+    for (const npc of w.storyNpcs) {
+      if (!npc || npc.done) continue;
+      const d = Math.hypot(npc.x - p.x, npc.z - p.z);
+      if (d < best) { best = d; near = npc; }
+    }
+    if (!near) {
+      if (typeof this._toast === 'function') this._toast('NO ONE TO TALK TO NEARBY', 1500);
+      return;
+    }
+    this._dialogueNpc = near;
+    near.index = 0;
+    const panel = document.getElementById('dialogue-panel');
+    const nameEl = document.getElementById('dialogue-name');
+    const textEl = document.getElementById('dialogue-text');
+    if (panel && nameEl && textEl) {
+      nameEl.textContent = near.name;
+      textEl.textContent = near.lines[0] || '';
+      panel.classList.remove('hidden');
+    }
+  }
+
+  _advanceDialogue() {
+    const npc = this._dialogueNpc;
+    if (!npc) return;
+    npc.index += 1;
+    const textEl = document.getElementById('dialogue-text');
+    if (npc.index < npc.lines.length) {
+      if (textEl) textEl.textContent = npc.lines[npc.index];
+      return;
+    }
+    npc.done = true;
+    if (npc.marker) npc.marker.visible = false;
+    const panel = document.getElementById('dialogue-panel');
+    if (panel) panel.classList.add('hidden');
+    this._dialogueNpc = null;
+    if (typeof CityStorage.addCoins === 'function') {
+      const prof = CityStorage.addCoins(npc.reward || 100);
+      if (prof && typeof prof.coins === 'number') this.coins = prof.coins;
+    } else {
+      this.coins = (this.coins || 0) + (npc.reward || 100);
+    }
+    if (typeof this._toast === 'function') this._toast(`STORY COMPLETE: ${npc.name} +$${npc.reward || 100}`, 2200);
+    this._updateHud();
+  }
+
   _useMetro() {
     const stations = this.world && this.world.metroStations;
     if (!Array.isArray(stations) || !stations.length) return;
@@ -3019,7 +3103,17 @@ _updateEnemies(dt = 0) {
     if (!(this.level > prev)) return;
     const titles = typeof LEVEL_TITLES !== 'undefined' ? LEVEL_TITLES : [];
     const title = titles[Math.min(titles.length - 1, Math.max(0, this.level - 1))] || 'CITY DRIVER';
-    if (typeof this._toast === 'function') this._toast(`LEVEL UP! LV ${this.level} - ${title}`, 2600);
+    const overlay = document.getElementById('level-overlay');
+    if (overlay) {
+      const num = document.getElementById('level-number');
+      const ttl = document.getElementById('level-title');
+      if (num) num.textContent = `LEVEL ${this.level}`;
+      if (ttl) ttl.textContent = title;
+      overlay.classList.remove('hidden');
+      this.paused = true;
+    } else if (typeof this._toast === 'function') {
+      this._toast(`LEVEL UP! LV ${this.level} - ${title}`, 2600);
+    }
   }
 
   _completeMission() {
@@ -3030,6 +3124,19 @@ _updateEnemies(dt = 0) {
     const dailyMul = def.daily ? 1.5 : 1;
     const reward = Math.round((mState.isReplay ? Math.max(40, Math.round((def.reward || 100) * 0.45)) : (def.reward || 100)) * dailyMul);
     const xpGain = Math.round((mState.isReplay ? Math.max(15, Math.round((def.xp || 50) * 0.5)) : (def.xp || 50)) * dailyMul);
+    let rank = 3;
+    if (typeof def.timeLimit === 'number' && typeof mState.timeLeft === 'number') {
+      const frac = mState.timeLeft / def.timeLimit;
+      rank = frac > 0.45 ? 3 : frac > 0.2 ? 2 : 1;
+    } else if (this.car && typeof this.car.damage === 'number') {
+      rank = this.car.damage < 20 ? 3 : this.car.damage < 50 ? 2 : 1;
+    }
+    if (typeof CityStorage.save === 'function') {
+      const profNow = CityStorage.get ? CityStorage.get() : {};
+      const ranks = { ...(profNow.missionRanks || {}) };
+      ranks[def.id] = Math.max(rank, Number(ranks[def.id]) || 0);
+      CityStorage.save({ missionRanks: ranks });
+    }
 
     this._clearMissionMarker();
 
@@ -3060,7 +3167,8 @@ _updateEnemies(dt = 0) {
     if (def.type === 'pursuit') this.wanted = 0;
     this.activeMission = null;
     if (typeof this._toast === 'function') {
-      this._toast(`MISSION COMPLETE +${reward} • +${xpGain}XP`, 2200);
+      const stars = '★'.repeat(rank) + '☆'.repeat(3 - rank);
+      this._toast(`MISSION COMPLETE ${stars} +${reward} • +${xpGain}XP`, 2200);
     }
   }
 
@@ -3150,6 +3258,15 @@ _updateEnemies(dt = 0) {
       }
       enterBtn2.classList.toggle('hidden', !showEnter);
       enterBtn2.textContent = this._inShop ? 'EXIT' : 'ENTER';
+    }
+    const talkBtn2 = document.getElementById('touch-talk');
+    if (talkBtn2 && this.world && Array.isArray(this.world.storyNpcs)) {
+      let showTalk = false;
+      for (const npc of this.world.storyNpcs) {
+        if (!npc || npc.done) continue;
+        if (Math.hypot(npc.x - hp.x, npc.z - hp.z) < 8) { showTalk = true; break; }
+      }
+      talkBtn2.classList.toggle('hidden', !showTalk);
     }
     if (typeof this._updateVehicleButtons === 'function') this._updateVehicleButtons();
     const nitroEl = document.getElementById('hud-nitro');
