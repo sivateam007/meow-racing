@@ -2712,6 +2712,18 @@ _updateEnemies(dt = 0) {
       this._updateHud();
       return;
     }
+    if (def.type === 'flyover_taxi') {
+      const pickup = { x: -560, z: 0 };
+      const marker = this._createMissionRing(pickup.x, pickup.z, 0xfacc15);
+      this.activeMission = {
+        id: def.id, def, isReplay, progress: 0, target: 2,
+        timeLeft: def.timeLimit || null,
+        checkpointTarget: pickup, marker, flyoverTaxi: true
+      };
+      if (typeof this._toast === 'function') this._toast('FLYOVER TAXI: PICK UP AT WEST RAMP', 2000);
+      this._updateHud();
+      return;
+    }
     if (def.type === 'rooftop') {
       const n = Math.max(2, def.checkpointCount || 3);
       const points = [];
@@ -2902,6 +2914,25 @@ _updateEnemies(dt = 0) {
         mState.progress += curFares - (mState.lastFareCount || 0);
         mState.lastFareCount = curFares;
         mState.lastFares = this.taxiEarnings || 0;
+      }
+    } else if (def.type === 'flyover_taxi') {
+      if (mState.marker) mState.marker.rotation.y += safeDt * 2.2;
+      const target = mState.checkpointTarget;
+      const carY = this.car && this.car.group ? this.car.group.position.y : 0;
+      if (target && carY < 2 && Math.hypot(px - target.x, pz - target.z) < 14) {
+        mState.progress += 1;
+        if (mState.marker && this.world && this.world.scene) this.world.scene.remove(mState.marker);
+        mState.marker = null;
+        if (mState.progress === 1) {
+          const drop = { x: 560, z: 0 };
+          mState.checkpointTarget = drop;
+          mState.marker = this._createMissionRing(drop.x, drop.z, 0x22c55e);
+          this.taxiEarnings = (this.taxiEarnings || 0) + 80;
+          if (typeof this._toast === 'function') this._toast('FARE PICKED UP +$80 - DROP AT EAST RAMP', 1900);
+        } else {
+          this.taxiEarnings = (this.taxiEarnings || 0) + 160;
+          if (typeof this._toast === 'function') this._toast('FARE DELIVERED +$160', 1900);
+        }
       }
     } else if (def.type === 'rooftop') {
       if (mState.marker) mState.marker.rotation.y += safeDt * 2.6;
@@ -3109,10 +3140,10 @@ _updateEnemies(dt = 0) {
     if (this.onFoot && this.player) {
       this.player.x = next.x;
       this.player.z = next.z;
-      this.player.y = 0;
-      if (this.player.mesh) this.player.mesh.position.set(next.x, 0, next.z);
+      this.player.y = next.y || 0;
+      if (this.player.mesh) this.player.mesh.position.set(next.x, this.player.y, next.z);
     } else {
-      this.car.group.position.set(next.x, 0, next.z);
+      this.car.group.position.set(next.x, next.y || 0, next.z);
       this.car.speed = 0;
     }
     if (typeof this._toast === 'function') this._toast(`METRO -> ${next.name} -$10`, 1800);
@@ -3314,6 +3345,9 @@ _updateEnemies(dt = 0) {
     const timerPart = typeof mState.timeLeft === 'number' ? ` • ${Math.ceil(mState.timeLeft)}s` : '';
     const dailyTag = def.daily ? 'DAILY ' : '';
 
+    if (def.type === 'flyover_taxi') {
+      return mState.progress === 0 ? `FLYOVER TAXI: PICK UP${timerPart}` : `FLYOVER TAXI: DROP OFF${timerPart}`;
+    }
     if (def.type === 'rooftop') {
       return `ROOFTOP ${Math.floor(mState.progress || 0)}/${mState.target} - STAY ABOVE${timerPart}`;
     }
@@ -3871,7 +3905,9 @@ _updateMinimap() {
     }
 
     const carPos = this.car.getPosition();
-    const activePos = this.onFoot && this.player ? { x: this.player.x, z: this.player.z } : carPos;
+    const activePos = this.onFoot && this.player
+      ? { x: this.player.x, z: this.player.z, y: this.player.y || 0 }
+      : carPos;
     this.world.emergencyActive = !this.onFoot && ['ambulance', 'fire_truck'].includes(String(this.currentVehicle || ''));
     this.world.emergencyPos = activePos;
     this.world.update(dt, activePos, this.wanted || 0, Boolean(this.onFoot));

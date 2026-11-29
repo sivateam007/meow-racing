@@ -1113,6 +1113,29 @@ zero console errors.
 
 ---
 
+## Step 50 — Layer-safe flyover, elevated police, sky metro and flyover taxi
+
+User asked to drive above AND below the flyover without being pulled up, prevent falls, add police
+chase above, proper signals/lights/pillars, a flyover taxi mission and a metro on the flyover.
+
+- **Layer fix:** `car._surfaceHeightAt(x,z,currentY)` only snaps to an elevated layer when the car
+  is within 3.2 units of it. Verified: under deck at (0,0) returns height 0; from y=9 returns 9,
+  and a car parked under the deck stayed at y=0.
+- **Fall prevention:** `_clampToElevated()` pushes the car back inside the deck width (limit 5.8)
+  when it drifts past the guardrails, with a distance guard so far-away ramps are ignored.
+- **Signals/lights:** 9 signals (4 ramps, 4 deck junctions, centre) and 52 lamp bulbs on both axes.
+- **Flyover police:** 3 police cars on the deck, visible only when wanted >= 2 and player y > 3;
+  they drive toward the player and use the existing siren audio.
+- **Sky metro:** `SKYDECK` station at (0,0,y=9) added to `metroStations`; `_useMetro()` now carries
+  the destination y so travel to/from the elevated platform works.
+- **Flyover taxi:** `ft1_flyover_fare`, `ft2_sky_cab` — pickup at west ramp, drop at east ramp,
+  with fare earnings and HUD text.
+
+**Acceptance:** below=0 / above=9 surface heights, edge clamp z=7.4→5.8, 3 police visible and
+moving toward player, SKYDECK station present, taxi mission progress 1→2 completed; zero errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

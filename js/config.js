@@ -468,6 +468,8 @@ export const MISSION_LIST = [
   { id: 'v2_sky_circuit', name: 'Sky Circuit', type: 'flyover', minLevel: 7, reward: 760, xp: 380, timeLimit: 120, description: 'Complete a full elevated circuit against the clock.' },
   { id: 't1_rooftop_sprint', name: 'Rooftop Sprint', type: 'rooftop', minLevel: 4, reward: 420, xp: 200, timeLimit: 95, checkpointCount: 3, description: 'Race across the upper deck checkpoints.' },
   { id: 't2_skyline_duel', name: 'Skyline Duel', type: 'rooftop', minLevel: 8, reward: 900, xp: 460, timeLimit: 120, checkpointCount: 4, description: 'High-altitude checkpoint duel above the city.' },
+  { id: 'ft1_flyover_fare', name: 'Flyover Fare', type: 'flyover_taxi', minLevel: 4, reward: 380, xp: 180, timeLimit: 100, description: 'Pick up at the west ramp and drop at the east ramp.' },
+  { id: 'ft2_sky_cab', name: 'Sky Cab', type: 'flyover_taxi', minLevel: 8, reward: 820, xp: 400, timeLimit: 120, description: 'Premium elevated fare across the whole flyover.' },
 ];
 
 export const LEVEL_TITLES = [

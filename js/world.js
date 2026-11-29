@@ -658,15 +658,20 @@ const palettes = [
     // Traffic signals at ramp entries and the upper junction.
     this.flyoverSignals = [];
     const signalSpots = [
-      { x: -565, z: 0 }, { x: 565, z: 0 }, { x: 0, z: -565 }, { x: 0, z: 565 }, { x: 0, z: 0 }
+      { x: -565, z: 0, y: 0 }, { x: 565, z: 0, y: 0 },
+      { x: 0, z: -565, y: 0 }, { x: 0, z: 565, y: 0 },
+      { x: -300, z: 0, y: 9 }, { x: 300, z: 0, y: 9 },
+      { x: 0, z: -300, y: 9 }, { x: 0, z: 300, y: 9 },
+      { x: 0, z: 0, y: 9 }
     ];
     for (const spot of signalSpots) {
+      const baseY = spot.y || 0;
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 5.6, 8), railMat);
-      pole.position.set(spot.x, (spot.x === 0 && spot.z === 0) ? 11.8 : 2.8, spot.z);
+      pole.position.set(spot.x, baseY + 2.8, spot.z);
       const red = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
       const green = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
-      red.position.set(spot.x, pole.position.y + 2.6, spot.z);
-      green.position.set(spot.x, pole.position.y + 2.0, spot.z);
+      red.position.set(spot.x, baseY + 5.4, spot.z);
+      green.position.set(spot.x, baseY + 4.8, spot.z);
       g.add(pole, red, green);
       this.flyoverSignals.push({ red, green, phase: Math.random() * 9 });
     }
@@ -685,14 +690,18 @@ const palettes = [
       g.add(booth, bar);
       this.tollBooths.push({ x: spot.x, z: spot.z });
     }
-    for (let p = -480; p <= 480; p += 120) {
+    for (let p = -480; p <= 480; p += 80) {
       for (const side of [-1, 1]) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 5, 8), lampMat);
-        post.position.set(p, 11.5, side * 7);
-        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), bulbMat.clone());
-        bulb.position.set(p, 14, side * 7);
-        g.add(post, bulb);
-        this.flyoverLights.push(bulb);
+        const postA = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 5, 8), lampMat);
+        postA.position.set(p, 11.5, side * 7);
+        const bulbA = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), bulbMat.clone());
+        bulbA.position.set(p, 14, side * 7);
+        const postB = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 5, 8), lampMat);
+        postB.position.set(side * 7, 11.5, p);
+        const bulbB = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), bulbMat.clone());
+        bulbB.position.set(side * 7, 14, p);
+        g.add(postA, bulbA, postB, bulbB);
+        this.flyoverLights.push(bulbA, bulbB);
       }
     }
 
@@ -705,6 +714,17 @@ const palettes = [
       car.position.set(-480 + i * 190, 9.2, i % 2 ? -3.4 : 3.4);
       g.add(car);
       this.flyoverTraffic.push({ group: car, axis: 'x', dir: i % 3 === 0 ? -1 : 1, pos: -480 + i * 190, lane: i % 2 ? -3.4 : 3.4, speed: 8 + i });
+    }
+
+    // Upper-deck police pursuit units (activated by wanted level + player altitude).
+    this.flyoverPolice = [];
+    for (let i = 0; i < 3; i++) {
+      const built = this._createVehicleMesh('police', 0x0f172a);
+      const car = built.group || built;
+      car.position.set(i === 0 ? -450 : 450, 9.2, (i - 1) * 4);
+      car.visible = false;
+      g.add(car);
+      this.flyoverPolice.push({ group: car, speed: 16 + i * 2 });
     }
     // Multi-storey parking decks with ramps
     for (let k = 0; k < 2; k++) {
@@ -774,6 +794,25 @@ const palettes = [
         a.group.rotation.y = a.axis === 'x'
           ? (a.dir > 0 ? -Math.PI * 0.5 : Math.PI * 0.5)
           : (a.dir > 0 ? Math.PI : 0);
+      }
+    }
+
+    const wanted = this.currentWanted || 0;
+    const playerY = this.playerY || 0;
+    const chase = wanted >= 2 && playerY > 3 && this.playerPos;
+    if (Array.isArray(this.flyoverPolice)) {
+      for (const cop of this.flyoverPolice) {
+        if (!cop || !cop.group) continue;
+        cop.group.visible = Boolean(chase);
+        if (!chase) continue;
+        const dx = this.playerPos.x - cop.group.position.x;
+        const dz = this.playerPos.z - cop.group.position.z;
+        const dist = Math.hypot(dx, dz) || 1;
+        const step = cop.speed * dt;
+        cop.group.position.x += (dx / dist) * step;
+        cop.group.position.z += (dz / dist) * step;
+        cop.group.position.y = 9.2;
+        cop.group.rotation.y = Math.atan2(-dx, -dz);
       }
     }
   }
@@ -1047,21 +1086,23 @@ const palettes = [
     if (!this.scene || typeof THREE === 'undefined') return;
     const S = this.streetCoords;
     const spots = [
-      { x: S[3], z: S[3], name: 'WESTGATE' },
-      { x: S[8], z: S[8], name: 'CENTRAL' },
-      { x: S[13], z: S[6], name: 'EASTMARKET' },
-      { x: S[17], z: S[16], name: 'NORTHPOINT' }
+      { x: S[3], z: S[3], y: 0, name: 'WESTGATE' },
+      { x: S[8], z: S[8], y: 0, name: 'CENTRAL' },
+      { x: S[13], z: S[6], y: 0, name: 'EASTMARKET' },
+      { x: S[17], z: S[16], y: 0, name: 'NORTHPOINT' },
+      { x: 0, z: 0, y: 9, name: 'SKYDECK' }
     ];
     const padMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.5, metalness: 0.4 });
     const postMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 });
     this.metroStations = [];
     for (const s of spots) {
+      const by = s.y || 0;
       const pad = new THREE.Mesh(new THREE.BoxGeometry(8, 0.3, 8), padMat);
-      pad.position.set(s.x, 0.18, s.z);
+      pad.position.set(s.x, by + 0.18, s.z);
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 3.4, 8), postMat);
-      post.position.set(s.x, 1.7, s.z);
+      post.position.set(s.x, by + 1.7, s.z);
       this.scene.add(pad, post);
-      this.metroStations.push({ x: s.x, z: s.z, name: s.name });
+      this.metroStations.push({ x: s.x, z: s.z, y: by, name: s.name });
     }
   }
 
@@ -3775,6 +3816,9 @@ _updatePedestrians(dt, playerPos) {
   update(dt, playerPos = { x: 0, z: 0 }, wantedLevel = 0, onFoot = false) {
     const safeDt = Math.min(dt, 0.05);
     this.time += safeDt;
+    this.playerPos = playerPos;
+    this.currentWanted = wantedLevel || 0;
+    this.playerY = playerPos.y || 0;
 
     this._updateTrafficLights(safeDt);
     this._updateTraffic(safeDt, playerPos);

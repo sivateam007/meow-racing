@@ -733,7 +733,7 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
     this.chassis.rotation.set(0, 0, 0);
   }
 
-  _surfaceHeightAt(x, z) {
+  _surfaceHeightAt(x, z, currentY = 0) {
     let best = 0;
     const surfaces = Array.isArray(this.elevatedSurfaces) ? this.elevatedSurfaces : [];
     for (const s of surfaces) {
@@ -747,9 +747,39 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
       const pz = s.az + dz * t;
       if (Math.hypot(x - px, z - pz) > (s.width || 14) * 0.5 + 1.5) continue;
       const y = (s.y0 || 0) + ((s.y1 || 0) - (s.y0 || 0)) * t;
+      // Only snap to a layer the car is already on or approaching. This keeps
+      // ground traffic under the deck instead of teleporting it up to y=9.
+      if (y > 1 && Math.abs(currentY - y) > 3.2) continue;
       if (y > best) best = y;
     }
     return best;
+  }
+
+  _clampToElevated(x, z, y) {
+    if (y <= 3) return null;
+    const surfaces = Array.isArray(this.elevatedSurfaces) ? this.elevatedSurfaces : [];
+    for (const s of surfaces) {
+      if (!s) continue;
+      const dx = s.bx - s.ax;
+      const dz = s.bz - s.az;
+      const len2 = dx * dx + dz * dz;
+      if (len2 < 0.001) continue;
+      const t = clamp(((x - s.ax) * dx + (z - s.az) * dz) / len2, 0, 1);
+      const px = s.ax + dx * t;
+      const pz = s.az + dz * t;
+      const sy = (s.y0 || 0) + ((s.y1 || 0) - (s.y0 || 0)) * t;
+      if (Math.abs(sy - y) > 1.5) continue;
+      const crossX = x - px;
+      const crossZ = z - pz;
+      const cross = Math.hypot(crossX, crossZ);
+      if (cross > (s.width || 14) * 0.5 + 6) continue;
+      const limit = (s.width || 14) * 0.5 - 1.2;
+      if (cross <= limit) return null;
+      const nx = crossX / (cross || 1);
+      const nz = crossZ / (cross || 1);
+      return { x: px + nx * limit, z: pz + nz * limit };
+    }
+    return null;
   }
 
   update(dt, input = {}) {
@@ -822,9 +852,18 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
 
     this.group.position.x += moveX;
     this.group.position.z += moveZ;
-    const groundY = this._surfaceHeightAt(this.group.position.x, this.group.position.z);
+    const groundY = this._surfaceHeightAt(this.group.position.x, this.group.position.z, this.group.position.y);
     this.group.position.y += (groundY - this.group.position.y) * Math.min(1, safeDt * 6);
     if (Math.abs(this.group.position.y - groundY) < 0.02) this.group.position.y = groundY;
+    if (this.group.position.y > 3) {
+      const clamped = this._clampToElevated(this.group.position.x, this.group.position.z, this.group.position.y);
+      if (clamped) {
+        this.group.position.x = clamped.x;
+        this.group.position.z = clamped.z;
+        this.speed *= 0.7;
+        this.lateralSpeed *= 0.3;
+      }
+    }
     this.group.rotation.y = this.heading;
 
     this.steerAngle = lerp(this.steerAngle, -steerDir * 0.48, safeDt * 12);
