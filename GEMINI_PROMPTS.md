@@ -1340,6 +1340,23 @@ drift); camera after heading π/2 sat exactly at expected (10.2, 0) behind the n
 
 ---
 
+## Step 62 — Helicopter nose alignment (no double rotation)
+
+User said the chopper should keep its front body facing forward like a car, and that turning left
+was shifting the body the wrong way.
+
+Root cause: `_updateFlight()` applied yaw to **both** `chassis.rotation.y` and `group.rotation.y`,
+so the visible nose rotated twice as far as the travel heading.
+
+- `car.heading` is now the single authoritative yaw; `chassis.rotation.y` stays 0 and only the group
+  rotates, matching `Car.update()` behaviour for cars.
+- Movement direction uses `car.heading`, so the nose and travel direction always agree.
+
+**Acceptance:** after left turn heading 2.76, group rotation 2.76, chassis 0; forward from that
+heading moved x −14.5 / z +43.8, exactly along the nose; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

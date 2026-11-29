@@ -2265,7 +2265,10 @@ _updateFlight(dt = 0, input = {}) {
       ? yawRaw
       : (typeof input.steer === 'number' && Math.abs(input.steer) > 0.02 ? -input.steer : 0);
     this._flightYawRate = lerp(this._flightYawRate || 0, steerAxis * 1.9, Math.min(1, safeDt * 10));
-    chassis.rotation.y += this._flightYawRate * safeDt;
+    // One authoritative heading (like the car). The chassis stays unrotated relative
+    // to the group so the nose never doubles its turn when steering left/right.
+    this.car.heading = (typeof this.car.heading === 'number' ? this.car.heading : 0) + this._flightYawRate * safeDt;
+    chassis.rotation.y = 0;
     const hasSteerInput = Math.abs(yawRaw) > 0 || (typeof input.steer === 'number' && Math.abs(input.steer) > 0.02);
     if (!hasSteerInput) {
       const yawDamp = (typeof FLIGHT !== 'undefined' && typeof FLIGHT.yawDamp === 'number') ? FLIGHT.yawDamp : 8.5;
@@ -2276,16 +2279,12 @@ _updateFlight(dt = 0, input = {}) {
     if (!this.flightMode) {
       chassis.rotation.x = lerp(chassis.rotation.x || 0, 0, Math.min(1, safeDt * 10));
     }
-    if (typeof this.car.heading === 'number') {
-      this.car.heading = chassis.rotation.y;
-    }
-
     const throttle = (input.forward ? 1 : 0) - (input.backward ? 1 : 0);
     const boostMul = input.nos ? 1.55 : 1.0;
     const targetSpeed = throttle * (cfg.forwardSpeed || 34) * boostMul;
     this._flightVel = lerp(this._flightVel || 0, targetSpeed, Math.min(1, safeDt * 5.2));
 
-    const heading = chassis.rotation.y || 0;
+    const heading = this.car.heading || 0;
     const groupPos = this.car.group && this.car.group.position ? this.car.group.position : null;
     if (groupPos) {
       groupPos.x -= Math.sin(heading) * this._flightVel * safeDt;
