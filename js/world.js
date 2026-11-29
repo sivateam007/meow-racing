@@ -583,24 +583,103 @@ const palettes = [
       { ax: 0, az: 500, bx: 0, bz: 560, width: 14, y0: 9, y1: 0, axis: 'z' },
       { ax: 0, az: -840, bx: 0, bz: -900, width: 14, y0: 0, y1: 0, axis: 'z' }
     ];
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.7 });
+    const dashMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const dashGeo = new THREE.BoxGeometry(3, 0.06, 0.35);
+
+    // Properly sloped ramps with guardrails on both sides.
     for (const s of this.elevatedSurfaces) {
       if (s.y0 === s.y1) continue;
-      const len = Math.hypot(s.bx - s.ax, s.bz - s.az);
-      const ramp = new THREE.Mesh(new THREE.BoxGeometry(s.axis === 'z' ? 14 : len, 0.6, s.axis === 'z' ? len : 14), roadMat);
-      ramp.position.set((s.ax + s.bx) * 0.5, 4.6, (s.az + s.bz) * 0.5);
-      ramp.rotation.x = s.axis === 'z' ? (s.y1 > s.y0 ? -0.15 : 0.15) : 0;
-      ramp.rotation.z = s.axis === 'x' ? (s.y1 > s.y0 ? 0.15 : -0.15) : 0;
+      const groundLen = Math.hypot(s.bx - s.ax, s.bz - s.az);
+      const rise = (s.y1 || 0) - (s.y0 || 0);
+      const slopeLen = Math.hypot(groundLen, rise);
+      const angle = Math.atan2(Math.abs(rise), groundLen);
+      const isX = s.axis === 'x';
+      const midX = (s.ax + s.bx) * 0.5;
+      const midZ = (s.az + s.bz) * 0.5;
+      const midY = ((s.y0 || 0) + (s.y1 || 0)) * 0.5;
+      const ramp = new THREE.Mesh(new THREE.BoxGeometry(isX ? slopeLen : 14, 0.5, isX ? 14 : slopeLen), roadMat);
+      ramp.position.set(midX, midY, midZ);
+      ramp.rotation.z = isX ? (rise > 0 ? angle : -angle) : 0;
+      ramp.rotation.x = isX ? 0 : (rise > 0 ? -angle : angle);
       g.add(ramp);
+      for (const side of [-1, 1]) {
+        const rail = new THREE.Mesh(
+          new THREE.BoxGeometry(isX ? slopeLen : 0.4, 1.1, isX ? 0.4 : slopeLen), railMat
+        );
+        rail.position.set(midX + (isX ? 0 : side * 7), midY + 0.8, midZ + (isX ? side * 7 : 0));
+        rail.rotation.copy(ramp.rotation);
+        g.add(rail);
+      }
+      for (let d = 0.12; d < 0.9; d += 0.18) {
+        const dash = new THREE.Mesh(dashGeo, dashMat);
+        dash.position.set(s.ax + (s.bx - s.ax) * d, midY + rise * (d - 0.5) + 0.32, s.az + (s.bz - s.az) * d);
+        dash.rotation.y = isX ? 0 : Math.PI * 0.5;
+        g.add(dash);
+      }
+    }
+
+    // Ground approach roads into each ramp, plus decks with barriers, pillars and lane dashes.
+    const approaches = [
+      { x: -570, z: 0, w: 20, d: 14 },
+      { x: 570, z: 0, w: 20, d: 14 },
+      { x: 0, z: -570, w: 14, d: 20 },
+      { x: 0, z: 570, w: 14, d: 20 }
+    ];
+    for (const a of approaches) {
+      const road = new THREE.Mesh(new THREE.BoxGeometry(a.w, 0.2, a.d), roadMat);
+      road.position.set(a.x, 0.06, a.z);
+      g.add(road);
     }
     for (let axis = 0; axis < 2; axis++) {
       const deck = new THREE.Mesh(new THREE.BoxGeometry(axis === 0 ? span : 14, 0.7, axis === 0 ? 14 : span), roadMat);
       deck.position.set(0, 9, 0);
       g.add(deck);
+      for (const side of [-1, 1]) {
+        const rail = new THREE.Mesh(
+          new THREE.BoxGeometry(axis === 0 ? span : 0.4, 1.1, axis === 0 ? 0.4 : span), railMat
+        );
+        rail.position.set(axis === 0 ? 0 : side * 7, 9.7, axis === 0 ? side * 7 : 0);
+        g.add(rail);
+      }
+      for (let p = -span * 0.45; p <= span * 0.45; p += 24) {
+        const dash = new THREE.Mesh(dashGeo, dashMat);
+        dash.position.set(axis === 0 ? p : 0, 9.4, axis === 0 ? 0 : p);
+        dash.rotation.y = axis === 0 ? 0 : Math.PI * 0.5;
+        g.add(dash);
+      }
       for (let p = -span * 0.45; p <= span * 0.45; p += 90) {
         const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.2, 9, 10), pillarMat);
         pillar.position.set(axis === 0 ? p : 0, 4.5, axis === 0 ? 0 : p);
         g.add(pillar);
       }
+    }
+
+    // Traffic signals at ramp entries and the upper junction.
+    this.flyoverSignals = [];
+    const signalSpots = [
+      { x: -565, z: 0 }, { x: 565, z: 0 }, { x: 0, z: -565 }, { x: 0, z: 565 }, { x: 0, z: 0 }
+    ];
+    for (const spot of signalSpots) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 5.6, 8), railMat);
+      pole.position.set(spot.x, (spot.x === 0 && spot.z === 0) ? 11.8 : 2.8, spot.z);
+      const red = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      const green = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+      red.position.set(spot.x, pole.position.y + 2.6, spot.z);
+      green.position.set(spot.x, pole.position.y + 2.0, spot.z);
+      g.add(pole, red, green);
+      this.flyoverSignals.push({ red, green, phase: Math.random() * 9 });
+    }
+
+    // Dedicated traffic driving on the upper deck.
+    this.flyoverTraffic = [];
+    const types = ['sedan', 'coupe', 'sports', 'auto_rickshaw', 'tempo_truck', 'supercar'];
+    for (let i = 0; i < 6; i++) {
+      const built = this._createVehicleMesh(types[i % types.length], [0x3b82f6, 0xdc2626, 0xfacc15, 0x22c55e, 0xf8fafc, 0xa855f7][i]);
+      const car = built.group || built;
+      car.position.set(-480 + i * 190, 9.2, i % 2 ? -3.4 : 3.4);
+      g.add(car);
+      this.flyoverTraffic.push({ group: car, axis: 'x', dir: i % 3 === 0 ? -1 : 1, pos: -480 + i * 190, lane: i % 2 ? -3.4 : 3.4, speed: 8 + i });
     }
     // Multi-storey parking decks with ramps
     for (let k = 0; k < 2; k++) {
@@ -640,6 +719,35 @@ const palettes = [
     }
     this.scene.add(g);
     this.verticalCity = { flyoverY: 9, parking: [{ x: 150, z: -150 }, { x: -150, z: 150 }] };
+  }
+
+  _updateFlyover(dt) {
+    if (Array.isArray(this.flyoverSignals)) {
+      for (const sig of this.flyoverSignals) {
+        sig.phase = (sig.phase + dt) % 9;
+        const green = sig.phase < 5;
+        sig.red.visible = !green;
+        sig.green.visible = green;
+      }
+    }
+    if (Array.isArray(this.flyoverTraffic)) {
+      for (const a of this.flyoverTraffic) {
+        let speed = a.speed;
+        for (const sig of (this.flyoverSignals || [])) {
+          if (!sig.green.visible) {
+            const d = a.axis === 'x' ? Math.abs(a.pos - sig.red.position.x) : Math.abs(a.pos - sig.red.position.z);
+            if (d < 18) { speed = 0; break; }
+          }
+        }
+        a.pos += a.dir * speed * dt;
+        if (a.pos > 500) a.pos = -500;
+        if (a.pos < -500) a.pos = 500;
+        a.group.position.set(a.axis === 'x' ? a.pos : a.lane, 9.2, a.axis === 'x' ? a.lane : a.pos);
+        a.group.rotation.y = a.axis === 'x'
+          ? (a.dir > 0 ? -Math.PI * 0.5 : Math.PI * 0.5)
+          : (a.dir > 0 ? Math.PI : 0);
+      }
+    }
   }
 
   _buildDistricts() {
@@ -828,6 +936,18 @@ const palettes = [
     const bridge = new THREE.Mesh(new THREE.BoxGeometry(14, 0.5, 120), roadMat);
     bridge.position.set(0, 0.02, -880);
     g.add(bridge);
+    const bridgeRail = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.35 });
+    for (const side of [-1, 1]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.1, 120), bridgeRail);
+      rail.position.set(side * 7, 0.7, -880);
+      g.add(rail);
+    }
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    for (let z = -930; z <= -830; z += 18) {
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.06, 4), lineMat);
+      dash.position.set(0, 0.32, z);
+      g.add(dash);
+    }
     for (let i = 0; i < 18; i++) {
       const h = 7 + (i % 4) * 4;
       const b = new THREE.Mesh(new THREE.BoxGeometry(16, h, 14), wallMat);
@@ -3623,6 +3743,7 @@ _updatePedestrians(dt, playerPos) {
     this.updateCollectibles(safeDt, playerPos);
     this._updateSpeech(safeDt);
     this._updateBillboards(safeDt);
+    this._updateFlyover(safeDt);
     const dayLightNow = 0.5 + 0.5 * Math.cos((this.time / WORLD_CFG.dayCycleDurationSec) * Math.PI * 2);
     this._updateCityLife(safeDt, dayLightNow);
     this._updateRain(safeDt, playerPos);

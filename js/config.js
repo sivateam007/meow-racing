@@ -464,6 +464,8 @@ export const MISSION_LIST = [
   { id: 'e2_city_rescue', name: 'City Rescue', type: 'ambulance', minLevel: 6, reward: 620, xp: 300, timeLimit: 130, work: 6, description: 'A bigger emergency - reach and treat the patient.' },
   { id: 'e3_fire_call', name: 'Fire Call', type: 'fire', minLevel: 3, reward: 340, xp: 160, timeLimit: 110, work: 6, description: 'Drive the fire truck to the blaze and extinguish it.' },
   { id: 'e4_blaze_control', name: 'Blaze Control', type: 'fire', minLevel: 8, reward: 780, xp: 380, timeLimit: 150, work: 9, description: 'Hold position at a major fire until it is out.' },
+  { id: 'v1_flyover_run', name: 'Flyover Run', type: 'flyover', minLevel: 3, reward: 360, xp: 170, timeLimit: 90, description: 'Climb the ramp, cross the upper deck and descend safely.' },
+  { id: 'v2_sky_circuit', name: 'Sky Circuit', type: 'flyover', minLevel: 7, reward: 760, xp: 380, timeLimit: 120, description: 'Complete a full elevated circuit against the clock.' },
 ];
 
 export const LEVEL_TITLES = [

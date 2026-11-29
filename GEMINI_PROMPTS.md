@@ -1074,6 +1074,26 @@ with opacity 0.06 after 0.5 s; low quality gave pixelRatio 1, shadows off, 54 pe
 
 ---
 
+## Step 48 — Professional flyover: slopes, barriers, signals, traffic and missions
+
+User asked for a proper professional flyover/bridge with travel above and below, safe slopes,
+side barriers, traffic signals and a flyover mission.
+
+- world.js `_buildVerticalCity()`: ramps now use a computed slope angle
+  `atan2(|rise|, groundLen)` with full-length sloped meshes, lane dashes and guardrails on both
+  sides; decks have guardrails, pillars and dashed centre lines; 4 ground approach roads lead into
+  the ramps so the route is continuous.
+- 5 traffic signals (4 ramp entries + upper junction) with alternating red/green bulbs;
+  6 dedicated flyover traffic vehicles driving the upper deck at y=9.2 and stopping at red signals.
+- Island bridge gained side rails and dashed centre markings.
+- game.js `_updateMissions()` handles new `flyover` missions: enter west ramp → reach upper deck
+  (requires car y > 6) → descend east ramp; config adds `v1_flyover_run`, `v2_sky_circuit`.
+
+**Acceptance:** 5 signals, 6 upper-deck vehicles at y=9.2, signal bulbs cycling; flyover mission
+progress advanced 1 → 2 → 3 and completed; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

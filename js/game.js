@@ -2699,6 +2699,18 @@ _updateEnemies(dt = 0) {
       this._updateHud();
       return;
     }
+    if (def.type === 'flyover') {
+      const entry = { x: -560, z: 0 };
+      const marker = this._createMissionRing(entry.x, entry.z, 0x22d3ee);
+      this.activeMission = {
+        id: def.id, def, isReplay, progress: 0, target: 3,
+        timeLeft: def.timeLimit || null,
+        checkpointTarget: entry, marker, flyover: true
+      };
+      if (typeof this._toast === 'function') this._toast('FLYOVER: ENTER THE WEST RAMP', 2000);
+      this._updateHud();
+      return;
+    }
     if (def.type === 'ambulance' || def.type === 'fire') {
       const need = def.type === 'ambulance' ? 'ambulance' : 'fire_truck';
       if (typeof VEHICLE_TYPES !== 'undefined' && VEHICLE_TYPES[need] && this.car && typeof this.car.setVehicleType === 'function') {
@@ -2875,6 +2887,28 @@ _updateEnemies(dt = 0) {
         mState.progress += curFares - (mState.lastFareCount || 0);
         mState.lastFareCount = curFares;
         mState.lastFares = this.taxiEarnings || 0;
+      }
+    } else if (def.type === 'flyover') {
+      if (mState.marker) mState.marker.rotation.y += safeDt * 2.4;
+      const target = mState.checkpointTarget;
+      const d = target ? Math.hypot(px - target.x, pz - target.z) : Infinity;
+      const carY = this.car && this.car.group ? this.car.group.position.y : 0;
+      const moveMarker = (pt, color) => {
+        if (mState.marker && this.world && this.world.scene) this.world.scene.remove(mState.marker);
+        mState.marker = this._createMissionRing(pt.x, pt.z, color);
+        mState.checkpointTarget = pt;
+      };
+      if (mState.progress === 0 && d < 14 && carY < 2) {
+        mState.progress = 1;
+        moveMarker({ x: 0, z: 0 }, 0xfacc15);
+        if (typeof this._toast === 'function') this._toast('CLIMB THE RAMP TO THE UPPER DECK', 1800);
+      } else if (mState.progress === 1 && d < 18 && carY > 6) {
+        mState.progress = 2;
+        moveMarker({ x: 560, z: 0 }, 0x22c55e);
+        if (typeof this._toast === 'function') this._toast('DESCEND THE EAST RAMP', 1800);
+      } else if (mState.progress === 2 && d < 14 && carY < 2) {
+        mState.progress = 3;
+        if (typeof this._toast === 'function') this._toast('FLYOVER COMPLETE', 1800);
       }
     } else if (def.type === 'survive' || def.type === 'pursuit') {
       if (typeof this._lastCrashTime === 'number' && (this.elapsedTime || 0) - this._lastCrashTime < 0.25) {
@@ -3231,6 +3265,10 @@ _updateEnemies(dt = 0) {
     const timerPart = typeof mState.timeLeft === 'number' ? ` • ${Math.ceil(mState.timeLeft)}s` : '';
     const dailyTag = def.daily ? 'DAILY ' : '';
 
+    if (def.type === 'flyover') {
+      const labels = ['ENTER WEST RAMP', 'REACH UPPER DECK', 'DESCEND EAST RAMP', 'COMPLETE'];
+      return `FLYOVER ${Math.floor(mState.progress || 0)}/3: ${labels[Math.min(3, Math.floor(mState.progress || 0))]}${timerPart}`;
+    }
     if (def.type === 'ambulance' || def.type === 'fire') {
       const pp = this.car && typeof this.car.getPosition === 'function' ? this.car.getPosition() : null;
       const target = mState.checkpointTarget;
