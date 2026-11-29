@@ -1249,6 +1249,30 @@ const palettes = [
     }
   }
 
+  _cullDistant(dt, playerPos) {
+    this._cullTimer = (this._cullTimer || 0) + dt;
+    if (this._cullTimer < 0.5) return;
+    this._cullTimer = 0;
+    const px = playerPos.x || 0;
+    const pz = playerPos.z || 0;
+    if (Array.isArray(this.openWorldProps)) {
+      for (const p of this.openWorldProps) {
+        if (p && p.group) p.group.visible = Math.hypot(p.group.position.x - px, p.group.position.z - pz) < 520;
+      }
+    }
+    if (Array.isArray(this.collectibles)) {
+      for (const c of this.collectibles) {
+        if (!c || c.collected || !c.group) continue;
+        c.group.visible = Math.hypot(c.group.position.x - px, c.group.position.z - pz) < 260;
+      }
+    }
+    if (Array.isArray(this.billboards)) {
+      for (const b of this.billboards) {
+        if (b && b.mesh) b.mesh.visible = Math.hypot(b.mesh.position.x - px, b.mesh.position.z - pz) < 340;
+      }
+    }
+  }
+
   _updateOpenWorld(playerPos = { x: 0, z: 0 }) {
     // Outskirts props are a fixed, ordered neighbourhood now - only the sky follows the player.
     if (this._skyDomeGroup) {
@@ -3874,6 +3898,7 @@ _updatePedestrians(dt, playerPos) {
     this._updateSpeech(safeDt);
     this._updateBillboards(safeDt);
     this._updateFlyover(safeDt);
+    this._cullDistant(safeDt, playerPos);
     const dayLightNow = 0.5 + 0.5 * Math.cos((this.time / WORLD_CFG.dayCycleDurationSec) * Math.PI * 2);
     this._updateCityLife(safeDt, dayLightNow);
     if (Array.isArray(this.flyoverLights)) {

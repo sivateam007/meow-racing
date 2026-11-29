@@ -474,6 +474,8 @@ export const MISSION_LIST = [
   { id: 'bd2_traffic_clear', name: 'Traffic Clear', type: 'breakdown', minLevel: 7, reward: 680, xp: 330, timeLimit: 110, work: 7, description: 'Clear a major upper-deck obstruction.' },
   { id: 'dr1_sky_delivery', name: 'Sky Delivery', type: 'drone', minLevel: 5, reward: 400, xp: 190, timeLimit: 90, description: 'Launch a drone from the Sky Metro and deliver the package.' },
   { id: 'dr2_air_express', name: 'Air Express', type: 'drone', minLevel: 9, reward: 850, xp: 420, timeLimit: 110, description: 'Express drone delivery across the city.' },
+  { id: 'hc1_first_heist', name: 'The Setup', type: 'heist_chain', minLevel: 5, reward: 900, xp: 420, timeLimit: 180, stages: 4, description: 'Plan, break in, escape and launder the score.' },
+  { id: 'hc2_big_job', name: 'The Big Job', type: 'heist_chain', minLevel: 9, reward: 2200, xp: 1000, timeLimit: 220, stages: 4, description: 'A city-wide heist chain with maximum heat.' },
 ];
 
 export const LEVEL_TITLES = [

@@ -34,6 +34,8 @@ export class Game {
     this.speedLevel = this.profile.speedLevel ?? 1;
     this.faresCompleted = this.profile.faresCompleted || 0;
     this.taxiLevel = this.profile.taxiLevel || 0;
+    this.taxiGarage = this.profile.taxiGarage || 0;
+    this.taxiDrivers = this.profile.taxiDrivers || 0;
     this.activeMission = null;
     this.throttleLevel = 0;
     this.onFoot = false;
@@ -56,6 +58,10 @@ export class Game {
     this.collisionCooldown = 0;
     this._pedHitCooldown = 0;
     this._tollCooldown = 0;
+    this._fpsFrames = 0;
+    this._fpsTimer = 0;
+    this._fps = 0;
+    this.showFps = false;
     this._playerHitCooldown = 0;
 
     this.keys = new Set();
@@ -410,6 +416,35 @@ export class Game {
       });
     }
 
+    document.querySelectorAll('[data-company]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const kind = btn.getAttribute('data-company');
+        const cost = kind === 'garage' ? 2000 : 800;
+        if ((this.coins || 0) < cost) {
+          if (typeof this._toast === 'function') this._toast(`NEED $${cost}`, 1500);
+          return;
+        }
+        const patch = { coins: (this.coins || 0) - cost };
+        if (kind === 'garage') {
+          this.taxiGarage += 1;
+          patch.taxiGarage = this.taxiGarage;
+        } else {
+          if (this.taxiDrivers >= 8) {
+            if (typeof this._toast === 'function') this._toast('MAX 8 DRIVERS', 1500);
+            return;
+          }
+          this.taxiDrivers += 1;
+          patch.taxiDrivers = this.taxiDrivers;
+        }
+        if (typeof CityStorage.save === 'function') CityStorage.save(patch);
+        this.coins = patch.coins;
+        if (typeof this._toast === 'function') this._toast(kind === 'garage' ? 'GARAGE BOUGHT' : 'DRIVER HIRED', 1600);
+        this._updateHud();
+      });
+    });
+
     document.querySelectorAll('[data-upgrade]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.preventDefault();
@@ -497,6 +532,18 @@ export class Game {
         else this._enterShop();
       });
     }
+
+    document.querySelectorAll('[data-fps]').forEach((btn) => {
+      btn.onclick = () => {
+        this.showFps = !this.showFps;
+        btn.textContent = `FPS COUNTER: ${this.showFps ? 'ON' : 'OFF'}`;
+        const chip = document.getElementById('hud-fps');
+        if (chip) chip.classList.toggle('hidden', !this.showFps);
+      };
+    });
+    document.querySelectorAll('[data-quality]').forEach((btn) => {
+      btn.onclick = () => this._setQuality(btn.getAttribute('data-quality'));
+    });
 
     const levelContinue = document.getElementById('level-continue');
     if (levelContinue) {
@@ -850,6 +897,14 @@ export class Game {
     panel?.querySelectorAll('[data-quality]').forEach((btn) => {
       btn.onclick = () => this._setQuality(btn.getAttribute('data-quality'));
     });
+    panel?.querySelectorAll('[data-fps]').forEach((btn) => {
+      btn.onclick = () => {
+        this.showFps = !this.showFps;
+        btn.textContent = `FPS COUNTER: ${this.showFps ? 'ON' : 'OFF'}`;
+        const chip = document.getElementById('hud-fps');
+        if (chip) chip.classList.toggle('hidden', !this.showFps);
+      };
+    });
   }
 
   _setQuality(level = 'high', silent = false) {
@@ -862,6 +917,10 @@ export class Game {
       if (this.renderer.shadowMap) this.renderer.shadowMap.enabled = chosen !== 'low';
     }
     if (this._bloomPass) this._bloomPass.strength *= this._qualityBloom;
+    if (this.world && this.world.rainPoints && this.world.rainPoints.geometry) {
+      const total = this.world.rainPoints.geometry.attributes.position.count || 700;
+      this.world.rainPoints.geometry.setDrawRange(0, chosen === 'low' ? Math.min(180, total) : (chosen === 'med' ? Math.min(400, total) : total));
+    }
     if (this.world && Array.isArray(this.world.pedPool)) {
       for (let i = 0; i < this.world.pedPool.length; i++) {
         const ped = this.world.pedPool[i];
@@ -885,6 +944,16 @@ export class Game {
     this.taxiEarnings = 0;
     const profile = CityStorage.get();
     this.coins = profile.coins || 0;
+    this.taxiGarage = profile.taxiGarage || 0;
+    this.taxiDrivers = profile.taxiDrivers || 0;
+    const awaySec = Math.max(0, Math.min((Date.now() - (profile.lastPlayed || Date.now())) / 1000, 8 * 3600));
+    const passiveRate = this.taxiDrivers * 3 + this.taxiGarage * 5;
+    const passive = Math.floor(awaySec / 30) * passiveRate;
+    if (passive > 0) {
+      this.coins += passive;
+      CityStorage.save({ coins: this.coins, lastPlayed: Date.now() });
+      if (typeof this._toast === 'function') this._toast(`TAXI COMPANY INCOME +$${passive}`, 2200);
+    }
     this.level = profile.level || 1;
     this.faresCompleted = profile.faresCompleted || 0;
     this.activeMission = null;
@@ -2724,6 +2793,25 @@ _updateEnemies(dt = 0) {
       this._updateHud();
       return;
     }
+    if (def.type === 'heist_chain') {
+      const n = Math.max(3, def.stages || 4);
+      const points = [];
+      let from = pPos;
+      for (let i = 0; i < n; i++) {
+        const pt = this._pickMissionStreetPoint(from, 70 + i * 30);
+        points.push(pt);
+        from = pt;
+      }
+      const marker = this._createMissionRing(points[0].x, points[0].z, 0xfacc15);
+      this.activeMission = {
+        id: def.id, def, isReplay, progress: 0, target: n,
+        timeLeft: def.timeLimit || null,
+        checkpoints: points, checkpointTarget: points[0], marker, heistChain: true
+      };
+      if (typeof this._toast === 'function') this._toast('HEIST: STAGE 1 - REACH THE PLANNING SPOT', 2100);
+      this._updateHud();
+      return;
+    }
     if (def.type === 'breakdown') {
       const bx = -300 + Math.random() * 600;
       const marker = this._createMissionRing(bx, 0, 0xf97316);
@@ -2961,6 +3049,26 @@ _updateEnemies(dt = 0) {
         mState.progress += curFares - (mState.lastFareCount || 0);
         mState.lastFareCount = curFares;
         mState.lastFares = this.taxiEarnings || 0;
+      }
+    } else if (def.type === 'heist_chain') {
+      if (mState.marker) mState.marker.rotation.y += safeDt * 2.4;
+      const target = mState.checkpointTarget;
+      if (target && Math.hypot(px - target.x, pz - target.z) < 13) {
+        mState.progress += 1;
+        if (mState.marker && this.world && this.world.scene) this.world.scene.remove(mState.marker);
+        mState.marker = null;
+        if (mState.progress === 1) this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.8);
+        if (mState.progress === 2) this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 1.0);
+        if (mState.progress < mState.target && Array.isArray(mState.checkpoints)) {
+          const nextPt = mState.checkpoints[mState.progress];
+          mState.checkpointTarget = nextPt;
+          mState.marker = this._createMissionRing(nextPt.x, nextPt.z, 0xfacc15);
+          const labels = ['BREAK IN', 'ESCAPE', 'LAUNDER THE SCORE'];
+          if (typeof this._toast === 'function') this._toast(`HEIST STAGE ${mState.progress + 1}: ${labels[Math.min(2, mState.progress - 1)] || 'CONTINUE'}`, 2000);
+        } else if (mState.progress >= mState.target) {
+          this.wanted = Math.max(0, (this.wanted || 0) - 2);
+          if (typeof this._toast === 'function') this._toast('HEIST COMPLETE - SCORE LAUNDERED', 2200);
+        }
       }
     } else if (def.type === 'breakdown') {
       if (mState.marker) mState.marker.rotation.y += safeDt * 2.2;
@@ -3326,20 +3434,31 @@ _updateEnemies(dt = 0) {
       }
       return;
     }
+    const calendar = [
+      { name: 'MARKET FESTIVAL', district: 'DOWNTOWN' },
+      { name: 'POLICE CONVOY', district: 'CENTRAL' },
+      { name: 'PACKAGE DROP', district: 'HARBOUR' },
+      { name: 'STREET RACE', district: 'FLYOVER' },
+      { name: 'SCHOOL RUN', district: 'UNIVERSITY' }
+    ];
+    const next = calendar[(this._eventIndex || 0) % calendar.length];
+    const hudEvent = document.getElementById('hud-event-value');
+    if (hudEvent) hudEvent.textContent = `${next.name} ${Math.max(0, 150 - Math.floor(this._districtTimer || 0))}s`;
     this._districtTimer = (this._districtTimer || 0) + dt;
     if (this._districtTimer < 150) return;
     this._districtTimer = 0;
-    const roll = Math.random();
-    if (roll < 0.34) {
+    this._eventIndex = (this._eventIndex || 0) + 1;
+    if (next.name === 'POLICE CONVOY') {
       this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.6);
-      if (typeof this._toast === 'function') this._toast('DISTRICT EVENT: POLICE CONVOY', 2000);
-    } else if (roll < 0.67) {
+      if (typeof this._toast === 'function') this._toast(`DISTRICT EVENT: ${next.name} (${next.district})`, 2000);
+    } else if (next.name === 'PACKAGE DROP') {
       const pt = this._pickMissionStreetPoint(p, 60);
       this._districtTarget = pt;
       this._districtMarker = this._createMissionRing(pt.x, pt.z, 0xa855f7);
-      if (typeof this._toast === 'function') this._toast('DISTRICT EVENT: PACKAGE DROP', 2000);
-    } else if (typeof this._toast === 'function') {
-      this._toast('DISTRICT EVENT: STREET RACE AVAILABLE IN JOB MENU', 2000);
+      if (typeof this._toast === 'function') this._toast(`DISTRICT EVENT: ${next.name} (${next.district})`, 2000);
+    } else {
+      if (this.world && typeof this.world.scatterPeds === 'function') this.world.scatterPeds(p.x, p.z, 40, 1.4);
+      if (typeof this._toast === 'function') this._toast(`DISTRICT EVENT: ${next.name} (${next.district})`, 2000);
     }
   }
 
@@ -3480,6 +3599,10 @@ _updateEnemies(dt = 0) {
     const timerPart = typeof mState.timeLeft === 'number' ? ` • ${Math.ceil(mState.timeLeft)}s` : '';
     const dailyTag = def.daily ? 'DAILY ' : '';
 
+    if (def.type === 'heist_chain') {
+      const labels = ['PLAN', 'BREAK IN', 'ESCAPE', 'LAUNDER'];
+      return `HEIST ${Math.floor(mState.progress || 0)}/${mState.target}: ${labels[Math.min(3, Math.floor(mState.progress || 0))]}${timerPart}`;
+    }
     if (def.type === 'breakdown') {
       return `BREAKDOWN: ${Math.floor(mState.work || 0)}/${mState.workTarget}s${timerPart}`;
     }
@@ -3719,12 +3842,14 @@ _updateEnemies(dt = 0) {
     if (taxiEl) {
       const earned = Math.floor(this.taxiEarnings ?? 0);
       if (!this.taxiMode) {
-        taxiEl.textContent = earned > 0 ? `TAXI: OFF ($${earned})` : 'TAXI: OFF';
+        const co = ` G${this.taxiGarage || 0}/D${this.taxiDrivers || 0}`;
+        taxiEl.textContent = (earned > 0 ? `TAXI: OFF ($${earned})` : 'TAXI: OFF') + co;
         taxiEl.classList.remove('active');
       } else {
+        const co = ` G${this.taxiGarage || 0}/D${this.taxiDrivers || 0}`;
         taxiEl.textContent = this.taxiPassenger
-          ? `TAXI: FARE • $${earned} • LV${this.taxiLevel || 0}`
-          : `TAXI: ON • $${earned} • LV${this.taxiLevel || 0}`;
+          ? `TAXI: FARE • $${earned} • LV${this.taxiLevel || 0}${co}`
+          : `TAXI: ON • $${earned} • LV${this.taxiLevel || 0}${co}`;
         taxiEl.classList.add('active');
       }
     }
@@ -4023,6 +4148,15 @@ _updateMinimap() {
     const rawDt = (now - this.lastTime) / 1000;
     this.lastTime = now;
     const dt = clamp(rawDt, 0.001, 0.05);
+    this._fpsFrames += 1;
+    this._fpsTimer += Math.min(rawDt, 0.5);
+    if (this._fpsTimer >= 0.5) {
+      this._fps = Math.round(this._fpsFrames / this._fpsTimer);
+      this._fpsFrames = 0;
+      this._fpsTimer = 0;
+      const fpsEl = document.getElementById('hud-fps-value');
+      if (fpsEl) fpsEl.textContent = String(this._fps);
+    }
     this._pollGamepad();
 
     const input = this.state === 'play'

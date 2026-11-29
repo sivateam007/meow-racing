@@ -121,6 +121,8 @@
     <button type="button" class="color-swatch" data-color="0xfacc15" style="background:#facc15" aria-label="Yellow"></button>
   </div>
   <button type="button" data-upgrade="taxi">UPGRADE METER - $400</button>
+  <button type="button" data-company="garage">BUY GARAGE - $2000</button>
+  <button type="button" data-company="driver">HIRE DRIVER - $800</button>
 </div>
 
 <div class="hud">
@@ -144,6 +146,14 @@
         <div id="hud-packages" class="hud-chip hud-package-chip">
           <span class="chip-label">PKG</span>
           <span id="hud-package-value" class="chip-value">0/24</span>
+        </div>
+        <div id="hud-fps" class="hud-chip hud-fps-chip hidden">
+          <span class="chip-label">FPS</span>
+          <span id="hud-fps-value" class="chip-value">0</span>
+        </div>
+        <div id="hud-event" class="hud-chip hud-event-chip">
+          <span class="chip-label">EVENT</span>
+          <span id="hud-event-value" class="chip-value">--</span>
         </div>
       </div>
       <div class="hud-action-row">
@@ -307,6 +317,9 @@
     <div class="overlay-card">
       <h2 class="pause-title">SETTINGS &amp; LAYOUT</h2>
       <p class="game-subtitle">Choose mobile touch layout preset:</p>
+      <div class="overlay-actions">
+        <button type="button" class="secondary-button" data-fps="toggle">FPS COUNTER: OFF</button>
+      </div>
       <div class="overlay-actions">
         <button type="button" class="secondary-button" data-quality="low">QUALITY: LOW</button>
         <button type="button" class="secondary-button" data-quality="med">QUALITY: MED</button>

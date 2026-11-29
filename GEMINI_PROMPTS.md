@@ -1160,6 +1160,25 @@ progressed; zero console errors.
 
 ---
 
+## Step 52 — Performance pass, taxi company, heist chains and events calendar
+
+User picked all four after the code audit.
+
+- **Performance:** precomputed intersection keys (no per-frame `toFixed`), collider AABB culling,
+  distance-based visibility for outskirts props/collectibles/billboards, rain draw-range by quality,
+  and a toggleable FPS counter chip (`FPS COUNTER` button in Settings).
+- **Taxi company:** buy garages ($2000) and hire up to 8 drivers ($800); passive income on launch
+  = floor(awaySeconds/30) × (drivers×3 + garages×5), capped at 8 h; HUD shows `G/D`.
+- **Heist chains:** `hc1_first_heist`, `hc2_big_job` with 4 stages (plan → break in → escape →
+  launder), rising wanted at stages 1–2, cleared on success.
+- **Events calendar:** rotating 5-event schedule (Market Festival, Police Convoy, Package Drop,
+  Street Race, School Run) every 150 s with district names and a countdown HUD chip.
+
+**Acceptance:** FPS toggle works, garage/driver purchase charged $800 and raised driver count to 1,
+heist progressed 1→2→3→4 and completed, event HUD showed `MARKET FESTIVAL 1s`, zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

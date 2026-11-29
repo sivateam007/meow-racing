@@ -1529,3 +1529,5 @@ canvas,
 body[data-layout="xl"] { --steer-size: 104px; --gas-size: 122px; --brake-size: 92px; --nos-w: 100px; --nos-h: 56px; }
 body[data-layout="xl"] .steer-arrow { font-size: 34px; }
 body[data-layout="xl"] .steer-letter { font-size: 11px; }
+.hud-fps-chip { border-color: rgba(74,222,128,.55); background: rgba(20,83,45,.35); }
+.hud-event-chip { border-color: rgba(192,132,252,.6); background: rgba(76,29,149,.35); }
