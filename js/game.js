@@ -1284,6 +1284,38 @@ _clearMissionMarker() {
     }
     this._clearRaceRivals();
     this.bountyTarget = null;
+    if (this._missionScene && this.world && this.world.scene) {
+      this.world.scene.remove(this._missionScene);
+      this._missionScene = null;
+    }
+  }
+
+  _createIncident(x, z, type) {
+    if (!this.world || !this.world.scene || typeof THREE === 'undefined') return null;
+    const g = new THREE.Group();
+    if (type === 'fire') {
+      const flame = new THREE.Mesh(
+        new THREE.ConeGeometry(2.2, 5, 9),
+        new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xdc2626, emissiveIntensity: 0.9 })
+      );
+      flame.position.y = 2.5;
+      const smoke = new THREE.Mesh(
+        new THREE.SphereGeometry(2.6, 10, 8),
+        new THREE.MeshStandardMaterial({ color: 0x374151, transparent: true, opacity: 0.55 })
+      );
+      smoke.position.y = 6;
+      g.add(flame, smoke);
+    } else {
+      const mat = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, emissiveIntensity: 0.8 });
+      const a = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.9, 0.9), mat);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 3.4), mat);
+      a.position.y = 1.6;
+      b.position.y = 1.6;
+      g.add(a, b);
+    }
+    g.position.set(x, 0, z);
+    this.world.scene.add(g);
+    return g;
   }
 
   _clearRaceRivals() {
@@ -2638,6 +2670,30 @@ _updateEnemies(dt = 0) {
       this._updateHud();
       return;
     }
+    if (def.type === 'ambulance' || def.type === 'fire') {
+      const need = def.type === 'ambulance' ? 'ambulance' : 'fire_truck';
+      if (typeof VEHICLE_TYPES !== 'undefined' && VEHICLE_TYPES[need] && this.car && typeof this.car.setVehicleType === 'function') {
+        this.currentVehicle = need;
+        this.car.setVehicleType(need);
+      }
+      const pt = this._pickMissionStreetPoint(pPos, 90);
+      const marker = this._createMissionRing(pt.x, pt.z, def.type === 'ambulance' ? 0xef4444 : 0xf97316);
+      if (this._missionScene && this.world && this.world.scene) this.world.scene.remove(this._missionScene);
+      this._missionScene = this._createIncident(pt.x, pt.z, def.type);
+      this.activeMission = {
+        id: def.id, def, isReplay, progress: 0, target: 1,
+        timeLeft: def.timeLimit || null,
+        checkpointTarget: pt, marker,
+        emergency: def.type,
+        work: 0,
+        workTarget: def.work || 4
+      };
+      if (typeof this._toast === 'function') {
+        this._toast(def.type === 'ambulance' ? 'AMBULANCE: REACH THE PATIENT' : 'FIRE TRUCK: REACH THE BLAZE', 2100);
+      }
+      this._updateHud();
+      return;
+    }
     if (def.type === 'bounty') {
       const pool = (this.world && Array.isArray(this.world.trafficPool))
         ? this.world.trafficPool.filter((a) => a && a.group && a.typeKey !== 'bus') : [];
@@ -2796,6 +2852,30 @@ _updateEnemies(dt = 0) {
         mState.progress = 0;
       } else {
         mState.progress += safeDt;
+      }
+    } else if (def.type === 'ambulance' || def.type === 'fire') {
+      if (mState.marker) mState.marker.rotation.y += safeDt * 2.2;
+      const target = mState.checkpointTarget;
+      const d = target ? Math.hypot(px - target.x, pz - target.z) : Infinity;
+      if ((mState.work || 0) > 0) {
+        this.car.speed = 0;
+        if (d <= 28) {
+          mState.work += safeDt * 2.2;
+          if (this.effects && typeof this.effects.impact === 'function' && Math.random() < safeDt * 3) {
+            this.effects.impact({ x: target.x, y: 2, z: target.z });
+          }
+        } else {
+          mState.work = Math.max(0, mState.work - safeDt * 2);
+        }
+        if (mState.work >= (mState.workTarget || 4)) {
+          mState.progress = 1;
+          if (typeof this._toast === 'function') {
+            this._toast(def.type === 'ambulance' ? 'PATIENT STABILISED' : 'FIRE EXTINGUISHED', 1900);
+          }
+        }
+      } else if (d <= 13) {
+        mState.work = 0.01;
+        if (typeof this._toast === 'function') this._toast('ON SCENE - HOLD POSITION', 1600);
       }
     } else if (def.type === 'bounty') {
       if (this.bountyTarget && this.bountyTarget.group && mState.marker) {
@@ -3122,6 +3202,15 @@ _updateEnemies(dt = 0) {
     const timerPart = typeof mState.timeLeft === 'number' ? ` • ${Math.ceil(mState.timeLeft)}s` : '';
     const dailyTag = def.daily ? 'DAILY ' : '';
 
+    if (def.type === 'ambulance' || def.type === 'fire') {
+      const pp = this.car && typeof this.car.getPosition === 'function' ? this.car.getPosition() : null;
+      const target = mState.checkpointTarget;
+      if ((mState.work || 0) > 0) {
+        return `${def.type === 'ambulance' ? 'TREATING' : 'FIGHTING FIRE'}: ${Math.floor(mState.work)}/${mState.workTarget}s`;
+      }
+      const dist = target && pp ? Math.round(Math.hypot(pp.x - target.x, pp.z - target.z)) : 0;
+      return `${def.type === 'ambulance' ? 'REACH PATIENT' : 'REACH BLAZE'} (${dist}m)${timerPart}`;
+    }
     if (def.type === 'pizza') {
       const pp = this.car && typeof this.car.getPosition === 'function' ? this.car.getPosition() : null;
       return `PIZZA: ${this._pizzaText(pp) || 'GET READY'}`;

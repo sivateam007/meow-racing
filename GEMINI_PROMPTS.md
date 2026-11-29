@@ -999,6 +999,25 @@ overlay shown + paused, CONTINUE resumed; mission completion toast `★★★ +3
 
 ---
 
+## Step 44 — Ambulance and fire-truck emergency jobs
+
+User asked for emergency jobs: reach the scene, complete the task, get paid.
+
+- config.js MISSION_LIST: 4 emergency missions — `e1_first_response`, `e2_city_rescue`
+  (ambulance), `e3_fire_call`, `e4_blaze_control` (fire), each with `work` seconds and time limits.
+- game.js `_startMission()` auto-switches the player into the correct emergency vehicle, creates
+  a marker and an incident scene via `_createIncident()` (red cross or flames/smoke).
+- `_updateMissions()` emergency branch: on arrival, hold position inside 28 units; work accrues
+  2.2× real time (car speed forced to 0); leaving the scene drains progress; completion fires the
+  toast and cleans up the scene. `_missionText()` shows distance or treatment progress.
+- `_clearMissionMarker()` removes the incident scene on completion/failure.
+
+**Acceptance:** ambulance mission switched vehicle to `ambulance`, created scene and HUD text
+`REACH PATIENT (522m) • 100s`; on-scene work advanced and mission completed with cleanup; fire
+mission switched to `fire_truck` with flame/smoke scene; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

@@ -454,10 +454,12 @@ export const MISSION_LIST = [
   { id: 'f3_skyline_run', name: 'Skyline Patrol', type: 'flight', flightTask: 'checkpoints', checkpointCount: 6, minLevel: 7, reward: 1200, xp: 600, timeLimit: 130, description: 'Fly through 6 high-altitude rings.' },
   { id: 'w1_street_clear', name: 'Street Clear', type: 'combat', target: 5, minLevel: 3, reward: 400, xp: 180, description: 'Defeat 5 hostile street targets.' },
   { id: 'w2_gun_run', name: 'Gun Run', type: 'combat', target: 10, minLevel: 5, reward: 800, xp: 360, description: 'Defeat 10 hostile targets across the city.' },
-  { id: 'w3_city_war', name: 'City War', type: 'combat', target: 20, minLevel: 8, reward: 1600, xp: 700, description: 'Defeat 20 hostile targets in high-heat zones.' }
+  { id: 'w3_city_war', name: 'City War', type: 'combat', target: 20, minLevel: 8, reward: 1600, xp: 700, description: 'Defeat 20 hostile targets in high-heat zones.' },
+  { id: 'e1_first_response', name: 'First Response', type: 'ambulance', minLevel: 2, reward: 280, xp: 130, timeLimit: 100, work: 4, description: 'Reach the patient and stabilise them on scene.' },
+  { id: 'e2_city_rescue', name: 'City Rescue', type: 'ambulance', minLevel: 6, reward: 620, xp: 300, timeLimit: 130, work: 6, description: 'A bigger emergency - reach and treat the patient.' },
+  { id: 'e3_fire_call', name: 'Fire Call', type: 'fire', minLevel: 3, reward: 340, xp: 160, timeLimit: 110, work: 6, description: 'Drive the fire truck to the blaze and extinguish it.' },
+  { id: 'e4_blaze_control', name: 'Blaze Control', type: 'fire', minLevel: 8, reward: 780, xp: 380, timeLimit: 150, work: 9, description: 'Hold position at a major fire until it is out.' },
 ];
-
-;
 
 export const LEVEL_TITLES = [
   'Rookie Wheel',
@@ -525,3 +527,6 @@ export const STORY_NPCS = [
   { name: 'PRIYA', x: -87, z: 87, reward: 180, lines: ['Have you seen the harbour?', 'Cargo ships dock down south.', 'A real city explorer checks it out.'] },
   { name: 'INSPECTOR RAO', x: 29, z: -87, reward: 220, lines: ['Keep your hands clean.', 'Red lights and bus lanes cost money.', 'Respect the rules and stay free.'] }
 ];
+
+
+
