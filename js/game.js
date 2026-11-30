@@ -2233,8 +2233,11 @@ _clearFlightMissionMarker() {
       this.flightAltitude = 8;
       this._flightVel = 0;
       this._flightYawRate = 0;
+      if (this.car && this.car.group && this.car.group.position) {
+        this.car.group.position.y = this.flightAltitude;
+      }
       if (this.car && this.car.chassis && this.car.chassis.position) {
-        this.car.chassis.position.y = this.flightAltitude;
+        this.car.chassis.position.y = 0;
       }
       if (typeof this._toast === 'function') this._toast('AIR MODE - TAXI & PIZZA JOBS WORK FROM SKY', 2200);
     } else {
@@ -2252,6 +2255,25 @@ _clearFlightMissionMarker() {
     this._updateHud();
   }
 
+
+  _buildingTopAt(x, z) {
+    if (!this.world) return 0;
+    const cols = typeof this.world.getColliders === 'function'
+      ? this.world.getColliders() : (this.world.colliders || []);
+    let top = 0;
+    for (const c of cols) {
+      if (!c || typeof c.height !== 'number') continue;
+      let minX, maxX, minZ, maxZ;
+      if (typeof c.minX === 'number' && typeof c.maxX === 'number') {
+        minX = c.minX; maxX = c.maxX; minZ = c.minZ; maxZ = c.maxZ;
+      } else if (typeof c.x === 'number' && typeof c.halfW === 'number') {
+        minX = c.x - c.halfW; maxX = c.x + c.halfW;
+        minZ = c.z - c.halfD; maxZ = c.z + c.halfD;
+      } else continue;
+      if (x >= minX && x <= maxX && z >= minZ && z <= maxZ && c.height > top) top = c.height;
+    }
+    return top;
+  }
 
   _flightBlocked(x, z, alt) {
     if (!this.world) return false;
@@ -2363,7 +2385,16 @@ _updateFlight(dt = 0, input = {}) {
         }
 
         this.flightAltitude = clamp(nextAlt, 0, maxAlt);
-        chassis.position.y = Math.max(0, this.flightAltitude);
+        // Rooftop landing: settling onto a building stops descent at its roof height.
+        const roof = this._buildingTopAt(this.car.group.position.x, this.car.group.position.z);
+        if (roof > 0 && this.flightAltitude <= roof + 2.5 && this._liftRate <= 0) {
+          this.flightAltitude = roof + 1.2;
+          this._liftRate = 0;
+          this._flightVel = 0;
+        }
+        // Group carries the altitude so the chase camera can follow; chassis stays at 0
+        // relative to the group (otherwise the model renders at 2x altitude and vanishes).
+        chassis.position.y = 0;
         if (this.car.group && this.car.group.position) this.car.group.position.y = this.flightAltitude;
 
     const liftDir = this._liftRate > 0 ? 1 : (this._liftRate < 0 ? -1 : 0);
@@ -4220,8 +4251,9 @@ _updateEnemies(dt = 0) {
 _updateMinimap() {
     const canvas = document.getElementById('minimap') || this.minimapCanvas;
     if (!canvas || typeof canvas.getContext !== 'function') return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const realCtx = canvas.getContext('2d');
+    if (!realCtx) return;
+    let ctx = realCtx;
 
     const w = canvas.width || 152;
     const h = canvas.height || 152;
@@ -4238,6 +4270,26 @@ _updateMinimap() {
     const toX = (wx) => ((wx - viewX) / viewSpan + 0.5) * w;
     const toY = (wz) => ((wz - viewZ) / viewSpan + 0.5) * h;
 
+    // Static map background is cached while inside the city (400 blocks + 21 streets).
+    let skipStatic = false;
+    let cache = null;
+    if (!outsideCity) {
+      if (!this._mapCache || this._mapCache.width !== w || this._mapCache.height !== h) {
+        this._mapCache = document.createElement('canvas');
+        this._mapCache.width = w;
+        this._mapCache.height = h;
+        this._mapCacheReady = false;
+      }
+      cache = this._mapCache;
+      if (this._mapCacheReady) {
+        realCtx.drawImage(cache, 0, 0);
+        skipStatic = true;
+      } else {
+        ctx = cache.getContext('2d');
+      }
+    }
+
+    if (!skipStatic) {
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = outsideCity ? '#0d2218' : '#0b1220';
     ctx.fillRect(0, 0, w, h);
@@ -4294,6 +4346,13 @@ _updateMinimap() {
         ctx.lineTo(w, py);
         ctx.stroke();
       }
+    }
+
+    }
+    if (cache && !skipStatic) {
+      realCtx.drawImage(cache, 0, 0);
+      ctx = realCtx;
+      this._mapCacheReady = true;
     }
 
     // Landmarks: Station (T) and Airport (A)

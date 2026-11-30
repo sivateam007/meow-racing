@@ -1375,6 +1375,24 @@ taxi + pizza active while flying; zero console errors.
 
 ---
 
+## Step 64 — Heli visibility/rooftops and lag reduction
+
+User reported lag, helicopters vanishing in flight, and no stopping on rooftops.
+
+- **Double altitude fixed:** previously both chassis and group were raised to `flightAltitude`, so
+  the model rendered at 2× altitude, above the chase camera. Now the group carries altitude and the
+  chassis stays at y=0 (world y verified 20 with camera at 25.4).
+- **Rooftop landing:** building colliders now store their real `height`; `_buildingTopAt()` finds the
+  roof under the chopper and clamps descent to `height + 1.2` with speed/lift zeroed.
+- **Performance:** minimap static background (400 blocks + 21 streets) is cached to an offscreen
+  canvas while inside the city; traffic intersection checks now use a 9-cell grid lookup instead
+  of scanning all 441 intersections per car per frame.
+
+**Acceptance:** heli world y 20 / camera 25.4; roof clamp 30.82→32.0 as expected; minimap cache
+ready after first draw; traffic grid turn worked; headless FPS improved 6→14; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
