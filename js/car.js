@@ -1,6 +1,34 @@
 import * as THREE from 'three';
 import { CAR_CFG, SPEED_LEVELS, COLORS, VEHICLE_TYPES, clamp, lerp } from './config.js';
 
+const VEHICLE_SHARED = (() => {
+  const tire = new THREE.CylinderGeometry(1, 1, 1, 14);
+  tire.rotateZ(Math.PI * 0.5);
+  const rim = new THREE.CylinderGeometry(0.62, 0.62, 1.03, 10);
+  rim.rotateZ(Math.PI * 0.5);
+  const lamp = new THREE.BoxGeometry(1, 1, 1);
+  const mirror = new THREE.BoxGeometry(1, 1, 1);
+  const grille = new THREE.BoxGeometry(1, 1, 1);
+  const wedgeShape = new THREE.Shape();
+  wedgeShape.moveTo(0, 0);
+  wedgeShape.lineTo(1, 0);
+  wedgeShape.lineTo(1, 1);
+  wedgeShape.closePath();
+  const wedge = new THREE.ExtrudeGeometry(wedgeShape, { depth: 1, bevelEnabled: false });
+  wedge.center();
+
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.12, metalness: 0.85 });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.22, metalness: 0.9 });
+  const rubberMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.88, metalness: 0.05 });
+  const headLensMat = new THREE.MeshStandardMaterial({
+    color: 0xfef9c3, emissive: 0xfef08a, emissiveIntensity: 1.25, roughness: 0.15, metalness: 0.2
+  });
+  const tailLensMat = new THREE.MeshStandardMaterial({
+    color: 0xdc2626, emissive: 0xef4444, emissiveIntensity: 1.15, roughness: 0.2, metalness: 0.2
+  });
+  return { tire, rim, lamp, mirror, grille, wedge, glassMat, chromeMat, rubberMat, headLensMat, tailLensMat };
+})();
+
 export class Car {
   constructor(scene, initialSkinId = 'meow_orange') {
     this.scene = scene;
@@ -625,7 +653,88 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
       }
     }
 
+    this._applyVehicleDetailUpgrade(w, h, l, wheelR);
     this._applyDamageVisual();
+  }
+
+  _applyVehicleDetailUpgrade(w = 1.9, h = 1.4, l = 4.2, wheelR = 0.36) {
+    if (!this.chassis || !Array.isArray(this.chassis.children)) return;
+    const tKey = String(this.typeKey || this.vehicleType || '').toLowerCase();
+    const cat = String((VEHICLE_TYPES[this.typeKey] || {}).category || '').toLowerCase();
+    if (cat === 'bike' || cat === 'air' || tKey.includes('bike') || tKey.includes('scooter') ||
+        tKey.includes('heli') || tKey.includes('chopper')) return;
+
+    const cap = Math.min(this.chassis.children.length + 8, 40);
+    const addPart = (mesh) => {
+      if (this.chassis.children.length >= cap) return false;
+      this.chassis.add(mesh);
+      return true;
+    };
+    const bodyPaint = this.bodyMat || new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.28, metalness: 0.4 });
+    const baseH = Math.max(0.28, wheelR * 0.82);
+    const beltY = baseH + h * 0.42;
+
+    // Front is -Z in this game (same as Car.update forward vector).
+    const hoodWedge = new THREE.Mesh(VEHICLE_SHARED.wedge, bodyPaint);
+    hoodWedge.scale.set(l * 0.18, h * 0.26, w * 0.84);
+    hoodWedge.rotation.y = -Math.PI * 0.5;
+    hoodWedge.position.set(0, beltY + h * 0.12, -l * 0.22);
+    if (!addPart(hoodWedge)) return;
+
+    const cabinGlass = new THREE.Mesh(VEHICLE_SHARED.lamp, VEHICLE_SHARED.glassMat);
+    cabinGlass.scale.set(w * 0.82, h * 0.34, l * 0.44);
+    cabinGlass.position.set(0, beltY + h * 0.19, -l * 0.03);
+    if (!addPart(cabinGlass)) return;
+
+    const frontGrille = new THREE.Mesh(VEHICLE_SHARED.grille, VEHICLE_SHARED.rubberMat);
+    frontGrille.scale.set(w * 0.52, h * 0.2, 0.08);
+    frontGrille.position.set(0, baseH + h * 0.22, -l * 0.502);
+    if (!addPart(frontGrille)) return;
+
+    for (const side of [-1, 1]) {
+      const mirrorPod = new THREE.Mesh(VEHICLE_SHARED.mirror, bodyPaint);
+      mirrorPod.scale.set(0.16, 0.1, 0.14);
+      mirrorPod.position.set(side * (w * 0.54), beltY + h * 0.06, -l * 0.16);
+      if (!addPart(mirrorPod)) return;
+    }
+
+    const headBar = new THREE.Mesh(VEHICLE_SHARED.lamp, VEHICLE_SHARED.headLensMat);
+    headBar.scale.set(w * 0.78, h * 0.11, 0.07);
+    headBar.position.set(0, baseH + h * 0.27, -l * 0.504);
+    if (!addPart(headBar)) return;
+
+    const tailBar = new THREE.Mesh(VEHICLE_SHARED.lamp, VEHICLE_SHARED.tailLensMat);
+    tailBar.scale.set(w * 0.8, h * 0.11, 0.07);
+    tailBar.position.set(0, baseH + h * 0.29, l * 0.504);
+    if (!addPart(tailBar)) return;
+
+    const exhaust = new THREE.Mesh(VEHICLE_SHARED.tire, VEHICLE_SHARED.chromeMat);
+    exhaust.scale.set(0.08, 0.08, 0.24);
+    exhaust.rotation.y = Math.PI * 0.5;
+    exhaust.position.set(w * 0.28, baseH * 0.68, l * 0.51);
+    addPart(exhaust);
+  }
+
+  setWetLook(wet = false) {
+    if (!this.bodyMat) return;
+    const isWet = Boolean(wet);
+    if (this._lastWetLook === isWet) return;
+    this._lastWetLook = isWet;
+    const fin = String(this.finish || 'gloss').toLowerCase();
+    if (isWet) {
+      this.bodyMat.roughness = fin === 'matte' ? 0.34 : 0.16;
+      this.bodyMat.metalness = fin === 'matte' ? 0.28 : 0.55;
+    } else if (fin === 'matte') {
+      this.bodyMat.roughness = 0.72;
+      this.bodyMat.metalness = 0.12;
+    } else if (fin === 'metallic') {
+      this.bodyMat.roughness = 0.2;
+      this.bodyMat.metalness = 0.75;
+    } else {
+      this.bodyMat.roughness = 0.28;
+      this.bodyMat.metalness = 0.4;
+    }
+    this.bodyMat.needsUpdate = true;
   }
 
   setBodyColor(hex) {

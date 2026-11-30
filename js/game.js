@@ -5100,6 +5100,9 @@ _updateMinimap() {
     const phaseNow = this.world && typeof this.world.lightPhase === 'number'
       ? ((this.world.lightPhase % 1) + 1) % 1 : 0;
     const dayLightNow = clamp(0.5 + 0.5 * Math.cos(phaseNow * Math.PI * 2), 0, 1);
+    if (this.car && typeof this.car.setWetLook === 'function') {
+      this.car.setWetLook(dayLightNow < 0.45 || Boolean(this.world && this.world.weather && this.world.weather.raining));
+    }
     if (this.car && Array.isArray(this.car.headlightBeams)) {
       for (const beam of this.car.headlightBeams) {
         if (beam) beam.visible = dayLightNow < 0.45 && !this.onFoot;

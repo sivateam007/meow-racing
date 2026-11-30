@@ -1529,6 +1529,23 @@ armour 0→100, wanted 4→0; zero console errors.
 
 ---
 
+## Step 72 — Gemini-generated vehicle graphics upgrade (Step 1)
+
+Used Gemini for code generation. Applied 5 surgical patches:
+- Module-level `VEHICLE_SHARED` cache in car.js: shared tire/rim/lamp/mirror/grille/wedge geometries and
+  opaque dark reflective glass, chrome, rubber, emissive head/tail lens materials. No textures.
+- `Car._applyVehicleDetailUpgrade()`: hood wedge, dark glass cabin, front grille, 2 mirrors, shaped
+  headlight and taillight bars, exhaust tip. Added at most 8 meshes (cap = base count + 8, max 40);
+  skipped for bikes/helicopters. Corrected Gemini's Z directions to match this game's -Z forward.
+- Called at the end of `setVehicleType()` before `_applyDamageVisual()`.
+- `Car.setWetLook(wet)` lowers body roughness/raises metalness at night or in rain, preserving finish.
+- game.js calls `setWetLook()` from the day/night phase block.
+
+**Acceptance:** supercar chassis 31→39 meshes with headlight at z −2.24 and taillight at +2.24;
+wet look roughness 0.28→0.16, metalness 0.4→0.55; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
