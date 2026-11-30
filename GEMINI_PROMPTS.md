@@ -1507,6 +1507,28 @@ the perpendicular deck with speed preserved; traffic stopped count 0; zero conso
 
 ---
 
+## Step 71 — Gemini shooting mini-missions, map icons and safe house
+
+Implemented the two cheapest ideas from Gemini's GTA SA mini-mission plan plus the requested map/safe-house work.
+
+- **Range challenge:** 5 pooled target boards slide across 3 lanes near the gun store; 60 s timer;
+  bullseye +100, outer +40, combo up to 4×, unlimited range ammo; Bronze/Silver/Gold at 800/1500/2400
+  points; failure if timer expires or player leaves the 14 m zone. Reuses `_shoot()` cone math and
+  effects particles. Max 5 temporary meshes.
+- **Turf waves:** 3 waves (4→6→8 enemies) from the existing enemy pool, 45 s per wave, must stay
+  inside the claimed territory; green pickup between waves restores +50 health/armour; fails on
+  timeout, death or leaving the zone >6 s.
+- **Map:** range marker `G`, turf-wave marker `W`, safe house `S`, plus the existing route line via
+  `checkpointTarget`.
+- **Safe house:** buyable for $1500, visible 3D house, on arrival restores health/armour/fuel, repairs
+  the car and clears wanted; becomes the crash/respawn point; saved in CityStorage.
+
+**Acceptance:** range created 5 targets and scored 100 with combo 1; turf mission spawned 4 enemies and
+advanced to wave 1 with a pickup; safe-house purchase set ownership and restored health 20→200,
+armour 0→100, wanted 4→0; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

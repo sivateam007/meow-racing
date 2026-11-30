@@ -12,6 +12,7 @@ import {
   COLORS,
   STORY_NPCS,
   TERRITORIES,
+  SAFEHOUSE,
   clamp,
   lerp,
   randRange
@@ -432,6 +433,7 @@ const palettes = [
     this._buildDistricts();
     this._buildCityLife();
     this._buildPropertyMarkers();
+    this._buildSafehouse();
     this._buildTerritories();
     this._buildIsland();
     this._buildHarbour();
@@ -1095,6 +1097,31 @@ const palettes = [
   setProperties(props = {}) {
     if (!Array.isArray(this.propertyMarkers)) return;
     for (const m of this.propertyMarkers) m.group.visible = (props[m.kind] || 0) > 0;
+  }
+
+  _buildSafehouse() {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    const g = new THREE.Group();
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.7 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(10, 5, 9), wallMat);
+    body.position.y = 2.5;
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(11, 0.5, 10), roofMat);
+    roof.position.y = 5.2;
+    const door = new THREE.Mesh(
+      new THREE.BoxGeometry(2, 3, 0.3),
+      new THREE.MeshBasicMaterial({ color: 0x22c55e })
+    );
+    door.position.set(0, 1.5, 4.6);
+    g.add(body, roof, door);
+    g.position.set(SAFEHOUSE.x, 0, SAFEHOUSE.z);
+    g.visible = false;
+    this.scene.add(g);
+    this.safehouseMesh = g;
+  }
+
+  setSafehouseOwned(owned = false) {
+    if (this.safehouseMesh) this.safehouseMesh.visible = Boolean(owned);
   }
 
   _buildTerritories() {

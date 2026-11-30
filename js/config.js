@@ -481,7 +481,17 @@ export const MISSION_LIST = [
   { id: 'tf1_downtown_turf', name: 'Downtown Turf', type: 'turf', territory: 'downtown', minLevel: 3, reward: 320, xp: 150, target: 4, description: 'Clear 4 rivals from Downtown and claim it.' },
   { id: 'tf2_harbour_turf', name: 'Harbour Turf', type: 'turf', territory: 'harbour', minLevel: 5, reward: 480, xp: 230, target: 5, description: 'Take the Harbour docks from the rival crew.' },
   { id: 'tf3_industrial_turf', name: 'Industrial Turf', type: 'turf', territory: 'industrial', minLevel: 8, reward: 760, xp: 380, target: 6, description: 'Claim the industrial yards in a turf war.' },
+  { id: 'rg1_target_range', name: 'Ammu-Nation Range', type: 'range_challenge', minLevel: 2, reward: 900, xp: 350, timeLimit: 60, description: 'Hit moving targets: Bronze 800, Silver 1500, Gold 2400.' },
+  { id: 'tw1_turf_defense', name: 'Turf Defense', type: 'turf_waves', minLevel: 5, reward: 1100, xp: 480, timeLimit: 135, territory: 'downtown', waves: 3, description: 'Defend your turf through 3 enemy waves.' },
+  { id: 'tw2_harbour_defense', name: 'Harbour Defense', type: 'turf_waves', minLevel: 9, reward: 1800, xp: 760, timeLimit: 150, territory: 'harbour', waves: 3, description: 'Hold the harbour against a full crew assault.' },
 ];
+
+export const SAFEHOUSE = {
+  cost: 1500,
+  x: 174,
+  z: 116,
+  label: 'MEOW SAFE HOUSE'
+};
 
 export const LEVEL_TITLES = [
   'Rookie Wheel',

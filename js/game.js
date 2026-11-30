@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import anime from 'animejs';
-import { WORLD_CFG, CAR_CFG, SPEED_LEVELS, FLIGHT, COLORS, INPUT, SURVIVAL, FUEL, PIZZA, TRAIN, TAXI, SHOP, VEHICLE_TYPES, MISSION_LIST, LEVEL_TITLES, WEAPONS, ENEMIES, ACTS, STORY_NPCS, TERRITORIES, clamp, lerp } from './config.js';
+import { WORLD_CFG, CAR_CFG, SPEED_LEVELS, FLIGHT, COLORS, INPUT, SURVIVAL, FUEL, PIZZA, TRAIN, TAXI, SHOP, VEHICLE_TYPES, MISSION_LIST, LEVEL_TITLES, WEAPONS, ENEMIES, ACTS, STORY_NPCS, TERRITORIES, SAFEHOUSE, clamp, lerp } from './config.js';
 import Car from './car.js';
 import World from './world.js';
 import Effects from './effects.js';
@@ -68,6 +68,7 @@ export class Game {
     this.catCooldown = 0;
     this.properties = this.profile.properties || { apartment: 0, store: 0, carpark: 0 };
     this.territories = this.profile.territories || {};
+    this.safehouseOwned = Boolean(this.profile.safehouseOwned);
     this.armor = this.profile.armor || 0;
     this.reserveAmmo = this.profile.reserveAmmo || { pistol: 60, smg: 180, rifle: 40 };
     this._reloadTimer = 0;
@@ -97,7 +98,10 @@ export class Game {
       this.car.elevatedSurfaces = this.world.elevatedSurfaces;
     }
     // Start in an open downtown intersection, not under the flyover deck.
-    this.spawnPoint = { x: 116, z: 116, heading: -Math.PI * 0.5 };
+    this.spawnPoint = this.safehouseOwned
+      ? { x: SAFEHOUSE.x, z: SAFEHOUSE.z, heading: -Math.PI * 0.5 }
+      : { x: 116, z: 116, heading: -Math.PI * 0.5 };
+    if (typeof this.world.setSafehouseOwned === 'function') this.world.setSafehouseOwned(this.safehouseOwned);
     if (this.car && this.car.group) {
       this.car.group.position.set(this.spawnPoint.x, 0, this.spawnPoint.z);
       this.car.heading = this.spawnPoint.heading;
@@ -625,6 +629,24 @@ export class Game {
 
     const petBtn = document.getElementById('touch-pet');
     if (petBtn) petBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this._petCat(); });
+    const safeBtn = document.getElementById('touch-safe');
+    if (safeBtn) safeBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this._useSafehouse(); });
+    const safebuy = document.querySelector('[data-safehouse]');
+    if (safebuy) {
+      safebuy.addEventListener('click', () => {
+        if (this.safehouseOwned || (this.coins || 0) < SAFEHOUSE.cost) {
+          if (typeof this._toast === 'function') this._toast(this.safehouseOwned ? 'SAFE HOUSE OWNED' : `NEED $${SAFEHOUSE.cost}`, 1500);
+          return;
+        }
+        this.coins -= SAFEHOUSE.cost;
+        this.safehouseOwned = true;
+        if (typeof CityStorage.save === 'function') CityStorage.save({ coins: this.coins, safehouseOwned: true });
+        if (this.world && typeof this.world.setSafehouseOwned === 'function') this.world.setSafehouseOwned(true);
+        this.spawnPoint = { x: SAFEHOUSE.x, z: SAFEHOUSE.z, heading: -Math.PI * 0.5 };
+        if (typeof this._toast === 'function') this._toast('SAFE HOUSE BOUGHT - RESPAWN MOVED', 2000);
+        this._updateHud();
+      });
+    }
 
     const levelContinue = document.getElementById('level-continue');
     if (levelContinue) {
@@ -1041,7 +1063,12 @@ export class Game {
     this.coins = profile.coins || 0;
     this.properties = profile.properties || { apartment: 0, store: 0, carpark: 0 };
     this.territories = profile.territories || {};
+    this.safehouseOwned = Boolean(profile.safehouseOwned);
     if (this.world && typeof this.world.setTerritories === 'function') this.world.setTerritories(this.territories);
+    if (this.world && typeof this.world.setSafehouseOwned === 'function') this.world.setSafehouseOwned(this.safehouseOwned);
+    this.spawnPoint = this.safehouseOwned
+      ? { x: SAFEHOUSE.x, z: SAFEHOUSE.z, heading: -Math.PI * 0.5 }
+      : { x: 116, z: 116, heading: -Math.PI * 0.5 };
     const ownedZones = Object.values(this.territories).filter((v) => v === 'player').length;
     const turfIncome = Math.floor(Math.max(0, Math.min((Date.now() - (profile.lastPlayed || Date.now())) / 1000, 8 * 3600)) / 60) * ownedZones * 8;
     if (turfIncome > 0) {
@@ -1530,6 +1557,11 @@ _clearMissionMarker() {
       this._drone = null;
     }
     this._clearJobActors();
+    this._clearRangeTargets();
+    if (this._wavePickup && this.world && this.world.scene) {
+      this.world.scene.remove(this._wavePickup);
+      this._wavePickup = null;
+    }
   }
 
   _startJobBoarding(pos, kind) {
@@ -1700,6 +1732,42 @@ _clearMissionMarker() {
     mesh.position.set(x, 1.1, z);
     this.world.scene.add(mesh);
     return mesh;
+  }
+
+  _spawnRangeTargets(x, z) {
+    if (!this.world || !this.world.scene || typeof THREE === 'undefined') return;
+    this._clearRangeTargets();
+    const geo = new THREE.BoxGeometry(2.2, 2.6, 0.3);
+    const faceMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    this._miniTargets = [];
+    for (let i = 0; i < 5; i++) {
+      const board = new THREE.Mesh(geo, faceMat);
+      const bull = new THREE.Mesh(new THREE.CircleGeometry(0.5, 12), ringMat);
+      bull.position.z = 0.18;
+      board.add(bull);
+      const lane = i % 3;
+      board.position.set(x + (lane - 1) * 6, 1.4 + lane * 0.4, z - 12 - lane * 13);
+      this.world.scene.add(board);
+      this._miniTargets.push({ mesh: board, lane, phase: i * 1.3, center: board.position.x });
+    }
+  }
+
+  _clearRangeTargets() {
+    if (!Array.isArray(this._miniTargets)) { this._miniTargets = []; return; }
+    for (const t of this._miniTargets) {
+      if (t && t.mesh && t.mesh.parent) t.mesh.parent.remove(t.mesh);
+    }
+    this._miniTargets.length = 0;
+  }
+
+  _updateRangeTargets(dt) {
+    if (!Array.isArray(this._miniTargets)) return;
+    for (const t of this._miniTargets) {
+      if (!t || !t.mesh) continue;
+      t.phase += dt * (0.8 + t.lane * 0.25);
+      t.mesh.position.x = t.center + Math.sin(t.phase) * 4.5;
+    }
   }
 
   _nearJobTarget(pos, target, radius, maxVertical = 4.5) {
@@ -2888,7 +2956,8 @@ _shoot() {
 
   const wKey = this.weapon || 'fists';
   const cfg = (typeof WEAPONS !== 'undefined' && WEAPONS[wKey]) ? WEAPONS[wKey] : { damage: 8, range: 3, cooldown: 0.4, ammo: Infinity };
-  const curAmmo = wKey === 'fists' ? Infinity : (this.ammo && typeof this.ammo[wKey] === 'number' ? this.ammo[wKey] : 0);
+  const inRangeMission = Boolean(this.activeMission && this.activeMission.def && this.activeMission.def.type === 'range_challenge');
+  const curAmmo = (wKey === 'fists' || inRangeMission) ? Infinity : (this.ammo && typeof this.ammo[wKey] === 'number' ? this.ammo[wKey] : 0);
 
   if (wKey !== 'fists' && curAmmo <= 0) {
     this.weapon = 'fists';
@@ -2899,7 +2968,7 @@ _shoot() {
 
   this._fireCooldown = cfg.cooldown || 0.3;
   this.audio.gunshot();
-  if (wKey !== 'fists' && this.ammo) {
+  if (wKey !== 'fists' && this.ammo && !inRangeMission) {
     this.ammo[wKey] = Math.max(0, curAmmo - 1);
   }
 
@@ -2923,8 +2992,36 @@ _shoot() {
       }
     }
   }
+  let hitTarget = false;
+  if (inRangeMission && Array.isArray(this._miniTargets)) {
+    for (const t of this._miniTargets) {
+      if (!t || !t.mesh) continue;
+      const dx = t.mesh.position.x - this.player.x;
+      const dz = t.mesh.position.z - this.player.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > range || dist < 0.001) continue;
+      const dot = (dx / dist) * fx + (dz / dist) * fz;
+      if (dot <= 0.82) continue;
+      hitTarget = true;
+      const mState = this.activeMission;
+      mState.combo = Math.min(4, (mState.combo || 0) + 1);
+      const points = (dot > 0.96 ? 100 : 40) * mState.combo;
+      mState.score = (mState.score || 0) + points;
+      if (this.effects && typeof this.effects.impact === 'function') {
+        this.effects.impact({ x: t.mesh.position.x, y: 1.4, z: t.mesh.position.z });
+      }
+      if (typeof this._toast === 'function') this._toast(`+${points} PTS • ${mState.combo}X`, 900);
+      break;
+    }
+  }
+  if (inRangeMission && !hitTarget && this.activeMission) this.activeMission.combo = 0;
   if (typeof this._updateHud === 'function') this._updateHud();
 }
+
+  _spawnWave(count = 4) {
+    this.enemies = [];
+    if (typeof this._spawnEnemies === 'function') this._spawnEnemies(count);
+  }
 
   _spawnEnemies(count = 5) {
     if (!this.scene || typeof THREE === 'undefined') return;
@@ -3143,6 +3240,37 @@ _updateEnemies(dt = 0) {
         baseKills: this.combatKills || 0
       };
       if (typeof this._toast === 'function') this._toast(`TURF WAR: ${def.name.toUpperCase()}`, 2000);
+      this._updateHud();
+      return;
+    }
+    if (def.type === 'range_challenge') {
+      const gp = this.world && this.world.gunStorePos ? this.world.gunStorePos : { x: 116, z: 116 };
+      const marker = this._createMissionRing(gp.x, gp.z, 0x22c55e);
+      this._spawnRangeTargets(gp.x, gp.z);
+      this.activeMission = {
+        id: def.id, def, isReplay, progress: 0, target: 3,
+        timeLeft: def.timeLimit || 60,
+        checkpointTarget: { x: gp.x, z: gp.z }, marker,
+        rangeChallenge: true, score: 0, combo: 0, misses: 0
+      };
+      if (typeof this._toast === 'function') this._toast('RANGE: BRONZE 800 / SILVER 1500 / GOLD 2400', 2300);
+      this._updateHud();
+      return;
+    }
+    if (def.type === 'turf_waves') {
+      const tId = def.territory || 'downtown';
+      const zone = (typeof TERRITORIES !== 'undefined' ? TERRITORIES : []).find((t) => t.id === tId) || { x: 0, z: 0, radius: 45 };
+      const marker = this._createMissionRing(zone.x, zone.z, 0x22c55e);
+      this.activeMission = {
+        id: def.id, def, isReplay, progress: 0, target: def.waves || 3,
+        timeLeft: def.timeLimit || 135,
+        checkpointTarget: { x: zone.x, z: zone.z }, marker,
+        turfWaves: true, territoryId: tId,
+        wave: 0, waveKills: 0, waveTarget: 4, waveTime: 45,
+        outsideTime: 0, baseKills: this.combatKills || 0
+      };
+      this._spawnWave(4);
+      if (typeof this._toast === 'function') this._toast(`TURF DEFENSE: HOLD ${zone.name || tId.toUpperCase()}`, 2200);
       this._updateHud();
       return;
     }
@@ -3378,6 +3506,13 @@ _updateEnemies(dt = 0) {
       return;
     }
 
+    if (mState.failed) {
+      this._clearMissionMarker();
+      this.activeMission = null;
+      if (typeof this._toast === 'function') this._toast('MISSION FAILED', 1800);
+      return;
+    }
+
     if (typeof mState.timeLeft === 'number') {
       mState.timeLeft = Math.max(0, mState.timeLeft - safeDt);
       if (mState.timeLeft <= 0) {
@@ -3402,6 +3537,57 @@ _updateEnemies(dt = 0) {
         mState.progress += curFares - (mState.lastFareCount || 0);
         mState.lastFareCount = curFares;
         mState.lastFares = this.taxiEarnings || 0;
+      }
+    } else if (def.type === 'range_challenge') {
+      if (mState.marker) mState.marker.rotation.y += safeDt * 2.2;
+      this._updateRangeTargets(safeDt);
+      const gp = mState.checkpointTarget;
+      if (gp && Math.hypot(px - gp.x, pz - gp.z) > 14) {
+        mState.failed = true;
+      }
+      const tiers = [800, 1500, 2400];
+      while (mState.progress < 3 && mState.score >= tiers[mState.progress]) {
+        mState.progress += 1;
+        if (typeof this._toast === 'function') {
+          this._toast(`${['BRONZE', 'SILVER', 'GOLD'][mState.progress - 1]} - ${mState.score} PTS`, 1800);
+        }
+      }
+    } else if (def.type === 'turf_waves') {
+      if (mState.marker) mState.marker.rotation.y += safeDt * 2.2;
+      const zone = (typeof TERRITORIES !== 'undefined' ? TERRITORIES : []).find((t) => t.id === mState.territoryId) || mState.checkpointTarget;
+      const inside = Math.hypot(px - zone.x, pz - zone.z) <= (zone.radius || 45) + 5;
+      mState.outsideTime = inside ? 0 : mState.outsideTime + safeDt;
+      if (mState.outsideTime > 6) mState.failed = true;
+      mState.waveTime -= safeDt;
+      mState.waveKills = Math.min(mState.waveTarget, (this.combatKills || 0) - mState.baseKills);
+      if (mState.waveKills >= mState.waveTarget) {
+        mState.wave += 1;
+        mState.progress = mState.wave;
+        mState.baseKills = this.combatKills || 0;
+        mState.waveKills = 0;
+        mState.waveTime = 45;
+        mState.waveTarget = 4 + mState.wave * 2;
+        if (mState.wave < mState.target) {
+          this._spawnWave(mState.waveTarget);
+          if (typeof this._toast === 'function') this._toast(`WAVE ${mState.wave + 1} - ${mState.waveTarget} RIVALS`, 1900);
+          if (!this._wavePickup && this.world && this.world.scene && typeof THREE !== 'undefined') {
+            const pickup = new THREE.Mesh(
+              new THREE.BoxGeometry(1, 1, 1),
+              new THREE.MeshBasicMaterial({ color: 0x22c55e })
+            );
+            pickup.position.set(zone.x, 1.2, zone.z + 8);
+            this.world.scene.add(pickup);
+            this._wavePickup = pickup;
+          }
+        }
+      }
+      if (mState.waveTime <= 0) mState.failed = true;
+      if (this._wavePickup && Math.hypot(px - this._wavePickup.position.x, pz - this._wavePickup.position.z) < 4) {
+        this.health = Math.min((typeof SURVIVAL !== 'undefined' && SURVIVAL.maxHealth) || 100, (this.health || 0) + 50);
+        this.armor = Math.min(100, (this.armor || 0) + 50);
+        if (this.world && this.world.scene) this.world.scene.remove(this._wavePickup);
+        this._wavePickup = null;
+        if (typeof this._toast === 'function') this._toast('+50 HEALTH / +50 ARMOUR', 1500);
       }
     } else if (def.type === 'heist_chain') {
       if (mState.marker) mState.marker.rotation.y += safeDt * 2.4;
@@ -3858,6 +4044,29 @@ _updateEnemies(dt = 0) {
     if (finishBtn) finishBtn.textContent = `FINISH: ${String(this.car && this.car.finish ? this.car.finish : this.profile.finish || 'gloss').toUpperCase()}`;
   }
 
+  _useSafehouse() {
+    if (!this.safehouseOwned) {
+      if (typeof this._toast === 'function') this._toast('BUY A SAFE HOUSE IN THE SHOP', 1600);
+      return;
+    }
+    const p = this.onFoot && this.player ? this.player : (this.car && typeof this.car.getPosition === 'function' ? this.car.getPosition() : { x: 0, z: 0 });
+    if (Math.hypot(p.x - SAFEHOUSE.x, p.z - SAFEHOUSE.z) > 12) {
+      if (typeof this._toast === 'function') this._toast('GO TO YOUR SAFE HOUSE', 1500);
+      return;
+    }
+    const maxHp = (typeof SURVIVAL !== 'undefined' && SURVIVAL.maxHealth) || 100;
+    this.health = maxHp;
+    this.armor = 100;
+    if (this.player) this.player.health = maxHp;
+    if (typeof FUEL !== 'undefined' && FUEL.max) this.fuel = FUEL.max;
+    if (this.car && typeof this.car.repairVehicle === 'function') this.car.repairVehicle();
+    this.wanted = 0;
+    this.spawnPoint = { x: SAFEHOUSE.x, z: SAFEHOUSE.z, heading: -Math.PI * 0.5 };
+    if (typeof CityStorage.save === 'function') CityStorage.save({ lastPlayed: Date.now() });
+    if (typeof this._toast === 'function') this._toast('SAFE HOUSE - HEALTH, ARMOUR, FUEL RESTORED', 2200);
+    this._updateHud();
+  }
+
   _checkToll(dt) {
     if (this._tollCooldown > 0) this._tollCooldown = Math.max(0, this._tollCooldown - dt);
     if (this.onFoot || !this.world || !Array.isArray(this.world.tollBooths)) return;
@@ -4069,6 +4278,12 @@ _updateEnemies(dt = 0) {
     const timerPart = typeof mState.timeLeft === 'number' ? ` • ${Math.ceil(mState.timeLeft)}s` : '';
     const dailyTag = def.daily ? 'DAILY ' : '';
 
+    if (def.type === 'range_challenge') {
+      return `RANGE ${mState.score || 0} PTS • ${mState.combo || 0}X${timerPart}`;
+    }
+    if (def.type === 'turf_waves') {
+      return `TURF WAVE ${Math.floor(mState.wave || 0) + 1}/${mState.target} • ${Math.ceil(mState.waveTime || 0)}s${timerPart}`;
+    }
     if (def.type === 'heist_chain') {
       const labels = ['PLAN', 'BREAK IN', 'ESCAPE', 'LAUNDER'];
       return `HEIST ${Math.floor(mState.progress || 0)}/${mState.target}: ${labels[Math.min(3, Math.floor(mState.progress || 0))]}${timerPart}`;
@@ -4196,6 +4411,12 @@ _updateEnemies(dt = 0) {
     if (document.body) document.body.classList.toggle('on-foot', Boolean(this.onFoot));
     const crossEl = document.getElementById('crosshair');
     if (crossEl) crossEl.classList.toggle('hidden', !(this.aiming && this.onFoot));
+
+    const safeBtn2 = document.getElementById('touch-safe');
+    if (safeBtn2) {
+      const p2 = this.onFoot && this.player ? this.player : (this.car && typeof this.car.getPosition === 'function' ? this.car.getPosition() : { x: 0, z: 0 });
+      safeBtn2.classList.toggle('hidden', !(this.safehouseOwned && Math.hypot(p2.x - SAFEHOUSE.x, p2.z - SAFEHOUSE.z) < 12));
+    }
 
     const petBtn2 = document.getElementById('touch-pet');
     if (petBtn2) {
@@ -4567,6 +4788,22 @@ _updateMinimap() {
         ctx.beginPath();
         ctx.arc(toX(t.x), toY(t.z), (t.radius / viewSpan) * w, 0, Math.PI * 2);
         ctx.stroke();
+      }
+    }
+
+    if (this.world && this.world.gunStorePos) {
+      ctx.fillStyle = '#f472b6';
+      ctx.fillText('G', toX(this.world.gunStorePos.x), toY(this.world.gunStorePos.z));
+    }
+    if (this.safehouseOwned) {
+      ctx.fillStyle = '#22c55e';
+      ctx.fillText('S', toX(SAFEHOUSE.x), toY(SAFEHOUSE.z));
+    }
+    if (this.activeMission && this.activeMission.def && this.activeMission.def.type === 'turf_waves') {
+      const zone = (typeof TERRITORIES !== 'undefined' ? TERRITORIES : []).find((t) => t.id === this.activeMission.def.territory) || this.activeMission.checkpointTarget;
+      if (zone) {
+        ctx.fillStyle = '#ef4444';
+        ctx.fillText('W', toX(zone.x), toY(zone.z));
       }
     }
 
