@@ -3612,6 +3612,13 @@ _respawnPedestrian(ped, playerPos, initial = false) {
         }
       }
       agent.currentSpeed = lerp(agent.currentSpeed, targetSpeed, dt * 6);
+      // Recycle vehicles that stay parked in traffic instead of leaving them frozen.
+      if (agent.currentSpeed < 0.5) agent._stallTimer = (agent._stallTimer || 0) + dt;
+      else agent._stallTimer = 0;
+      if (agent._stallTimer > 9) {
+        this._respawnTrafficAgent(agent, playerPos, false);
+        continue;
+      }
 
       if (!agent.turning && !redStop && Array.isArray(this.intersectionGrid)) {
         const grid = this.intersectionGrid;

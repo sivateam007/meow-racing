@@ -815,9 +815,12 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
     return best;
   }
 
-  _clampToElevated(x, z, y) {
+  _clampToElevated(x, z, y, heading = 0) {
     if (y <= 3) return null;
     const surfaces = Array.isArray(this.elevatedSurfaces) ? this.elevatedSurfaces : [];
+    const travelX = -Math.sin(heading || 0);
+    const travelZ = -Math.cos(heading || 0);
+    let best = null;
     for (const s of surfaces) {
       if (!s) continue;
       const dx = s.bx - s.ax;
@@ -834,20 +837,24 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
       const crossZ = z - pz;
       const cross = Math.hypot(crossX, crossZ);
       if (cross > (s.width || 14) * 0.5 + 6) continue;
-      if (s.closed && (tRaw < 0.03 || tRaw > 0.97)) {
-        const ct = clamp(tRaw, 0.03, 0.97);
-        return { x: s.ax + dx * ct, z: s.az + dz * ct };
+      // Prefer the deck aligned with the current heading, so turning at the
+      // upper junction can switch from the X deck to the Z deck.
+      const align = Math.abs(s.axis === 'z' ? travelZ : travelX);
+      const score = align * 10 - cross;
+      if (!best || score > best.score) {
+        best = { s, tRaw, t, px, pz, crossX, crossZ, cross, score };
       }
-      // At ramp/deck transitions the neighbouring surface takes over; do not
-      // treat the endpoint as a side edge or the car gets braked forever.
-      if (!s.closed && (tRaw <= 0.03 || tRaw >= 0.97)) continue;
-      const limit = (s.width || 14) * 0.5 - 1.2;
-      if (cross <= limit) return null;
-      const nx = crossX / (cross || 1);
-      const nz = crossZ / (cross || 1);
-      return { x: px + nx * limit, z: pz + nz * limit };
     }
-    return null;
+    if (!best) return null;
+    const { s, tRaw, px, pz, crossX, crossZ, cross } = best;
+    if (s.closed && (tRaw < 0.03 || tRaw > 0.97)) {
+      const ct = clamp(tRaw, 0.03, 0.97);
+      return { x: s.ax + (s.bx - s.ax) * ct, z: s.az + (s.bz - s.az) * ct };
+    }
+    if (!s.closed && (tRaw <= 0.03 || tRaw >= 0.97)) return null;
+    const limit = (s.width || 14) * 0.5 - 1.2;
+    if (cross <= limit) return null;
+    return { x: px + (crossX / (cross || 1)) * limit, z: pz + (crossZ / (cross || 1)) * limit };
   }
 
   update(dt, input = {}) {
@@ -924,11 +931,10 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
     this.group.position.y += (groundY - this.group.position.y) * Math.min(1, safeDt * 6);
     if (Math.abs(this.group.position.y - groundY) < 0.02) this.group.position.y = groundY;
     if (this.group.position.y > 3) {
-      const clamped = this._clampToElevated(this.group.position.x, this.group.position.z, this.group.position.y);
+      const clamped = this._clampToElevated(this.group.position.x, this.group.position.z, this.group.position.y, this.heading);
       if (clamped) {
         this.group.position.x = clamped.x;
         this.group.position.z = clamped.z;
-        this.speed *= 0.7;
         this.lateralSpeed *= 0.3;
       }
     }

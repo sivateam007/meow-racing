@@ -96,6 +96,13 @@ export class Game {
     if (this.car && Array.isArray(this.world.elevatedSurfaces)) {
       this.car.elevatedSurfaces = this.world.elevatedSurfaces;
     }
+    // Start in an open downtown intersection, not under the flyover deck.
+    this.spawnPoint = { x: 116, z: 116, heading: -Math.PI * 0.5 };
+    if (this.car && this.car.group) {
+      this.car.group.position.set(this.spawnPoint.x, 0, this.spawnPoint.z);
+      this.car.heading = this.spawnPoint.heading;
+      this.car.group.rotation.y = this.spawnPoint.heading;
+    }
     this.world.onHorn = (x, z) => {
       if (this.audio && typeof this.audio.horn === 'function') this.audio.horn();
       if (typeof this.world.scatterPeds === 'function') this.world.scatterPeds(x, z, 10, 2.2);
@@ -1284,7 +1291,7 @@ _onCrash(worldPos) {
     if (this.health <= 0) {
       this.health = SURVIVAL.maxHealth;
       this.wanted = 0;
-      this.car.reset(0, 0, 0);
+      this.car.reset(this.spawnPoint ? this.spawnPoint.x : 116, this.spawnPoint ? this.spawnPoint.z : 116, this.spawnPoint ? this.spawnPoint.heading : -Math.PI * 0.5);
     }
   }
 

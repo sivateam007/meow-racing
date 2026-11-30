@@ -1491,6 +1491,22 @@ passenger/dropoff; pizza handoff prop created; ambulance boarding worked with a 
 
 ---
 
+## Step 70 — Better spawn, flyover turning and no frozen traffic
+
+User asked for a nicer start location, ability to turn on the flyover, and fewer stationary vehicles.
+
+- Spawn moved from (0,0) under the flyover to the open intersection (116,116), heading −π/2;
+  crash respawn uses the same `spawnPoint`.
+- `_clampToElevated()` now chooses the surface aligned with the car's heading, so at the upper
+  junction a left/right turn switches from the X deck to the Z deck. Rail clamping no longer damps
+  forward speed, so the car keeps moving while steering.
+- Traffic vehicles that remain below 0.5 speed for 9 s are recycled, eliminating permanent jams.
+
+**Acceptance:** spawn (116,116) heading −1.57; flyover turn from (−20,0) moved to x −5.8 / z −20.3 on
+the perpendicular deck with speed preserved; traffic stopped count 0; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
