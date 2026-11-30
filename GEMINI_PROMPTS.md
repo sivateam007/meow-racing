@@ -1393,6 +1393,25 @@ ready after first draw; traffic grid turn worked; headless FPS improved 6→14; 
 
 ---
 
+## Step 64 — Resume: chopper visibility, view, rooftop landing and lag
+
+After the server restart, resumed the chopper work and verified the full flight loop.
+
+- Heli model was fine; the earlier "invisible" view was a leftover descent state plus a camera that
+  looked too far ahead. Selecting any vehicle now forces `car.group.visible = true`, and FLY does too.
+- Flight camera changed to a proper 3/4 chase view: side offset 6, height 8, distance 13, looking
+  only 2 units ahead. The whole helicopter is now framed in view.
+- Rooftop landing: `flightAltitude` clamps to `_buildingTopAt(x,z) + 1.2`, so the chopper stops on
+  top of a building instead of entering it; takeoff begins at roof height when over a building.
+- Lag: default quality is now MED (auto-downgrades to LOW if FPS < 22 once per session), rain
+  particles 700→420, outskirts props 160→110.
+
+**Acceptance:** screenshot confirmed blue helicopter with rotors fully visible at altitude 20;
+rooftop test clamped altitude to building height 27.08 + 1.2 = 28.3; low quality showed 55 peds;
+zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

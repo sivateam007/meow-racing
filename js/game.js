@@ -61,6 +61,7 @@ export class Game {
     this._fpsFrames = 0;
     this._fpsTimer = 0;
     this._fps = 0;
+    this._autoQualityDone = false;
     this.showFps = false;
     this.catMesh = null;
     this.catPhase = 0;
@@ -163,7 +164,7 @@ export class Game {
     if ('useLegacyLights' in this.renderer) {
       this.renderer.useLegacyLights = false;
     }
-    this._setQuality(this.profile.quality || 'high', true);
+    this._setQuality(this.profile.quality || 'med', true);
 
     if (!this.canvas && this.renderer.domElement) {
       document.body.appendChild(this.renderer.domElement);
@@ -348,6 +349,7 @@ export class Game {
         }
         CityStorage.unlockVehicle(vType);
         this.currentVehicle = vType;
+        if (this.car && this.car.group) this.car.group.visible = true;
         if (this.car && typeof this.car.setVehicleType === 'function') {
           this.car.setVehicleType(vType);
         }
@@ -1321,9 +1323,10 @@ _onCrash(worldPos) {
     const sinH = Math.sin(heading);
     const cosH = Math.cos(heading);
 
-    const offX = isBike ? 0 : CAR_CFG.cameraOffset.x;
-    const offY = isBike ? 3.2 : CAR_CFG.cameraOffset.y;
-    const offZ = isBike ? 7.2 : CAR_CFG.cameraOffset.z;
+    const flying = this.flightMode;
+    const offX = flying ? 6 : (isBike ? 0 : CAR_CFG.cameraOffset.x);
+    const offY = flying ? 8 : (isBike ? 3.2 : CAR_CFG.cameraOffset.y);
+    const offZ = flying ? 13 : (isBike ? 7.2 : CAR_CFG.cameraOffset.z);
 
     const desiredX = pos.x + offX * cosH + offZ * sinH;
     const desiredY = pos.y + offY;
@@ -1334,9 +1337,9 @@ _onCrash(worldPos) {
     this.camera.position.y += (desiredY - this.camera.position.y) * lerpFactor;
     this.camera.position.z += (desiredZ - this.camera.position.z) * lerpFactor;
 
-    const lookAhead = isBike ? 9 : Math.abs(CAR_CFG.cameraLookAhead.z);
+    const lookAhead = flying ? 2 : (isBike ? 9 : Math.abs(CAR_CFG.cameraLookAhead.z));
     const lookX = pos.x - sinH * lookAhead;
-    const lookY = pos.y + (isBike ? 1.1 : CAR_CFG.cameraLookAhead.y);
+    const lookY = pos.y + (flying ? 0.8 : (isBike ? 1.1 : CAR_CFG.cameraLookAhead.y));
     const lookZ = pos.z - cosH * lookAhead;
 
     this.camera.lookAt(lookX, lookY, lookZ);
@@ -2228,9 +2231,11 @@ _clearFlightMissionMarker() {
       return;
     }
     this.flightMode = !this.flightMode;
+    if (this.car && this.car.group) this.car.group.visible = true;
     const alt = (typeof FLIGHT !== 'undefined' && typeof FLIGHT.liftPerSec === 'number') ? FLIGHT.liftPerSec : 14;
     if (this.flightMode) {
-      this.flightAltitude = 8;
+      const roofStart = this.car && this.car.group ? this._buildingTopAt(this.car.group.position.x, this.car.group.position.z) : 0;
+      this.flightAltitude = roofStart > 0 ? roofStart + 1.2 : 8;
       this._flightVel = 0;
       this._flightYawRate = 0;
       if (this.car && this.car.group && this.car.group.position) {
@@ -2387,10 +2392,13 @@ _updateFlight(dt = 0, input = {}) {
         this.flightAltitude = clamp(nextAlt, 0, maxAlt);
         // Rooftop landing: settling onto a building stops descent at its roof height.
         const roof = this._buildingTopAt(this.car.group.position.x, this.car.group.position.z);
-        if (roof > 0 && this.flightAltitude <= roof + 2.5 && this._liftRate <= 0) {
+        if (roof > 0 && this.flightAltitude < roof + 1.2) {
+          // Never render the chopper inside a building while climbing or descending.
           this.flightAltitude = roof + 1.2;
-          this._liftRate = 0;
-          this._flightVel = 0;
+          if (this._liftRate < 0) {
+            this._liftRate = 0;
+            this._flightVel = 0;
+          }
         }
         // Group carries the altitude so the chase camera can follow; chassis stays at 0
         // relative to the group (otherwise the model renders at 2x altitude and vanishes).
@@ -4563,6 +4571,10 @@ _updateMinimap() {
     this._fpsTimer += Math.min(rawDt, 0.5);
     if (this._fpsTimer >= 0.5) {
       this._fps = Math.round(this._fpsFrames / this._fpsTimer);
+      if (this._fps > 0 && this._fps < 22 && !this._autoQualityDone && this.quality !== 'low') {
+        this._autoQualityDone = true;
+        this._setQuality('low', true);
+      }
       this._fpsFrames = 0;
       this._fpsTimer = 0;
       const fpsEl = document.getElementById('hud-fps-value');

@@ -471,7 +471,7 @@ const palettes = [
     const wallGeo = new THREE.BoxGeometry(6, 3.4, 5.4);
     const roofGeo = new THREE.ConeGeometry(4.6, 2.4, 4);
 
-    const count = 160;
+    const count = 110;
     const edge = WORLD_CFG.halfSpan - WORLD_CFG.roadWidth * 0.5;
     for (let i = 0; i < count; i++) {
       const prop = new THREE.Group();
@@ -1004,7 +1004,7 @@ const palettes = [
 
   _buildRain() {
     if (!this.scene || typeof THREE === 'undefined') return;
-    const count = 700;
+    const count = 420;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       positions[i * 3] = (Math.random() * 2 - 1) * 70;
