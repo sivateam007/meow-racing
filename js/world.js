@@ -17,6 +17,7 @@ import {
   lerp,
   randRange
 } from './config.js';
+import { VEHICLE_SHARED } from './car.js';
 
 export class World {
   constructor(scene, sunLight = null) {
@@ -39,6 +40,7 @@ export class World {
     this.trafficLights = [];
     this.trafficPool = [];
     this.pedPool = [];
+    this._gameQuality = 'high';
     this.busStops = [];
     this.collectibles = [];
     this.weather = { raining: false, timer: 0, flash: 0 };
@@ -2654,6 +2656,59 @@ _buildStreetFurniture() {
     });
   }
 
+  _applyTrafficDetailUpgrade(group, colorHex = 0x64748b, w = 1.9, h = 1.4, l = 4.2, wheelR = 0.36) {
+    if (!group || !Array.isArray(group.children) || group.children.length >= 14 || !VEHICLE_SHARED) return;
+    const hexNum = typeof colorHex === 'number' ? colorHex : parseInt(String(colorHex || '64748b').replace('#', ''), 16);
+    const safeColor = Number.isFinite(hexNum) ? hexNum : 0x64748b;
+    const bodyMat = new THREE.MeshStandardMaterial({ color: safeColor, roughness: 0.32, metalness: 0.35 });
+    const baseH = Math.max(0.28, wheelR * 0.82);
+    const beltY = baseH + h * 0.42;
+    let added = 0;
+    const tryAdd = (mesh) => {
+      if (!mesh || added >= 5 || group.children.length >= 14) return;
+      mesh.userData = mesh.userData || {};
+      mesh.userData.trafficDetail = true;
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      group.add(mesh);
+      added++;
+    };
+
+    const cabin = new THREE.Mesh(VEHICLE_SHARED.lamp, VEHICLE_SHARED.glassMat);
+    cabin.scale.set(w * 0.8, h * 0.32, l * 0.42);
+    cabin.position.set(0, beltY + h * 0.18, -l * 0.03);
+    tryAdd(cabin);
+
+    const grille = new THREE.Mesh(VEHICLE_SHARED.grille, VEHICLE_SHARED.rubberMat);
+    grille.scale.set(w * 0.5, h * 0.18, 0.08);
+    grille.position.set(0, baseH + h * 0.22, -l * 0.502);
+    tryAdd(grille);
+
+    const mirrorPair = new THREE.Mesh(VEHICLE_SHARED.mirror, bodyMat);
+    mirrorPair.scale.set(w * 1.08, 0.1, 0.14);
+    mirrorPair.position.set(0, beltY + h * 0.06, -l * 0.16);
+    tryAdd(mirrorPair);
+
+    const headBar = new THREE.Mesh(VEHICLE_SHARED.lamp, VEHICLE_SHARED.headLensMat);
+    headBar.scale.set(w * 0.76, h * 0.1, 0.07);
+    headBar.position.set(0, baseH + h * 0.27, -l * 0.504);
+    tryAdd(headBar);
+
+    const tailBar = new THREE.Mesh(VEHICLE_SHARED.lamp, VEHICLE_SHARED.tailLensMat);
+    tailBar.scale.set(w * 0.78, h * 0.1, 0.07);
+    tailBar.position.set(0, baseH + h * 0.29, l * 0.504);
+    tryAdd(tailBar);
+  }
+
+  _applyTrafficLOD(agent, dist = 0, lowQuality = false) {
+    const grp = agent && (agent.group || agent.mesh);
+    if (!grp || !Array.isArray(grp.children)) return;
+    const showDetails = !lowQuality && dist < 75;
+    for (const child of grp.children) {
+      if (child && child.userData && child.userData.trafficDetail) child.visible = showDetails;
+    }
+  }
+
   _createVehicleMesh(typeKey, colorHex) {
     const spec = (VEHICLE_TYPES && VEHICLE_TYPES[typeKey]) ||
       TRAFFIC_CFG.types[typeKey] || TRAFFIC_CFG.types.sedan;
@@ -3100,6 +3155,7 @@ if (typeKey.includes('helicopter') || typeKey === 'mini_chopper') {
       wheels.push(wm);
     }
 
+    this._applyTrafficDetailUpgrade(group, col, w, h, l, wheelR);
     return { group, wheels };
   }
 
@@ -3558,6 +3614,7 @@ _respawnPedestrian(ped, playerPos, initial = false) {
         continue;
       }
       const distToPlayer = Math.hypot(pos.x - playerPos.x, pos.z - playerPos.z);
+      this._applyTrafficLOD(agent, distToPlayer, this._gameQuality === 'low');
       if (distToPlayer > TRAFFIC_CFG.recycleDist) {
         this._respawnTrafficAgent(agent, playerPos, false);
         continue;

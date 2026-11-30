@@ -1027,6 +1027,7 @@ export class Game {
   _setQuality(level = 'high', silent = false) {
     const chosen = ['low', 'med', 'high'].includes(level) ? level : 'high';
     this.quality = chosen;
+    if (this.world) this.world._gameQuality = chosen;
     this._qualityBloom = chosen === 'low' ? 0 : (chosen === 'med' ? 0.35 : 1);
     if (this.renderer) {
       const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;

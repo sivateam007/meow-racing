@@ -1546,6 +1546,21 @@ wet look roughness 0.28→0.16, metalness 0.4→0.55; zero console errors.
 
 ---
 
+## Step 73 — Gemini-generated traffic detail + LOD (Step 2)
+
+- Exported `VEHICLE_SHARED` from car.js and imported it into world.js.
+- Added `World._applyTrafficDetailUpgrade()` using shared cache: glass cabin, grille, mirror pair,
+  headlight bar and taillight bar (tagged `userData.trafficDetail`, max 5 meshes, ≤14 children).
+  Corrected Gemini's Z directions to match -Z forward.
+- Called at the end of `_createVehicleMesh()` generic path.
+- Added `_applyTrafficLOD()` called from `_updateTraffic()` — hides detail meshes beyond 75 m or when
+  `world._gameQuality === 'low'`. Game `_setQuality()` now syncs that field.
+
+**Acceptance:** traffic car had 4 detail meshes; visible near (20 m), hidden far (200 m) and on LOW;
+quality sync worked; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CAR_CFG, SPEED_LEVELS, COLORS, VEHICLE_TYPES, clamp, lerp } from './config.js';
 
-const VEHICLE_SHARED = (() => {
+export const VEHICLE_SHARED = (() => {
   const tire = new THREE.CylinderGeometry(1, 1, 1, 14);
   tire.rotateZ(Math.PI * 0.5);
   const rim = new THREE.CylinderGeometry(0.62, 0.62, 1.03, 10);
