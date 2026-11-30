@@ -1439,6 +1439,22 @@ User reported that above 30 m the view showed only road and not the helicopter p
 
 ---
 
+## Step 67 — Gemini advisory for high-altitude chopper view
+
+User asked to use Gemini for a proper idea about the chopper view issue. Gemini advised normalizing
+altitude over the full 120 m ceiling instead of a 30 m cutoff, lowering the camera toward the rotor
+plane, raising the look target and extending look-ahead so the view pitches upward with altitude.
+
+Applied surgically in `_updateCamera()`, preserving bike offsets:
+- `level = clamp(alt / FLIGHT.maxAltitude, 0, 1)`
+- `offX 2.2`, `offY 4.8 → 1.2`, `offZ 13.5 → 16`, `lookAhead 10 → 16`, `lookY +1.5 → +4.5`
+- flight lerp 12
+
+**Acceptance:** at ALT 35 m the screenshot showed sky, horizon and the full blue helicopter centered
+slightly low in frame; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
