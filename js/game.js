@@ -2433,21 +2433,20 @@ _updateFlight(dt = 0, input = {}) {
     if (this.camera && this.camera.position) {
           const wx = groupPos ? groupPos.x : chassis.position.x;
           const wz = groupPos ? groupPos.z : chassis.position.z;
-          const wy = Math.max(0, chassis.position.y || 0);
-          const cfgCamDist = (typeof FLIGHT !== 'undefined' && typeof FLIGHT.cameraDist === 'number') ? FLIGHT.cameraDist : 18.5;
-          const cfgCamHeight = (typeof FLIGHT !== 'undefined' && typeof FLIGHT.cameraHeight === 'number') ? FLIGHT.cameraHeight : 7.5;
-
-          const speedRatio = Math.min(1, Math.abs(this._flightVel || 0) / Math.max(1, cfg.forwardSpeed || 34));
-          const altRatio = Math.min(1, wy / Math.max(1, cfg.maxAltitude || 120));
+          // Altitude lives on the GROUP, not the chassis. Reading chassis.y here
+          // pinned the camera to the street while the chopper climbed away.
+          const wy = Math.max(0, groupPos ? groupPos.y : (chassis.position.y || 0));
+          const maxAlt = (typeof FLIGHT !== 'undefined' && typeof FLIGHT.maxAltitude === 'number') ? FLIGHT.maxAltitude : 120;
+          const level = clamp(wy / Math.max(1, maxAlt), 0, 1);
           const yawLead = clamp((this._flightYawRate || 0) * 0.2, -0.32, 0.32);
           const camYaw = heading + yawLead;
 
-          const dist = cfgCamDist + speedRatio * 2.4 + altRatio * 1.5;
-          const heightOffset = cfgCamHeight + altRatio * 1.8;
+          const dist = 13.5 + level * 2.5;
+          const heightOffset = 4.8 - level * 3.6;
 
           let desiredX = wx + Math.sin(camYaw) * dist;
           let desiredZ = wz + Math.cos(camYaw) * dist;
-          let desiredY = Math.max(4.2, wy + heightOffset);
+          let desiredY = Math.max(1.5, wy + heightOffset);
 
           if (this.world && Array.isArray(this.world.colliders)) {
             for (let i = 0; i < this.world.colliders.length; i++) {
@@ -2464,12 +2463,11 @@ _updateFlight(dt = 0, input = {}) {
           }
 
           this.camera.up.set(0, 1, 0);
-          this.camera.position.lerp(new THREE.Vector3(desiredX, desiredY, desiredZ), Math.min(1, safeDt * 9));
+          this.camera.position.lerp(new THREE.Vector3(desiredX, desiredY, desiredZ), Math.min(1, safeDt * 12));
 
-          const velLead = clamp((this._flightVel || 0) * 0.14, -3.5, 5.5);
-          const lookAhead = 4.5 + velLead;
+          const lookAhead = 10 + level * 6;
           const lookX = wx - Math.sin(heading) * lookAhead;
-          const lookY = wy + 1.6 + clamp((this._liftRate || 0) * 0.6, -0.8, 1.0);
+          const lookY = wy + 1.5 + level * 3;
           const lookZ = wz - Math.cos(heading) * lookAhead;
           this.camera.lookAt(lookX, lookY, lookZ);
         }

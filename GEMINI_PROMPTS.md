@@ -1455,6 +1455,23 @@ slightly low in frame; zero console errors.
 
 ---
 
+## Step 68 — Real root cause of "after rise only road, no chopper"
+
+Analysis: `_updateFlight()` contains its own camera block that runs **after** `_updateCamera()` every
+frame and overwrites it. It read `wy = chassis.position.y`, but the chassis is intentionally held at
+0 (altitude lives on `car.group.y`), so the camera stayed at street level while the helicopter
+climbed — showing only the road.
+
+- Camera block now reads altitude from `groupPos.y`; `wy` correctly tracks flight altitude.
+- Applied Gemini's formula in this authoritative block: `level = wy / maxAltitude`, camera distance
+  13.5→16, height 4.8→1.2, look-ahead 10→16, look target +1.5→+4.5, lerp 12.
+- Kept rooftop collision backdrop logic; FOV/NOS effects unchanged.
+
+**Acceptance:** real climb at HIGH throttle to ALT 85 m showed the full blue helicopter centered with
+sky and skyline; camera y 79.1 tracked group y 76.9; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
