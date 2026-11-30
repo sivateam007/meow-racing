@@ -1561,6 +1561,23 @@ quality sync worked; zero console errors.
 
 ---
 
+## Step 74 — Gemini-generated Step 3 city expansion
+
+Applied four ADD-ONLY methods in world.js from Gemini:
+- `_buildCityLandmarks()`: 6 instanced/merged meshes — stepped observation spire + beacon ring,
+  cable-stayed bridge pylons/stays, coastal Ferris-wheel/pier frame. No shadows, no textures.
+- `_buildRooftopHelipads()`: registered pads with `y = roofHeight + 1.2`; skipped when the world
+  already had 6+ helipads and when a pad was within 12 m of an existing one, avoiding duplicates.
+- `_buildOpenFrontInteriors()`: open U-shaped bays near the gun store and safe house with 3 props
+  and back/left/right-only colliders so the front stays enterable.
+- `_buildPeripheralHighway()`: outer ring roads and a lit emissive tunnel with a height-bounded
+  roof collider (minY 5.5, maxY 8.5); no dynamic lights.
+- Calls added in buildCity() at the correct points (interiors after the gun store exists).
+
+**Acceptance:** city objects ~21k, 20 helipads (original set preserved, no duplicates), zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

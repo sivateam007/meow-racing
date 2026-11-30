@@ -446,8 +446,12 @@ const palettes = [
     this._buildStoryNPCs();
     this._buildPizzaShops();
     this._buildStarkTower();
+    this._buildCityLandmarks();
+    this._buildRooftopHelipads();
+    this._buildPeripheralHighway();
     this._addHelipads();
     this._buildGunStore();
+    this._buildOpenFrontInteriors();
     this._addNightGlow();
     this._addCityBillboards();
     this._clearRoadColliders();
@@ -2313,6 +2317,180 @@ _addHelipads() {
       : { x: -80, z: -80 };
     if (hospBlock) {
       buildPadAt(hospBlock.x, WORLD_CFG.sidewalkHeight || 0, hospBlock.z);
+    }
+  }
+
+  _buildCityLandmarks() {
+    if (!this.cityGroup || typeof THREE === 'undefined') return;
+    const halfSpan = WORLD_CFG.halfSpan || 587;
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.42, metalness: 0.78 });
+    const beaconMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const cableMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const wheelMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+    const dummy = new THREE.Object3D();
+    const tierGeo = new THREE.CylinderGeometry(1, 1, 1, 12);
+    const spire = new THREE.InstancedMesh(tierGeo, steelMat, 4);
+    spire.castShadow = false;
+    const tiers = [{ y: 18, r: 6.5, h: 36 }, { y: 46, r: 4.2, h: 22 }, { y: 65, r: 2.4, h: 18 }, { y: 81, r: 0.7, h: 16 }];
+    for (let i = 0; i < tiers.length; i++) {
+      dummy.position.set(18, tiers[i].y, 18);
+      dummy.scale.set(tiers[i].r, tiers[i].h, tiers[i].r);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      spire.setMatrixAt(i, dummy.matrix);
+    }
+    spire.instanceMatrix.needsUpdate = true;
+    const beacon = new THREE.Mesh(new THREE.TorusGeometry(4.8, 0.45, 8, 20), beaconMat);
+    beacon.rotation.x = Math.PI * 0.5;
+    beacon.position.set(18, 56, 18);
+    beacon.castShadow = false;
+    const pylonGeo = new THREE.BoxGeometry(1, 1, 1);
+    const bx = halfSpan * 0.68, bz = -halfSpan * 0.42;
+    const pylons = new THREE.InstancedMesh(pylonGeo, steelMat, 4);
+    pylons.castShadow = false;
+    for (let i = 0; i < 4; i++) {
+      dummy.position.set(bx + (i < 2 ? -18 : 18), 16, bz + (i % 2 ? 6 : -6));
+      dummy.scale.set(1.8, 32, 1.8);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      pylons.setMatrixAt(i, dummy.matrix);
+    }
+    pylons.instanceMatrix.needsUpdate = true;
+    const stays = new THREE.InstancedMesh(pylonGeo, cableMat, 4);
+    stays.castShadow = false;
+    for (let i = 0; i < 4; i++) {
+      dummy.position.set(bx + (i < 2 ? -10 : 10), 17, bz + (i % 2 ? 6 : -6));
+      dummy.scale.set(0.24, 24, 0.24);
+      dummy.rotation.set(0, 0, i < 2 ? 0.55 : -0.55);
+      dummy.updateMatrix();
+      stays.setMatrixAt(i, dummy.matrix);
+    }
+    stays.instanceMatrix.needsUpdate = true;
+    const hx = -halfSpan * 0.72, hz = halfSpan * 0.68;
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(14, 0.55, 8, 24), wheelMat);
+    wheel.position.set(hx, 18, hz);
+    wheel.castShadow = false;
+    const legs = new THREE.InstancedMesh(pylonGeo, steelMat, 2);
+    legs.castShadow = false;
+    for (let i = 0; i < 2; i++) {
+      dummy.position.set(hx + (i === 0 ? -4.5 : 4.5), 9.5, hz);
+      dummy.scale.set(0.9, 19, 1.2);
+      dummy.rotation.set(0, 0, i === 0 ? -0.24 : 0.24);
+      dummy.updateMatrix();
+      legs.setMatrixAt(i, dummy.matrix);
+    }
+    legs.instanceMatrix.needsUpdate = true;
+    this.cityGroup.add(spire, beacon, pylons, stays, wheel, legs);
+  }
+
+  _buildRooftopHelipads() {
+    if (!this.cityGroup || !Array.isArray(this.blockCenters)) return;
+    if (!Array.isArray(this.helipads)) this.helipads = [];
+    if (this.helipads.length >= 6) return;
+    const padMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false });
+    const hMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const ringGeo = new THREE.RingGeometry(3.4, 4.1, 20);
+    ringGeo.rotateX(-Math.PI * 0.5);
+    const barGeo = new THREE.BoxGeometry(0.65, 0.08, 3.2);
+    const step = Math.max(1, Math.floor(this.blockCenters.length / 7));
+    let placed = 0;
+    for (let idx = step; idx < this.blockCenters.length && placed < 6; idx += step) {
+      const b = this.blockCenters[idx];
+      if (!b) continue;
+      if (this.helipads.some((h) => Math.hypot(h.x - b.x, h.z - b.z) < 12)) continue;
+      let roofH = 18;
+      for (const c of (this.colliders || [])) {
+        if (!c || typeof c.minX !== 'number') continue;
+        if (b.x >= c.minX && b.x <= c.maxX && b.z >= c.minZ && b.z <= c.maxZ && typeof c.height === 'number' && c.height >= 10) {
+          roofH = c.height;
+          break;
+        }
+      }
+      const ring = new THREE.Mesh(ringGeo, padMat);
+      ring.position.set(b.x, roofH + 0.08, b.z);
+      ring.castShadow = false;
+      const bar = new THREE.Mesh(barGeo, hMat);
+      bar.position.set(b.x, roofH + 0.09, b.z);
+      bar.castShadow = false;
+      this.cityGroup.add(ring, bar);
+      this.helipads.push({ x: b.x, z: b.z, y: roofH + 1.2 });
+      placed++;
+    }
+  }
+
+  _buildOpenFrontInteriors() {
+    if (!this.cityGroup) return;
+    const baseY = WORLD_CFG.sidewalkHeight || 0;
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.72, metalness: 0.25 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.55, metalness: 0.4 });
+    const gunAccent = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+    const safeAccent = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const anchors = [];
+    if (this.gunStorePos) anchors.push({ x: this.gunStorePos.x + 12, z: this.gunStorePos.z, accent: gunAccent });
+    anchors.push({ x: SAFEHOUSE.x + 10, z: SAFEHOUSE.z, accent: safeAccent });
+    const bayW = 8.4, bayD = 8, bayH = 4, wallT = 0.45;
+    for (const a of anchors) {
+      const grp = new THREE.Group();
+      grp.position.set(a.x, baseY, a.z);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(bayW, bayH, wallT), wallMat);
+      back.position.set(0, bayH * 0.5, -bayD * 0.5);
+      const left = new THREE.Mesh(new THREE.BoxGeometry(wallT, bayH, bayD), wallMat);
+      left.position.set(-bayW * 0.5, bayH * 0.5, 0);
+      const right = new THREE.Mesh(new THREE.BoxGeometry(wallT, bayH, bayD), wallMat);
+      right.position.set(bayW * 0.5, bayH * 0.5, 0);
+      const counter = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.05, 1), trimMat);
+      counter.position.set(0, 0.55, -1.6);
+      const rack = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.9, 0.18), a.accent);
+      rack.position.set(0, 2.2, -bayD * 0.5 + 0.35);
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.2, 3.2), trimMat);
+      bench.position.set(-bayW * 0.5 + 0.9, 0.6, 0.4);
+      grp.add(back, left, right, counter, rack, bench);
+      this.cityGroup.add(grp);
+      if (Array.isArray(this.colliders)) {
+        this.colliders.push(
+          { minX: a.x - bayW * 0.5, maxX: a.x + bayW * 0.5, minZ: a.z - bayD * 0.5 - wallT, maxZ: a.z - bayD * 0.5 + wallT, height: bayH },
+          { minX: a.x - bayW * 0.5 - wallT, maxX: a.x - bayW * 0.5 + wallT, minZ: a.z - bayD * 0.5, maxZ: a.z + bayD * 0.5, height: bayH },
+          { minX: a.x + bayW * 0.5 - wallT, maxX: a.x + bayW * 0.5 + wallT, minZ: a.z - bayD * 0.5, maxZ: a.z + bayD * 0.5, height: bayH }
+        );
+      }
+    }
+  }
+
+  _buildPeripheralHighway() {
+    if (!this.cityGroup) return;
+    const halfSpan = WORLD_CFG.halfSpan || 587;
+    const ringOff = halfSpan - 20;
+    const roadLen = ringOff * 2 + 16;
+    const roadW = 16;
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85, metalness: 0.08 });
+    const tunnelMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72, metalness: 0.25 });
+    const stripMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    const nsGeo = new THREE.BoxGeometry(roadW, 0.14, roadLen);
+    const ewGeo = new THREE.BoxGeometry(roadLen, 0.14, roadW);
+    const roads = [
+      { geo: nsGeo, x: -ringOff, z: 0 }, { geo: nsGeo, x: ringOff, z: 0 },
+      { geo: ewGeo, x: 0, z: -ringOff }, { geo: ewGeo, x: 0, z: ringOff }
+    ];
+    for (const r of roads) {
+      const mesh = new THREE.Mesh(r.geo, roadMat);
+      mesh.position.set(r.x, 0.05, r.z);
+      this.cityGroup.add(mesh);
+    }
+    const tunZ = ringOff, tunLen = 84;
+    const parts = [
+      { geo: new THREE.BoxGeometry(tunLen, 6.2, 0.9), mat: tunnelMat, y: 3.1, z: tunZ - roadW * 0.5 - 0.35 },
+      { geo: new THREE.BoxGeometry(tunLen, 6.2, 0.9), mat: tunnelMat, y: 3.1, z: tunZ + roadW * 0.5 + 0.35 },
+      { geo: new THREE.BoxGeometry(tunLen, 3, roadW + 2.5), mat: tunnelMat, y: 7, z: tunZ },
+      { geo: new THREE.BoxGeometry(tunLen - 4, 0.22, 0.28), mat: stripMat, y: 5.35, z: tunZ - roadW * 0.38 },
+      { geo: new THREE.BoxGeometry(tunLen - 4, 0.22, 0.28), mat: stripMat, y: 5.35, z: tunZ + roadW * 0.38 }
+    ];
+    for (const p of parts) {
+      const mesh = new THREE.Mesh(p.geo, p.mat);
+      mesh.position.set(0, p.y, p.z);
+      this.cityGroup.add(mesh);
+    }
+    if (Array.isArray(this.colliders)) {
+      this.colliders.push({ minX: -tunLen * 0.5, maxX: tunLen * 0.5, minZ: tunZ - roadW * 0.5 - 1.2, maxZ: tunZ + roadW * 0.5 + 1.2, minY: 5.5, maxY: 8.5, height: 8.5 });
     }
   }
 
