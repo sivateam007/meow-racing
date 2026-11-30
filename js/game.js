@@ -239,6 +239,7 @@ export class Game {
       } else if (e.code === 'KeyT') {
         this.taxiMode = !this.taxiMode;
         if (!this.taxiMode) {
+          this._clearJobActors();
           this.taxiPassenger = null;
           this.taxiPickupPoint = null;
           if (typeof this._clearFareMarker === 'function') this._clearFareMarker();
@@ -862,6 +863,7 @@ export class Game {
         e.stopPropagation();
         this.taxiMode = !this.taxiMode;
         if (!this.taxiMode) {
+          this._clearJobActors();
           this.taxiPassenger = null;
           this.taxiPickupPoint = null;
           if (typeof this._clearFareMarker === 'function') this._clearFareMarker();
@@ -1462,6 +1464,7 @@ _toast(msg, ms = 1800) {
   }
 
   _endFare(farePaid = 0) {
+    this._clearJobActors();
     this.taxiPassenger = null;
     this.taxiTarget = null;
     this.taxiPickupPoint = null;
@@ -1519,6 +1522,95 @@ _clearMissionMarker() {
       this.world.scene.remove(this._drone);
       this._drone = null;
     }
+    this._clearJobActors();
+  }
+
+  _startJobBoarding(pos, kind) {
+    const peds = this.world && Array.isArray(this.world.pedPool) ? this.world.pedPool : [];
+    let ped = null;
+    let best = 9;
+    for (const p of peds) {
+      if (!p || !p.root || p.waiting || p.boarding || (p.boardTimer || 0) > 0) continue;
+      const d = Math.hypot(p.root.position.x - pos.x, p.root.position.z - pos.z);
+      if (d < best) { best = d; ped = p; }
+    }
+    if (!ped) return null;
+    ped.waiting = false;
+    ped.boarding = true;
+    ped.boardingTarget = { x: pos.x, z: pos.z };
+    this._jobPassenger = ped;
+    this._jobPassengerKind = kind;
+    return ped;
+  }
+
+  _clearJobActors() {
+    if (this._jobPassenger) {
+      this._jobPassenger.boarding = false;
+      this._jobPassenger.boardTimer = 0;
+      if (this._jobPassenger.root) this._jobPassenger.root.visible = true;
+      this._jobPassenger = null;
+    }
+    this._jobPassengerKind = null;
+    this._fareBoarding = false;
+    if (this._jobProp && this.world && this.world.scene) {
+      this.world.scene.remove(this._jobProp);
+      this._jobProp = null;
+    }
+  }
+
+  _spawnJobProp(from, to, color = 0xf97316) {
+    if (!this.world || !this.world.scene || typeof THREE === 'undefined') return;
+    if (this._jobProp && this.world.scene) this.world.scene.remove(this._jobProp);
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.9, 0.5, 0.7),
+      new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.25, roughness: 0.5 })
+    );
+    mesh.position.set(from.x, from.y || 1.4, from.z);
+    this.world.scene.add(mesh);
+    this._jobProp = { mesh, from: { ...from }, to: { ...to }, t: 0 };
+  }
+
+  _updateJobProps(dt) {
+    if (this._fareBoarding && this._jobPassenger && (this._jobPassenger.boardTimer || 0) > 0) {
+      this._fareBoarding = false;
+      const pos = this.car && typeof this.car.getPosition === 'function' ? this.car.getPosition() : { x: 0, z: 0 };
+      this._finalizeTaxiPickup(pos);
+    }
+    if (this._jobProp) {
+      const jp = this._jobProp;
+      jp.t = Math.min(1, jp.t + dt * 0.9);
+      jp.mesh.position.x = jp.from.x + (jp.to.x - jp.from.x) * jp.t;
+      jp.mesh.position.y = (jp.from.y || 1.4) + Math.sin(jp.t * Math.PI) * 1.2;
+      jp.mesh.position.z = jp.from.z + (jp.to.z - jp.from.z) * jp.t;
+      jp.mesh.rotation.y += dt * 3;
+      if (jp.t >= 1) {
+        if (this.world && this.world.scene) this.world.scene.remove(jp.mesh);
+        this._jobProp = null;
+      }
+    }
+  }
+
+  _finalizeTaxiPickup(pPos) {
+    this.taxiPassenger = this._jobPassenger || null;
+    const streets = this.world && Array.isArray(this.world.streetCoords) && this.world.streetCoords.length
+      ? this.world.streetCoords : [0];
+    let tx = pPos.x + 90;
+    let tz = pPos.z + 90;
+    let bestTrip = Infinity;
+    for (let k = 0; k < 30; k++) {
+      const cx = streets[Math.floor(Math.random() * streets.length)] || 0;
+      const cz = streets[Math.floor(Math.random() * streets.length)] || 0;
+      const d = Math.hypot(cx - pPos.x, cz - pPos.z);
+      if (d > 45 && d < 200) { tx = cx; tz = cz; break; }
+      if (Math.abs(d - 120) < bestTrip) { bestTrip = Math.abs(d - 120); tx = cx; tz = cz; }
+    }
+    this.taxiPickupPos = { x: this.taxiPickupPoint ? this.taxiPickupPoint.x : pPos.x, z: this.taxiPickupPoint ? this.taxiPickupPoint.z : pPos.z };
+    this.taxiTarget = { x: tx, z: tz };
+    if (this.world) this.world.taxiTarget = this.taxiTarget;
+    this.taxiPickupPoint = null;
+    this._clearFareMarker();
+    if (typeof this._toast === 'function') this._toast('FARE PICKED UP - DRIVE TO GREEN MARKER', 1800);
+    this._updateHud();
   }
 
   _createIncident(x, z, type) {
@@ -1601,6 +1693,12 @@ _clearMissionMarker() {
     mesh.position.set(x, 1.1, z);
     this.world.scene.add(mesh);
     return mesh;
+  }
+
+  _nearJobTarget(pos, target, radius, maxVertical = 4.5) {
+    if (!pos || !target) return false;
+    if (Math.abs((pos.y || 0) - (target.y || 0)) > maxVertical) return false;
+    return Math.hypot((pos.x || 0) - (target.x || 0), (pos.z || 0) - (target.z || 0)) <= radius;
   }
 
   _pickMissionStreetPoint(playerPos, minDist = 60) {
@@ -1786,14 +1884,16 @@ _clearMissionMarker() {
     const t = j.target;
     if (!t) return;
     const radius = j.phase === 'pickup' ? (PIZZA.pickupRadius || 12) : (PIZZA.deliverRadius || 12);
-    if (Math.hypot(carPos.x - t.x, carPos.z - t.z) > radius) return;
+    if (!this._nearJobTarget(carPos, t, radius)) return;
 
     if (j.phase === 'pickup') {
+      this._spawnJobProp({ x: t.x, y: 1.4, z: t.z }, { x: carPos.x, y: 1.6, z: carPos.z }, 0xf97316);
       j.phase = 'deliver';
       const drop = this._randomDeliveryPoint(carPos);
       this._setPizzaTarget(drop.x, drop.z, 'deliver');
       this._toast(drop.outside ? 'OUT-OF-TOWN ORDER - DELIVER HOT' : 'PIZZA PICKED UP - DELIVER HOT', 1800);
     } else {
+      this._spawnJobProp({ x: carPos.x, y: 1.6, z: carPos.z }, { x: t.x, y: 1.4, z: t.z }, 0xfacc15);
       const tip = Math.max(PIZZA.minTip || 3, Math.floor(j.timeLeft * (PIZZA.tipPerSecond || 0.8)));
       j.tips += tip;
       j.done += 1;
@@ -1813,6 +1913,7 @@ _clearMissionMarker() {
   }
 
   _endPizzaJob(success) {
+    this._clearJobActors();
     const j = this.pizzaJob;
     if (!j || !j.active) return;
     j.active = false;
@@ -3298,7 +3399,7 @@ _updateEnemies(dt = 0) {
     } else if (def.type === 'heist_chain') {
       if (mState.marker) mState.marker.rotation.y += safeDt * 2.4;
       const target = mState.checkpointTarget;
-      if (target && Math.hypot(px - target.x, pz - target.z) < 13) {
+      if (this._nearJobTarget(carPos, target, 13)) {
         mState.progress += 1;
         if (mState.marker && this.world && this.world.scene) this.world.scene.remove(mState.marker);
         mState.marker = null;
@@ -3319,8 +3420,7 @@ _updateEnemies(dt = 0) {
       if (mState.marker) mState.marker.rotation.y += safeDt * 2.2;
       const target = mState.checkpointTarget;
       const carY = this.car && this.car.group ? this.car.group.position.y : 0;
-      const d = target ? Math.hypot(px - target.x, pz - target.z) : Infinity;
-      if (d < 20 && carY > 6) {
+      if (this._nearJobTarget(carPos, target, 20, 12) && carY > 6) {
         mState.work = (mState.work || 0) + safeDt * 4;
         if (mState.work >= (mState.workTarget || 5)) {
           mState.progress = 1;
@@ -3334,7 +3434,7 @@ _updateEnemies(dt = 0) {
     } else if (def.type === 'drone') {
       if (mState.marker) mState.marker.rotation.y += safeDt * 2.4;
       const carY = this.car && this.car.group ? this.car.group.position.y : 0;
-      if (mState.progress === 0 && Math.hypot(px, pz) < 14 && carY > 6) {
+      if (mState.progress === 0 && this._nearJobTarget(carPos, { x: 0, z: 0 }, 14, 12) && carY > 6) {
         mState.progress = 1;
         if (mState.marker && this.world && this.world.scene) this.world.scene.remove(mState.marker);
         mState.marker = null;
@@ -3370,7 +3470,7 @@ _updateEnemies(dt = 0) {
       if (mState.marker) mState.marker.rotation.y += safeDt * 2.2;
       const target = mState.checkpointTarget;
       const carY = this.car && this.car.group ? this.car.group.position.y : 0;
-      if (target && carY < 2 && Math.hypot(px - target.x, pz - target.z) < 14) {
+      if (carY < 2 && this._nearJobTarget(carPos, target, 14, 3)) {
         mState.progress += 1;
         if (mState.marker && this.world && this.world.scene) this.world.scene.remove(mState.marker);
         mState.marker = null;
@@ -3389,7 +3489,7 @@ _updateEnemies(dt = 0) {
       if (mState.marker) mState.marker.rotation.y += safeDt * 2.6;
       const target = mState.checkpointTarget;
       const carY = this.car && this.car.group ? this.car.group.position.y : 0;
-      if (target && carY > 6 && Math.hypot(px - target.x, pz - target.z) < 14) {
+      if (carY > 6 && this._nearJobTarget(carPos, target, 14, 12)) {
         mState.progress += 1;
         if (mState.marker && this.world && this.world.scene) this.world.scene.remove(mState.marker);
         mState.marker = null;
@@ -3409,15 +3509,15 @@ _updateEnemies(dt = 0) {
         mState.marker = this._createMissionRing(pt.x, pt.z, color);
         mState.checkpointTarget = pt;
       };
-      if (mState.progress === 0 && d < 14 && carY < 2) {
+      if (mState.progress === 0 && d < 14 && carY < 2 && this._nearJobTarget(carPos, target, 14, 3)) {
         mState.progress = 1;
         moveMarker({ x: 0, z: 0 }, 0xfacc15);
         if (typeof this._toast === 'function') this._toast('CLIMB THE RAMP TO THE UPPER DECK', 1800);
-      } else if (mState.progress === 1 && d < 18 && carY > 6) {
+      } else if (mState.progress === 1 && d < 18 && carY > 6 && this._nearJobTarget(carPos, target, 18, 12)) {
         mState.progress = 2;
         moveMarker({ x: 560, z: 0 }, 0x22c55e);
         if (typeof this._toast === 'function') this._toast('DESCEND THE EAST RAMP', 1800);
-      } else if (mState.progress === 2 && d < 14 && carY < 2) {
+      } else if (mState.progress === 2 && d < 14 && carY < 2 && this._nearJobTarget(carPos, target, 14, 3)) {
         mState.progress = 3;
         if (typeof this._toast === 'function') this._toast('FLYOVER COMPLETE', 1800);
       }
@@ -3438,12 +3538,19 @@ _updateEnemies(dt = 0) {
     } else if (def.type === 'ambulance' || def.type === 'fire') {
       if (mState.marker) mState.marker.rotation.y += safeDt * 2.2;
       const target = mState.checkpointTarget;
+      const carY = this.car && this.car.group ? this.car.group.position.y : 0;
+      const onGround = carY < 3;
       const d = target ? Math.hypot(px - target.x, pz - target.z) : Infinity;
       if ((mState.work || 0) > 0) {
         this.car.speed = 0;
-        if (d <= 28) {
+        if (onGround && d <= 28) {
           mState.work += safeDt * 2.2;
-          if (this.effects && typeof this.effects.impact === 'function' && Math.random() < safeDt * 3) {
+          if (def.type === 'fire' && this.effects && typeof this.effects._spawnParticle === 'function' && Math.random() < safeDt * 14) {
+            this.effects._spawnParticle({ x: target.x, y: 2.4, z: target.z }, {
+              color: 0x7dd3fc, maxAge: 0.45, startScale: 0.5, endScale: 1.4,
+              startOpacity: 0.8, vx: (Math.random() - 0.5) * 3, vy: 3.5, vz: (Math.random() - 0.5) * 3
+            });
+          } else if (def.type === 'ambulance' && this.effects && typeof this.effects.impact === 'function' && Math.random() < safeDt * 3) {
             this.effects.impact({ x: target.x, y: 2, z: target.z });
           }
         } else {
@@ -3455,9 +3562,14 @@ _updateEnemies(dt = 0) {
             this._toast(def.type === 'ambulance' ? 'PATIENT STABILISED' : 'FIRE EXTINGUISHED', 1900);
           }
         }
-      } else if (d <= 13) {
+      } else if (onGround && d <= 13) {
         mState.work = 0.01;
-        if (typeof this._toast === 'function') this._toast('ON SCENE - HOLD POSITION', 1600);
+        if (def.type === 'ambulance' && !this._jobPassenger) {
+          this._startJobBoarding(carPos, 'ambulance');
+          if (typeof this._toast === 'function') this._toast('PATIENT BOARDING - HOLD POSITION', 1600);
+        } else if (typeof this._toast === 'function') {
+          this._toast('ON SCENE - HOLD POSITION', 1600);
+        }
       }
     } else if (def.type === 'bounty') {
       if (this.bountyTarget && this.bountyTarget.group && mState.marker) {
@@ -3472,7 +3584,7 @@ _updateEnemies(dt = 0) {
     } else if (def.type === 'heist') {
       if (mState.marker) mState.marker.rotation.y += safeDt * 2.5;
       const target = mState.checkpointTarget;
-      if (target && Math.hypot(px - target.x, pz - target.z) <= 12) {
+      if (this._nearJobTarget(carPos, target, 12)) {
         mState.progress += 1;
         if (mState.marker && this.world && this.world.scene) {
           this.world.scene.remove(mState.marker);
@@ -3506,7 +3618,7 @@ _updateEnemies(dt = 0) {
           }
         }
       }
-      if (target && Math.hypot(px - target.x, pz - target.z) <= radius) {
+      if (this._nearJobTarget(carPos, target, radius)) {
         mState.progress += 1;
         if (mState.marker && this.world && this.world.scene) {
           this.world.scene.remove(mState.marker);
@@ -4654,42 +4766,21 @@ _updateMinimap() {
 
       if (!this.taxiPassenger && !this.taxiPickupPoint) {
         if (typeof this._startFare === 'function') this._startFare();
-      } else if (!this.taxiPassenger && this.taxiPickupPoint) {
+      } else if (!this.taxiPassenger && this.taxiPickupPoint && !this._fareBoarding) {
+        const onGround = (pPos.y || 0) < 3;
         const d = Math.hypot(pPos.x - this.taxiPickupPoint.x, pPos.z - this.taxiPickupPoint.z);
-        if (d <= ((typeof TAXI !== 'undefined' && TAXI.pickupMarkerRadius) || 8)) {
-          let ped = null;
-          const peds = this.world && Array.isArray(this.world.pedPool) ? this.world.pedPool : [];
-          let bestD = Infinity;
-          for (let i = 0; i < peds.length; i++) {
-            const p = peds[i];
-            if (!p || !p.root || !p.root.position) continue;
-            const pd = Math.hypot(pPos.x - p.root.position.x, pPos.z - p.root.position.z);
-            if (pd < bestD) { bestD = pd; ped = p; }
+        if (onGround && d <= ((typeof TAXI !== 'undefined' && TAXI.pickupMarkerRadius) || 8)) {
+          const ped = this._startJobBoarding(pPos, 'taxi');
+          if (ped) {
+            this._fareBoarding = true;
+            if (typeof this._toast === 'function') this._toast('PASSENGER BOARDING...', 1400);
+          } else {
+            this._finalizeTaxiPickup(pPos);
           }
-          this.taxiPassenger = ped || { root: { position: { x: this.taxiPickupPoint.x, z: this.taxiPickupPoint.z } } };
-          const streets = this.world && Array.isArray(this.world.streetCoords) && this.world.streetCoords.length
-            ? this.world.streetCoords : [0];
-          let tx = pPos.x + 90;
-          let tz = pPos.z + 90;
-          let bestTrip = Infinity;
-          for (let k = 0; k < 30; k++) {
-            const cx = streets[Math.floor(Math.random() * streets.length)] || 0;
-            const cz = streets[Math.floor(Math.random() * streets.length)] || 0;
-            const d = Math.hypot(cx - pPos.x, cz - pPos.z);
-            if (d > 45 && d < 200) { tx = cx; tz = cz; break; }
-            if (Math.abs(d - 120) < bestTrip) { bestTrip = Math.abs(d - 120); tx = cx; tz = cz; }
-          }
-          this.taxiPickupPos = { x: this.taxiPickupPoint.x, z: this.taxiPickupPoint.z };
-          this.taxiTarget = { x: tx, z: tz };
-          if (this.world) this.world.taxiTarget = this.taxiTarget;
-          this.taxiPickupPoint = null;
-          this._clearFareMarker();
-          if (typeof this._toast === 'function') this._toast('PICKED UP - DRIVE TO GREEN MARKER', 1800);
-          this._updateHud();
         }
       } else if (this.taxiPassenger && this.taxiTarget) {
         const dDrop = Math.hypot(pPos.x - this.taxiTarget.x, pPos.z - this.taxiTarget.z);
-        if (dDrop <= (TAXI.dropoffRadius || 10)) {
+        if ((pPos.y || 0) < 3 && dDrop <= (TAXI.dropoffRadius || 10)) {
           const tripDist = Math.hypot(
             this.taxiTarget.x - (this.taxiPickupPos ? this.taxiPickupPos.x : pPos.x),
             this.taxiTarget.z - (this.taxiPickupPos ? this.taxiPickupPos.z : pPos.z)
@@ -4736,6 +4827,7 @@ _updateMinimap() {
     });
 
     this._updateCat(dt);
+    this._updateJobProps(dt);
     this._updateDistrictEvents(dt);
 
     this._pedChatTimer = (this._pedChatTimer || 0) + dt;

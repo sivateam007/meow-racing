@@ -1472,6 +1472,25 @@ sky and skyline; camera y 79.1 tracked group y 76.9; zero console errors.
 
 ---
 
+## Step 69 — Physical job interactions and altitude-aware markers
+
+Implemented Gemini's #2 priority from the full briefing.
+
+- Added `_nearJobTarget(pos,target,radius,maxVertical=4.5)` and applied it to every job marker check
+  in `_updateMissions()` plus `_updatePizzaJob()` and the taxi loop. Ground jobs require y < 3;
+  rooftop/flyover jobs keep their y > 6 checks. A chopper at 40 m no longer triggers ground jobs.
+- Reused the existing ped boarding states: `_startJobBoarding()` walks a taxi/ambulance passenger
+  to the vehicle; `_finalizeTaxiPickup()` runs after `boardTimer` elapses via `_updateJobProps()`.
+- Pizza now uses `_spawnJobProp()` for a visible box moving shop → car and car → customer.
+- Fire jobs emit blue water particles from `effects._spawnParticle()` while working.
+- `_clearJobActors()` restores boarding peds and removes job props; called from
+  `_clearMissionMarker()`, `_endFare()`, `_endPizzaJob()` and taxi-off paths.
+
+**Acceptance:** altitude test at y=40 did not advance parcel mission; taxi boarding produced a
+passenger/dropoff; pizza handoff prop created; ambulance boarding worked with a nearby ped; zero errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
