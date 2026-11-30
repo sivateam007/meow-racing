@@ -1426,6 +1426,19 @@ zero console errors.
 
 ---
 
+## Step 66 — Flight view levels from 30 m and keeps chopper centered
+
+User reported that above 30 m the view showed only road and not the helicopter properly.
+
+- Flight camera `level` now ramps over 0–30 m instead of 0–45 m; height offset 5 → 3, look-ahead
+  stays at 3 (so the chopper remains centered), and look target rises +1.2 → +2.7.
+- At 35 m the camera direction was essentially level (dirY −0.02), with the full blue helicopter
+  projected near screen centre and sky/horizon visible.
+
+**Acceptance:** screenshot at ALT 35 m showed sky, horizon and the whole chopper; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

@@ -1324,10 +1324,11 @@ _onCrash(worldPos) {
     const cosH = Math.cos(heading);
 
     const flying = this.flightMode;
-    // Higher up, flatten the chase view so the horizon and sky stay visible.
-    const level = flying ? clamp((pos.y || 0) / 45, 0, 1) : 0;
+    // Above 30 m the view levels out; the chopper stays centered instead of
+    // drifting off-screen while the camera stares at the road.
+    const level = flying ? clamp((pos.y || 0) / 30, 0, 1) : 0;
     const offX = flying ? 6 : (isBike ? 0 : CAR_CFG.cameraOffset.x);
-    const offY = flying ? (8 - level * 5) : (isBike ? 3.2 : CAR_CFG.cameraOffset.y);
+    const offY = flying ? (5 - level * 2) : (isBike ? 3.2 : CAR_CFG.cameraOffset.y);
     const offZ = flying ? 13 : (isBike ? 7.2 : CAR_CFG.cameraOffset.z);
 
     const desiredX = pos.x + offX * cosH + offZ * sinH;
@@ -1339,9 +1340,9 @@ _onCrash(worldPos) {
     this.camera.position.y += (desiredY - this.camera.position.y) * lerpFactor;
     this.camera.position.z += (desiredZ - this.camera.position.z) * lerpFactor;
 
-    const lookAhead = flying ? (2 + level * 11) : (isBike ? 9 : Math.abs(CAR_CFG.cameraLookAhead.z));
+    const lookAhead = flying ? 3 : (isBike ? 9 : Math.abs(CAR_CFG.cameraLookAhead.z));
     const lookX = pos.x - sinH * lookAhead;
-    const lookY = pos.y + (flying ? (0.8 + level * 4.5) : (isBike ? 1.1 : CAR_CFG.cameraLookAhead.y));
+    const lookY = pos.y + (flying ? (1.2 + level * 1.5) : (isBike ? 1.1 : CAR_CFG.cameraLookAhead.y));
     const lookZ = pos.z - cosH * lookAhead;
 
     this.camera.lookAt(lookX, lookY, lookZ);
