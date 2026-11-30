@@ -1412,6 +1412,20 @@ zero console errors.
 
 ---
 
+## Step 65 — Level flight camera at altitude
+
+User reported that above buildings the chopper view pointed down and the sky was not visible.
+
+- `_updateCamera()` now scales the flight camera by altitude: `level = clamp(alt/45, 0, 1)`.
+  Height offset falls 8 → 3, look-ahead rises 2 → 13, and look target rises +0.8 → +5.3.
+- At high altitude the view is nearly level (measured camera direction y = 0.09), showing sky and
+  horizon; at low altitude it still frames the chopper from a slightly raised 3/4 angle.
+
+**Acceptance:** at altitude 70 the screenshot showed sky, horizon and the full blue helicopter;
+zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
