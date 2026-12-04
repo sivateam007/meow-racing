@@ -1537,7 +1537,9 @@ body[data-layout="xl"] .steer-letter { font-size: 11px; }
 /* === MOBILE LAYOUT FIXES === */
 #desktop-hints { display: none !important; }
 body.on-foot .drive-pod-right { display: none !important; }
-.touch-foot-btn { right: 18px; bottom: 112px; }
+/* Car mode: the pedal cluster (NOS/REV/GAS) already occupies right:20px.
+   FOOT must sit left of FIRE (right:82) or it covers the REV brake pedal. */
+.touch-foot-btn { right: 146px; bottom: 112px; }
 .touch-fire-btn { right: 82px; bottom: 112px; }
 body.on-foot .touch-foot-btn { right: 18px; bottom: max(18px, env(safe-area-inset-bottom)); }
 body.on-foot .touch-fire-btn { right: 84px; bottom: max(18px, env(safe-area-inset-bottom)); }

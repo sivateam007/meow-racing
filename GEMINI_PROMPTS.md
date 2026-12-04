@@ -1578,6 +1578,57 @@ Applied four ADD-ONLY methods in world.js from Gemini:
 
 ---
 
+## Step 75 — Direct-authored bug-fix batch (no Gemini)
+
+Five planned fixes plus three defects found during validation. All patches written
+from a code audit of this repo; no generated code.
+
+**Planned fixes:**
+1. **Y-aware colliders.** Height-bounded spans (tunnel roof, skybridges) no longer read
+   as walls: `_resolveCollisions()` skips a box when `carTop <= minY` or `pos.y >= maxY`
+   (car height from `VEHICLE_TYPES`/`CAR_CFG` + 0.35 margin); `_flightBlocked()` skips
+   wholly-below (`alt < baseY - 0.5`) and cleared-above (`alt >= topY + 2`) spans;
+   `_buildingTopAt(x, z, alt)` only treats a raised span as landing surface when the
+   aircraft is at/above its base. All Y-unaware consumers made height-aware too: foot
+   movement blocked-check (`feetY + 1.8 <= minY` passes under), flight-camera lift
+   (dodges only when the camera sits inside the span), ground enemy spawns (spawns
+   beneath raised spans are fine).
+2. **Double flight camera.** `_updateCamera()` early-returns when `flightMode`
+   (`_updateFlight()` is the single camera writer); sun tracking extracted to
+   `_followSun(x, z)` so the light still follows the player in flight.
+3. **Foot exit height.** `_enterFoot()` uses `car._surfaceHeightAt(exitX, exitZ, pos.y)`
+   instead of `y = 0` (stepping out on a flyover deck no longer drops you to the street);
+   `_exitShop()` stores/restores `y` in `_shopReturn`.
+4. **Auto-quality override.** `_setQuality(level, silent)` sets `_qualityManual = true`
+   on non-silent (settings-button) calls; the auto-downgrade probe in `_loop` skips when
+   manual. Silent/initial calls still allow the probe.
+5. **Minimap declutter.** New `poiNear(wx, wz, range)` helper gates POI letters by
+   proximity (T/A/F/I/H/R/M/V/G/S, district shorts: 420 m; B/P job entry: 320 m).
+   Territory rings, active objective line/ring and the player arrow are never filtered.
+
+**Extra defects found and fixed during validation:**
+- **A.** `_clearRoadColliders()` was stripping the Step-3 tunnel roof collider (its
+  X-range crosses the x=0 street) — the roof was dead collision code. Filter now
+  preserves elevated spans: `if (typeof c.minY === 'number' && c.minY > 0.5) return true;`
+- **B.** `_buildPeripheralHighway()` used `ringOff = halfSpan - 20 = 567`, running the
+  ring road straight through the outer block row (blocks span 529..573) — 83 buildings
+  sat on the road and blocked the tunnel entrance. Now aligned to the outermost street
+  centerline: `halfSpan - roadWidth * 0.5 = 580` (scan showed 0 conflicts there).
+- **C.** `.touch-foot-btn { right: 18px }` ("MOBILE LAYOUT FIXES" block) placed the FOOT
+  button exactly on the REV brake pedal of the right-side pedal cluster — tapping brake
+  exited the car instead. Car-mode FOOT moved to `right: 146px` (left of FIRE at 82);
+  on-foot positions unchanged.
+
+**Acceptance:** `node --check` clean on config/car/world/game; car drove the full bore
+(x -70 → +49, y = 0, zero errors); `_flightBlocked` false/true/false under/in/above the
+roof; foot exit on deck y = 9 and walking works; settings HIGH stays HIGH after a forced
+low-FPS probe (manual flag); minimap draws 4 letters at spawn, F/M reappear near POIs,
+none in the outskirts; 1600×720 mobile-landscape layout audited in a true-viewport
+iframe (0 overlaps, 0 out-of-bounds, 44px+ targets, elementFromPoint hits REV/FOOT/
+FIRE/GAS individually) and the 800×574 window audit is clean; zero console errors.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

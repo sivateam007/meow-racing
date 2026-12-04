@@ -62,6 +62,7 @@ export class Game {
     this._fpsTimer = 0;
     this._fps = 0;
     this._autoQualityDone = false;
+    this._qualityManual = false;
     this.showFps = false;
     this.catMesh = null;
     this.catPhase = 0;
@@ -1027,6 +1028,9 @@ export class Game {
   _setQuality(level = 'high', silent = false) {
     const chosen = ['low', 'med', 'high'].includes(level) ? level : 'high';
     this.quality = chosen;
+    // A non-silent call comes from the settings buttons, i.e. an explicit user
+    // choice - the auto-downgrade probe must never override it afterwards.
+    if (!silent) this._qualityManual = true;
     if (this.world) this.world._gameQuality = chosen;
     this._qualityBloom = chosen === 'low' ? 0 : (chosen === 'med' ? 0.35 : 1);
     if (this.renderer) {
@@ -1211,11 +1215,21 @@ export class Game {
     if (pos.y > 0.8) return;
     const radius = CAR_CFG.collisionRadius || 2.1;
 
+    // Vertical extent of the player vehicle above its ground contact point.
+    // Height-bounded colliders (tunnel roofs, skybridges) must only block when
+    // the body actually overlaps their Y span - otherwise a roof reads as a wall
+    // and makes the road underneath impassable.
+    const vSpec = (typeof VEHICLE_TYPES !== 'undefined' && VEHICLE_TYPES[this.currentVehicle]) || null;
+    const carH = Math.max(CAR_CFG.height || 1.15, Number(vSpec && (vSpec.height || vSpec.h)) || 0) + 0.35;
+    const carTop = pos.y + carH;
+
     const colliders = this.world.getColliders ? this.world.getColliders() : [];
     for (let i = 0; i < colliders.length; i++) {
       const box = colliders[i];
       if (!box || typeof box.minX !== 'number' || typeof box.maxX !== 'number' ||
           typeof box.minZ !== 'number' || typeof box.maxZ !== 'number') continue;
+      if (typeof box.minY === 'number' && carTop <= box.minY) continue;
+      if (typeof box.maxY === 'number' && pos.y >= box.maxY) continue;
       if (box.maxX < pos.x - radius || box.minX > pos.x + radius ||
           box.maxZ < pos.z - radius || box.minZ > pos.z + radius) continue;
       const closestX = clamp(pos.x, box.minX, box.maxX);
@@ -1325,6 +1339,10 @@ _onCrash(worldPos) {
 
   _updateCamera(dt) {
     if (!this.camera) return;
+    // In flight, _updateFlight() owns the camera (it knows altitude, yaw lead and
+    // building clearance). Running both writers in the same frame makes the chase
+    // cam stutter and fight itself.
+    if (this.flightMode) return;
     if (this.onFoot && this.player && typeof THREE !== 'undefined') {
       const safeDt = Math.min(Math.max(dt || 0, 0), 0.05);
       const px = typeof this.player.x === 'number' ? this.player.x : 0;
@@ -1391,11 +1409,15 @@ _onCrash(worldPos) {
         this.camera.updateProjectionMatrix();
       }
     }
-    if (this.sunLight) {
-      this.sunLight.position.set(pos.x + 45, 75, pos.z + 40);
-      this.sunLight.target.position.set(pos.x, 0, pos.z);
-      this.sunLight.target.updateMatrixWorld();
-    }
+  }
+
+  // Kept out of _updateCamera so the sun keeps tracking the player in flight
+  // too, where _updateFlight() owns the camera instead.
+  _followSun(x, z) {
+    if (!this.sunLight) return;
+    this.sunLight.position.set(x + 45, 75, z + 40);
+    this.sunLight.target.position.set(x, 0, z);
+    this.sunLight.target.updateMatrixWorld();
   }
 
 _toast(msg, ms = 1800) {
@@ -2415,7 +2437,7 @@ _clearFlightMissionMarker() {
     if (this.car && this.car.group) this.car.group.visible = true;
     const alt = (typeof FLIGHT !== 'undefined' && typeof FLIGHT.liftPerSec === 'number') ? FLIGHT.liftPerSec : 14;
     if (this.flightMode) {
-      const roofStart = this.car && this.car.group ? this._buildingTopAt(this.car.group.position.x, this.car.group.position.z) : 0;
+      const roofStart = this.car && this.car.group ? this._buildingTopAt(this.car.group.position.x, this.car.group.position.z, this.car.group.position.y || 0) : 0;
       this.flightAltitude = roofStart > 0 ? roofStart + 1.2 : 8;
       this._flightVel = 0;
       this._flightYawRate = 0;
@@ -2442,7 +2464,7 @@ _clearFlightMissionMarker() {
   }
 
 
-  _buildingTopAt(x, z) {
+  _buildingTopAt(x, z, alt = 0) {
     if (!this.world) return 0;
     const cols = typeof this.world.getColliders === 'function'
       ? this.world.getColliders() : (this.world.colliders || []);
@@ -2456,6 +2478,10 @@ _clearFlightMissionMarker() {
         minX = c.x - c.halfW; maxX = c.x + c.halfW;
         minZ = c.z - c.halfD; maxZ = c.z + c.halfD;
       } else continue;
+      // Raised spans (tunnel roofs, skybridges) only count as a landing surface
+      // when the aircraft is already at or above their base - otherwise flying
+      // under one would yank it up through the roof.
+      if (typeof c.minY === 'number' && alt < c.minY - 0.5) continue;
       if (x >= minX && x <= maxX && z >= minZ && z <= maxZ && c.height > top) top = c.height;
     }
     return top;
@@ -2474,8 +2500,13 @@ _clearFlightMissionMarker() {
         minX = c.x - c.halfW; maxX = c.x + c.halfW;
         minZ = c.z - c.halfD; maxZ = c.z + c.halfD;
       } else continue;
-      const height = typeof c.height === 'number' ? c.height : 26;
-      if (alt >= height + 2) continue;
+      const topY = typeof c.maxY === 'number' ? c.maxY
+        : (typeof c.height === 'number' ? c.height : 26);
+      const baseY = typeof c.minY === 'number' ? c.minY : 0;
+      // Skip when wholly below a raised structure (tunnel bore, skybridge span)
+      // or well above it - otherwise a roof reads as an invisible wall.
+      if (alt < baseY - 0.5) continue;
+      if (alt >= topY + 2) continue;
       if (x > minX - 2 && x < maxX + 2 && z > minZ - 2 && z < maxZ + 2) return true;
     }
     const surfaces = this.world.elevatedSurfaces || [];
@@ -2572,7 +2603,7 @@ _updateFlight(dt = 0, input = {}) {
 
         this.flightAltitude = clamp(nextAlt, 0, maxAlt);
         // Rooftop landing: settling onto a building stops descent at its roof height.
-        const roof = this._buildingTopAt(this.car.group.position.x, this.car.group.position.z);
+        const roof = this._buildingTopAt(this.car.group.position.x, this.car.group.position.z, this.flightAltitude || 0);
         if (roof > 0 && this.flightAltitude < roof + 1.2) {
           // Never render the chopper inside a building while climbing or descending.
           this.flightAltitude = roof + 1.2;
@@ -2634,6 +2665,13 @@ _updateFlight(dt = 0, input = {}) {
               const hw = Math.abs((col.maxX || 0) - (col.minX || 0)) * 0.5;
               const hd = Math.abs((col.maxZ || 0) - (col.minZ || 0)) * 0.5;
               if (Math.abs(desiredX - cx) <= hw + 2.5 && Math.abs(desiredZ - cz) <= hd + 2.5) {
+                // Only dodge when the camera would actually sit inside the
+                // collider's Y span - not when it is already above a low roof
+                // or below a raised span (tunnel bore) it is flying under.
+                const topY = typeof col.maxY === 'number' ? col.maxY
+                  : (typeof col.height === 'number' ? col.height : 26);
+                const baseY = typeof col.minY === 'number' ? col.minY : 0;
+                if (desiredY >= topY || desiredY < baseY) continue;
                 desiredY = Math.max(desiredY, wy + 11);
               }
             }
@@ -2778,8 +2816,14 @@ _enterFoot() {
   const heading = typeof this.car.heading === 'number' ? this.car.heading : (this.car.chassis.rotation ? this.car.chassis.rotation.y : 0);
 
   this.player.x = (pos.x || 0) + Math.cos(heading) * 2.2;
-  this.player.y = 0;
-  this.player.z = (pos.z || 0) - Math.sin(heading) * 2.2;
+  // Exit onto whatever the car is standing on (flyover deck, parking ramp),
+  // not y=0 - otherwise stepping out on an elevated road drops you to the street.
+  const exitX = this.player.x;
+  const exitZ = (pos.z || 0) - Math.sin(heading) * 2.2;
+  this.player.y = (this.car && typeof this.car._surfaceHeightAt === 'function')
+    ? this.car._surfaceHeightAt(exitX, exitZ, pos.y || 0)
+    : (pos.y || 0);
+  this.player.z = exitZ;
   this.player.heading = heading;
   this.player.health = typeof this.health === 'number' ? this.health : 100;
 
@@ -2890,9 +2934,14 @@ _updateFoot(dt = 0, input = {}) {
 
   let blocked = false;
   if (this.world && Array.isArray(this.world.colliders)) {
+        const feetY = this.player.y || 0;
         for (let i = 0; i < this.world.colliders.length; i++) {
           const cc = this.world.colliders[i];
           if (!cc) continue;
+          // Height-bounded spans (tunnel roofs) only block when the walker's
+          // body actually overlaps their Y span - passing underneath is fine.
+          if (typeof cc.minY === 'number' && feetY + 1.8 <= cc.minY) continue;
+          if (typeof cc.maxY === 'number' && feetY >= cc.maxY) continue;
           const wdt = Math.abs((cc.maxX || 0) - (cc.minX || 0));
           const dep = Math.abs((cc.maxZ || 0) - (cc.minZ || 0));
           if (wdt < 3 && dep < 3) continue;
@@ -3043,6 +3092,8 @@ _shoot() {
         for (let cIdx = 0; cIdx < col.length; cIdx++) {
           const cc = col[cIdx];
           if (!cc) continue;
+          // Ground spawns are fine beneath raised spans (tunnel bore, skybridge).
+          if (typeof cc.minY === 'number' && cc.minY > 2.5) continue;
           const wdt = Math.abs((cc.maxX || 0) - (cc.minX || 0));
           const dep = Math.abs((cc.maxZ || 0) - (cc.minZ || 0));
           if (wdt < 3 && dep < 3) continue;
@@ -3957,7 +4008,7 @@ _updateEnemies(dt = 0) {
       return;
     }
     if (!this.onFoot) this._enterFoot();
-    this._shopReturn = { x: p.x, z: p.z };
+    this._shopReturn = { x: p.x, z: p.z, y: this.player.y || 0 };
     this._inShop = shop;
     this.player.x = shop.roomX;
     this.player.z = shop.roomZ;
@@ -3968,11 +4019,12 @@ _updateEnemies(dt = 0) {
 
   _exitShop() {
     if (!this._inShop || !this.player) return;
-    const back = this._shopReturn || { x: 0, z: 0 };
+    const back = this._shopReturn || { x: 0, z: 0, y: 0 };
+    const backY = typeof back.y === 'number' ? back.y : 0;
     this.player.x = back.x;
     this.player.z = back.z;
-    this.player.y = 0;
-    if (this.player.mesh) this.player.mesh.position.set(back.x, 0, back.z);
+    this.player.y = backY;
+    if (this.player.mesh) this.player.mesh.position.set(back.x, backY, back.z);
     this._inShop = null;
     if (typeof this._toast === 'function') this._toast('LEFT SHOP', 1300);
   }
@@ -4620,6 +4672,14 @@ _updateMinimap() {
     const viewZ = outsideCity ? (carPos.z || 0) : 0;
     const toX = (wx) => ((wx - viewX) / viewSpan + 0.5) * w;
     const toY = (wz) => ((wz - viewZ) / viewSpan + 0.5) * h;
+    // Static POI letters only draw near the player so the 152px map stays
+    // readable (13+ letter types overlaid city-wide was unreadable clutter).
+    // Objectives, territory rings and the player arrow are never filtered.
+    const poiNear = (wx, wz, range = 200) => {
+      const dx = (wx || 0) - (carPos.x || 0);
+      const dz = (wz || 0) - (carPos.z || 0);
+      return dx * dx + dz * dz <= range * range;
+    };
 
     // Static map background is cached while inside the city (400 blocks + 21 streets).
     let skipStatic = false;
@@ -4713,19 +4773,26 @@ _updateMinimap() {
 
     const stationX = this.world && typeof this.world.railX === 'number' ? toX(this.world.railX) : w * 0.5;
     const stationY = toY(0);
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillText('T', stationX, stationY);
+    if (poiNear(this.world && typeof this.world.railX === 'number' ? this.world.railX : 0, 0)) {
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText('T', stationX, stationY);
+    }
 
     const airportX = toX(halfSpan * 0.55);
     const airportY = toY(halfSpan * 0.55);
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillText('A', airportX, airportY);
+    if (poiNear(halfSpan * 0.55, halfSpan * 0.55)) {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText('A', airportX, airportY);
+    }
 
     // Fuel stations (F)
     if (this.world && Array.isArray(this.world.fuelStations)) {
       for (let i = 0; i < this.world.fuelStations.length; i++) {
         const fs = this.world.fuelStations[i];
         if (!fs) continue;
+        // Wider radius than other letters: there is no low-fuel warning, so the
+        // player must be able to spot a station from a distance.
+        if (!poiNear(fs.x || 0, fs.z || 0, 420)) continue;
         const fx = toX(fs.x || 0);
         const fy = toY(fs.z || 0);
         ctx.fillStyle = '#facc15';
@@ -4759,26 +4826,30 @@ _updateMinimap() {
       ctx.moveTo(toX(ib.ax), toY(ib.az));
       ctx.lineTo(toX(ib.bx), toY(ib.bz));
       ctx.stroke();
-      ctx.fillStyle = '#86efac';
-      ctx.fillText('I', toX(this.world.island.x), toY(this.world.island.z));
+      if (poiNear(this.world.island.x, this.world.island.z)) {
+        ctx.fillStyle = '#86efac';
+        ctx.fillText('I', toX(this.world.island.x), toY(this.world.island.z));
+      }
     }
-    if (this.world && this.world.harbour) {
+    if (this.world && this.world.harbour && poiNear(this.world.harbour.x, this.world.harbour.z)) {
       ctx.fillStyle = '#38bdf8';
       ctx.fillText('H', toX(this.world.harbour.x), toY(this.world.harbour.z));
     }
-    if (this.world && this.world.refinery) {
+    if (this.world && this.world.refinery && poiNear(this.world.refinery.x, this.world.refinery.z)) {
       ctx.fillStyle = '#fb923c';
       ctx.fillText('R', toX(this.world.refinery.x), toY(this.world.refinery.z));
     }
     if (this.world && Array.isArray(this.world.metroStations)) {
       ctx.fillStyle = '#a855f7';
-      for (const st of this.world.metroStations) ctx.fillText('M', toX(st.x), toY(st.z));
+      for (const st of this.world.metroStations) {
+        if (poiNear(st.x, st.z)) ctx.fillText('M', toX(st.x), toY(st.z));
+      }
     }
 
     if (this.world && Array.isArray(this.world.propertyMarkers)) {
       ctx.fillStyle = '#facc15';
       for (const m of this.world.propertyMarkers) {
-        if (m.group && m.group.visible) ctx.fillText('V', toX(m.x), toY(m.z));
+        if (m.group && m.group.visible && poiNear(m.x, m.z)) ctx.fillText('V', toX(m.x), toY(m.z));
       }
     }
 
@@ -4792,11 +4863,11 @@ _updateMinimap() {
       }
     }
 
-    if (this.world && this.world.gunStorePos) {
+    if (this.world && this.world.gunStorePos && poiNear(this.world.gunStorePos.x, this.world.gunStorePos.z)) {
       ctx.fillStyle = '#f472b6';
       ctx.fillText('G', toX(this.world.gunStorePos.x), toY(this.world.gunStorePos.z));
     }
-    if (this.safehouseOwned) {
+    if (this.safehouseOwned && poiNear(SAFEHOUSE.x, SAFEHOUSE.z)) {
       ctx.fillStyle = '#22c55e';
       ctx.fillText('S', toX(SAFEHOUSE.x), toY(SAFEHOUSE.z));
     }
@@ -4810,6 +4881,7 @@ _updateMinimap() {
 
     if (this.world && Array.isArray(this.world.districts)) {
       for (const d of this.world.districts) {
+        if (!poiNear(d.x, d.z)) continue;
         ctx.fillStyle = '#f8fafc';
         ctx.fillText(d.short, toX(d.x), toY(d.z));
       }
@@ -4820,6 +4892,7 @@ _updateMinimap() {
       ctx.fillStyle = '#60a5fa';
       for (const stop of this.world.busStops) {
         if (!stop) continue;
+        if (!poiNear(stop.x || 0, stop.z || 0)) continue;
         const bx = toX(stop.x || 0);
         const by = toY(stop.z || 0);
         if (bx < 0 || bx > w || by < 0 || by > h) continue;
@@ -4837,6 +4910,8 @@ _updateMinimap() {
       for (let i = 0; i < this.world.pizzaShops.length; i++) {
         const ps = this.world.pizzaShops[i];
         if (!ps) continue;
+        // Job entry point - keep a wider radius so players can find work.
+        if (!poiNear(ps.x || 0, ps.z || 0, 320)) continue;
         const px = toX(ps.x || 0);
         const py = toY(ps.z || 0);
         ctx.fillStyle = '#fb923c';
@@ -4930,7 +5005,7 @@ _updateMinimap() {
     this._fpsTimer += Math.min(rawDt, 0.5);
     if (this._fpsTimer >= 0.5) {
       this._fps = Math.round(this._fpsFrames / this._fpsTimer);
-      if (this._fps > 0 && this._fps < 22 && !this._autoQualityDone && this.quality !== 'low') {
+      if (this._fps > 0 && this._fps < 22 && !this._autoQualityDone && !this._qualityManual && this.quality !== 'low') {
         this._autoQualityDone = true;
         this._setQuality('low', true);
       }
@@ -5096,6 +5171,7 @@ _updateMinimap() {
     if (this.flightMode && typeof this._updateFlight === 'function') {
       this._updateFlight(dt, input);
     }
+    this._followSun(activePos.x, activePos.z);
     this._updateHud();
     this._updateMinimap();
     const phaseNow = this.world && typeof this.world.lightPhase === 'number'

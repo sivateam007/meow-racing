@@ -2459,7 +2459,10 @@ _addHelipads() {
   _buildPeripheralHighway() {
     if (!this.cityGroup) return;
     const halfSpan = WORLD_CFG.halfSpan || 587;
-    const ringOff = halfSpan - 20;
+    // Align the ring with the OUTERMOST street centerline (halfSpan - roadWidth/2
+    // = 580). The old halfSpan - 20 = 567 ran straight through the outer block
+    // row (blocks span 529..573), burying the road in 83 buildings.
+    const ringOff = halfSpan - WORLD_CFG.roadWidth * 0.5;
     const roadLen = ringOff * 2 + 16;
     const roadW = 16;
     const roadMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85, metalness: 0.08 });
@@ -2767,6 +2770,10 @@ _buildStreetFurniture() {
     const half = (WORLD_CFG.roadWidth || 14) * 0.5 + 0.5;
     const streets = Array.isArray(this.streetCoords) ? this.streetCoords : [];
     this.colliders = this.colliders.filter((c) => {
+      // Elevated spans (tunnel roofs, skybridges) legitimately cross street
+      // lines - the road passes underneath them. Only street-level boxes are
+      // walls that would block a lane, so those alone get cleared here.
+      if (typeof c.minY === 'number' && c.minY > 0.5) return true;
       for (const s of streets) {
         if (c.minX < s + half && c.maxX > s - half) return false;
         if (c.minZ < s + half && c.maxZ > s - half) return false;
