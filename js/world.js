@@ -476,6 +476,8 @@ const palettes = [
     this._buildRooftopWorld();
     // Underground/vertical city (Step 88): multi-level parking garage
     this._buildParkingGarage();
+    // Underground subway (Step 90): street-under track + ramps
+    this._buildSubway();
     this._addNightGlow();
     this._addCityBillboards();
     this._clearRoadColliders();
@@ -3028,6 +3030,42 @@ _addHelipads() {
     const pc = [[2, -W / 2 + 1.5], [W - 2, -W / 2 + 1.5], [2, W / 2 - 1.5], [W - 2, W / 2 - 1.5], [W + rampLen + 2, -W / 2 + 1.5], [W + rampLen + W - 2, -W / 2 + 1.5], [W + rampLen + 2, W / 2 - 1.5], [W + rampLen + W - 2, W / 2 - 1.5]];
     for (const [px, pz] of pc) this.colliders.push({ minX: X + px - 0.5, maxX: X + px + 0.5, minZ: Z + pz - 0.5, maxZ: Z + pz + 0.5, height: L2 });
 
+    this.scene.add(g);
+  }
+
+  // Underground subway: street-under `elevatedSurface` track + ramps down/up.
+  // Relies on Step-89 underground `_surfaceHeightAt`. No track colliders
+  // (runs under a clear street); `_clampToElevated` isn't active underground.
+  _buildSubway() {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    const streets = Array.isArray(this.streetCoords) ? this.streetCoords : [];
+    if (!streets.length) return;
+    // pick a clear inner street (avoid flyover corridors at x=0 / z=0 / ring)
+    const S = streets.find((s) => Math.abs(s) > 60 && Math.abs(s) < 540) || streets[1] || 58;
+    const DEPTH = -4, RL = 8, TL = 60, W = 4;
+    // pick a clear mid-span z
+    const z0 = streets[Math.floor(streets.length * 0.5)] + (WORLD_CFG.blockSize + WORLD_CFG.roadWidth) * 0.5 || 60;
+
+    if (!Array.isArray(this.elevatedSurfaces)) this.elevatedSurfaces = [];
+    const E = this.elevatedSurfaces;
+    E.push({ ax: S, az: z0, bx: S, bz: z0 + RL, y0: 0, y1: DEPTH, width: W, axis: 'z' });              // down ramp
+    E.push({ ax: S, az: z0 + RL, bx: S, bz: z0 + RL + TL, y0: DEPTH, y1: DEPTH, width: W, axis: 'z' }); // track
+    E.push({ ax: S, az: z0 + RL + TL, bx: S, bz: z0 + RL + TL + RL, y0: DEPTH, y1: 0, width: W, axis: 'z' }); // up ramp
+
+    const trackMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7, metalness: 0.4 });
+    const railMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8 });
+    const rampMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.75, metalness: 0.3 });
+    const platMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
+    const g = new THREE.Group();
+    // underground track
+    const track = new THREE.Mesh(new THREE.BoxGeometry(W, 0.3, TL), trackMat); track.position.set(S, DEPTH - 0.15, z0 + RL + TL * 0.5); g.add(track);
+    // running rails
+    for (const s of [-1, 1]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.1, TL), railMat); rail.position.set(S + s * (W * 0.3), DEPTH + 0.06, z0 + RL + TL * 0.5); g.add(rail); }
+    // ramps
+    const rd = new THREE.Mesh(new THREE.BoxGeometry(W, 0.3, RL + 1), rampMat); rd.position.set(S, DEPTH * 0.5 - 0.15, z0 + RL * 0.5); rd.rotation.x = Math.atan2(-DEPTH, RL); g.add(rd);
+    const ru = new THREE.Mesh(new THREE.BoxGeometry(W, 0.3, RL + 1), rampMat); ru.position.set(S, DEPTH * 0.5 - 0.15, z0 + RL + TL + RL * 0.5); ru.rotation.x = Math.atan2(DEPTH, RL); g.add(ru);
+    // station platform at the middle of the track
+    const plat = new THREE.Mesh(new THREE.BoxGeometry(W + 3, 0.3, 12), platMat); plat.position.set(S + W * 0.5 + 1.5, DEPTH + 0.05, z0 + RL + TL * 0.5); g.add(plat);
     this.scene.add(g);
   }
 

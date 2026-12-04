@@ -2110,6 +2110,32 @@ skybridge still deferred.)
 
 ---
 
+## Step 90 — Underground subway (on Step-89 physics; direct-authored, no Gemini)
+
+No generated code; no track colliders; no per-frame allocations. 
+
+**`_buildSubway()` (world.js, called in buildCity after `_buildParkingGarage`):**
+- picks a **clear inner street** `S` (`|s|>60`, `|s|<540`, avoiding flyover/ring
+  corridors at x=0/z=0/±560); `z0 = streetCoords[mid] + pitch/2`;
+- `DEPTH=-4`, `RL=8`, `TL=60`, `W=4`; **`elevatedSurface`s:** down-ramp `0->-4`,
+  underground track `-4`, up-ramp `-4->0`; `_surfaceHeightAt` -> `-4`; 
+- underground `scene` group: track box + 2 rails + 2 tilted ramps + station platform.
+- **No track colliders** (subway under a clear street); Step-89 underground
+  `_surfaceHeightAt`. (`_clampToElevated` not called when `y<=3`, so no underground
+  track-edge holding - car can't fall out only because `_surfaceHeightAt` holds it
+  on the track; noted.)
+
+**Validation:** node --check; zero console errors; scratch chain + real **drive down
+the ramp to `y=-4`** (`wentUnderground`, no pull-up, no push-out); 3 subway
+surfaces; `_surfaceHeightAt=-4`; Step-75/76/78 + Step-84 rooftop + Step-88 parking
++ Step-89 underground intact (1402 colliders + elevated count). 
+
+**Honest scope:** not full drivable-skybridges; subway = track + station + ramps
+(minimal), no trains-in-subway, no station colliders, no underground `_clampToElevated`
+edge-holding, no automatic flyover exclusion beyond picking a clear street.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
