@@ -63,6 +63,11 @@ export class Game {
     this._fps = 0;
     this._autoQualityDone = false;
     this._qualityManual = false;
+    // Step 78: validate mission registry once at startup (non-fatal)
+    this._missionListIssues = this._validateMissionList();
+    if (this._missionListIssues.length && typeof console !== 'undefined' && console.warn) {
+      console.warn('[missions] registry issues:', this._missionListIssues);
+    }
     this.showFps = false;
     this.catMesh = null;
     this.catPhase = 0;
@@ -3309,6 +3314,43 @@ _updateEnemies(dt = 0) {
   }
 }
 
+  // Step 78: mission-list structure validation (non-throwing; returns issues).
+  // Checks id uniqueness, required fields, and sane numeric ranges so a malformed
+  // entry can't silently break the mission panel or reward pipeline.
+  _validateMissionList(missions = null) {
+    const list = Array.isArray(missions) ? missions : (typeof MISSION_LIST !== 'undefined' ? MISSION_LIST : []);
+    const issues = [];
+    const ids = new Set();
+    for (const m of list) {
+      if (!m || typeof m !== 'object') { issues.push({ id: null, msg: 'non-object mission entry' }); continue; }
+      const id = typeof m.id === 'string' ? m.id : null;
+      if (!id) { issues.push({ id: m.id || null, msg: 'missing or invalid id' }); continue; }
+      if (ids.has(id)) issues.push({ id, msg: 'duplicate id' });
+      ids.add(id);
+      if (typeof m.name !== 'string' || !m.name) issues.push({ id, msg: 'missing name' });
+      if (typeof m.type !== 'string' || !m.type) issues.push({ id, msg: 'missing type' });
+      if (typeof m.description !== 'string' || !m.description) issues.push({ id, msg: 'missing description' });
+      if (m.minLevel !== undefined && (typeof m.minLevel !== 'number' || m.minLevel < 1)) issues.push({ id, msg: 'minLevel < 1' });
+      if (m.reward !== undefined && (typeof m.reward !== 'number' || m.reward < 0)) issues.push({ id, msg: 'negative reward' });
+      if (m.xp !== undefined && (typeof m.xp !== 'number' || m.xp < 0)) issues.push({ id, msg: 'negative xp' });
+      if (m.timeLimit !== undefined && m.timeLimit !== null && (typeof m.timeLimit !== 'number' || m.timeLimit <= 0)) issues.push({ id, msg: 'invalid timeLimit' });
+    }
+    return issues;
+  }
+
+  // Step 78: cancel the active mission cleanly (teardown + state clear + HUD).
+  _cancelMission(toastMsg = 'MISSION CANCELLED') {
+    if (!this.activeMission) return false;
+    this._clearMissionMarker();
+    this.activeMission = null;
+    if (typeof CityStorage !== 'undefined' && typeof CityStorage.save === 'function') {
+      CityStorage.save({ activeMission: null });
+    }
+    if (toastMsg && typeof this._toast === 'function') this._toast(toastMsg, 1500);
+    if (typeof this._updateHud === 'function') this._updateHud();
+    return true;
+  }
+
   _startMission(id) {
     this._clearMissionMarker();
     const missions = typeof MISSION_LIST !== 'undefined' ? MISSION_LIST : [];
@@ -4542,6 +4584,11 @@ _updateEnemies(dt = 0) {
     if (def.type === 'range_challenge') {
       return `RANGE ${mState.score || 0} PTS • ${mState.combo || 0}X${timerPart}`;
     }
+    // Step 78: per-type HUD for the Step-77 missions
+    if (def.type === 'stunt') return `STUNT JUMPS ${cur}/${tgt}${timerPart}`;
+    if (def.type === 'vigilante') return `VIGILANTE ${cur}/${tgt}${timerPart}`;
+    if (def.type === 'bus') return `BUS ROUTE ${cur}/${tgt}${timerPart}`;
+    if (def.type === 'cat_rescue') return `CAT RESCUE ${cur}/${tgt}${timerPart}`;
     if (def.type === 'turf_waves') {
       return `TURF WAVE ${Math.floor(mState.wave || 0) + 1}/${mState.target} • ${Math.ceil(mState.waveTime || 0)}s${timerPart}`;
     }

@@ -1732,6 +1732,38 @@ cat done count3. `_missionText` safe. Mobile-landscape unaffected (no layout cha
 
 ---
 
+## Step 78 — Direct-authored mission structure (no Gemini)
+
+Structural hardening on top of Step 77; no generated code, no behavior changes to
+existing missions.
+
+1. **Per-type HUD** (`_missionText`): `STUNT JUMPS cur/tgt`, `VIGILANTE cur/tgt`,
+   `BUS ROUTE cur/tgt`, `CAT RESCUE cur/tgt` + shared `• Xs` timer; safe generic
+   fallback otherwise. (Mission panel `_openMissions` already renders every
+   `MISSION_LIST` entry: name, minLevel, description, reward/replay payout
+   (`max(40, reward*0.45)` when completed), XP, rank stars, START/REPLAY/LV-gate,
+   wired to `_startMission(id)`.)
+2. **`_validateMissionList(missions?)`**: non-throwing registry check — unique
+   string `id`, required `name`/`type`/`description`, `minLevel >= 1`, `reward >= 0`,
+   `xp >= 0`, `timeLimit > 0|null`; returns issues `[{id, msg}]`. Run once in the
+   constructor (`this._missionListIssues`); `console.warn` on issues, never throws.
+   Current list + Step-77 four: **0 issues**.
+3. **`_cancelMission(toastMsg='MISSION CANCELLED')`**: full teardown —
+   `_clearMissionMarker()` (removes marker + `_missionScene` + temp stunt
+   elevatedSurfaces + drone + job actors + range targets + wave pickup +
+   `_clearRaceRivals`), `activeMission = null`, `CityStorage.save({activeMission:
+   null})`, `_updateHud()`, toast; returns false if none active. `_startMission`
+   already cancels an active mission first (`_clearMissionMarker`); time-up
+   (`timeLeft <= 0`) and `mState.failed` paths use the same teardown; completion
+   uses `_completeMission` → `_clearMissionMarker`. No mission scene/surface leaks
+   (verified scene+surfaces removed).
+
+**Validation:** node --check clean; zero console errors; registry issues = 0;
+panel shows Step-77 four (64 rows); HUD strings correct; cancel cleans scene;
+Step-77 missions still complete (Step-77 tests re-run clean).
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
