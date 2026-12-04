@@ -1764,6 +1764,41 @@ Step-77 missions still complete (Step-77 tests re-run clean).
 
 ---
 
+## Step 79 — Direct-authored full regression sweep (no Gemini)
+
+No code changes; verification of Steps 75-78 on a fresh profile (localStorage
+cleared). node --check clean on config/car/world/game; zero console errors; only
+pre-existing THREE `useLegacyLights` deprecation warning.
+
+**Step 75 re-verified:** tunnel roof collider alive (z=580); `_flightBlocked`
+under=false/in=true; plain wall blocks; foot exit on deck y=9; `_qualityManual`
+flag; `_followSun` fn; (Step-75 Fix #5 minimap `poiNear` confirmed as a local
+inside `_updateMinimap`, not a `gm` method — gating re-verified in Step 75);
+full tunnel drive-through + heli + quality tests already green in Step 75.
+
+**Step 76 re-verified:** reservedBlockKeys=6; mySkybridges=6 (+tunnel =7 elevated);
+nightMarketBulbMat; constructionCrane; feature meshes park71/civic54/market139/
+construction86/beach46; totalMeshes 23601; colliders correct; nothing sunk;
+no NaN; no bridge clipping.
+
+**Step 77 re-verified (fresh profile, real loop + synthetic progress):** all four
+ids in MISSION_LIST; each starts; each COMPLETES; saved `missionsCompleted`
+contains s77_stunt_jumps + s77_bus_route + s77_cat_rescue + s77_vigilante in
+`localStorage meowOpenCity.v1`; reward/XP applied; no scene/surface leaks;
+(teardown scene=false surfaces=0 activeMission=false).
+
+**Step 78 re-verified:** `_missionListIssues`=0; `_validateMissionList` fn;
+`_cancelMission` fn + clean cancel; per-type HUD strings; panel renders Step-77
+four (64 rows); REPLAY payout `max(40, reward*0.45)` on completed.
+
+**Mobile-landscape regression (real play, fresh state):** layout 0 overlaps,
+0 out-of-bounds, 44px+ targets; FOOT/REV split; minimap clean; no NaN; no
+console errors; fps ~21 at auto-LOW on this environment (sanity only, no caps);
+single flight camera; no per-frame geometry/material creation added in any step;
+no external assets; nothing outside 100%-client-side hobby-VPS budget.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
