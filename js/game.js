@@ -1280,6 +1280,33 @@ export class Game {
     };
   }
 
+  // Step 80+: horizontal push-out for an airborne car. Never blocks overhead
+  // flight (car above a span's top) or under-clearance (car below a span); only
+  // prevents clipping into a wall / landing inside a footprint while airborne.
+  _resolveAirborneWalls(pos, radius, carH) {
+    const colliders = this.world && this.world.getColliders ? this.world.getColliders() : [];
+    const carTop = pos.y + carH;
+    for (let i = 0; i < colliders.length; i++) {
+      const box = colliders[i];
+      if (!box || typeof box.minX !== 'number' || typeof box.maxX !== 'number' ||
+          typeof box.minZ !== 'number' || typeof box.maxZ !== 'number') continue;
+      const minY = typeof box.minY === 'number' ? box.minY : 0;
+      const maxY = typeof box.maxY === 'number' ? box.maxY
+        : (typeof box.height === 'number' ? minY + box.height : Infinity);
+      if (pos.y >= maxY - 0.02) continue;   // above the span
+      if (carTop <= minY + 0.02) continue;  // below the span
+      if (box.maxX < pos.x - radius || box.minX > pos.x + radius ||
+          box.maxZ < pos.z - radius || box.minZ > pos.z + radius) continue;
+      const overlapX = Math.min(pos.x + radius - box.minX, box.maxX - (pos.x - radius));
+      const overlapZ = Math.min(pos.z + radius - box.minZ, box.maxZ - (pos.z - radius));
+      if (overlapX <= 0 || overlapZ <= 0) continue;
+      const cxBox = (box.minX + box.maxX) * 0.5;
+      const czBox = (box.minZ + box.maxZ) * 0.5;
+      if (overlapX < overlapZ) pos.x += (pos.x < cxBox ? -overlapX : overlapX);
+      else pos.z += (pos.z < czBox ? -overlapZ : overlapZ);
+    }
+  }
+
   _resolveCollisions(dt) {
     if (this.collisionCooldown > 0) {
       this.collisionCooldown = Math.max(0, this.collisionCooldown - dt);
@@ -1289,7 +1316,7 @@ export class Game {
     }
 
     const pos = this.car.getPosition();
-    if (pos.y > 0.8) return;
+    if (!pos) return;
     const radius = CAR_CFG.collisionRadius || 2.1;
 
     // Vertical extent of the player vehicle above its ground contact point.
@@ -1299,6 +1326,11 @@ export class Game {
     const vSpec = (typeof VEHICLE_TYPES !== 'undefined' && VEHICLE_TYPES[this.currentVehicle]) || null;
     const carH = Math.max(CAR_CFG.height || 1.15, Number(vSpec && (vSpec.height || vSpec.h)) || 0) + 0.35;
     const carTop = pos.y + carH;
+
+    // Step 80+: an airborne (ballistic) car must not clip through walls mid-arc
+    // or land inside a building. Push out horizontally only; no new vertical logic.
+    if (pos.y > 0.8 && this.car._airborne) { this._resolveAirborneWalls(pos, radius, carH); return; }
+    if (pos.y > 0.8) return;
 
     const colliders = this.world.getColliders ? this.world.getColliders() : [];
     for (let i = 0; i < colliders.length; i++) {

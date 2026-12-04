@@ -1902,6 +1902,39 @@ regressions intact.
 
 ---
 
+## Step 83 — Close airborne-collision gap (Step-80 follow-up; direct-authored, no Gemini)
+
+Small isolated hardening; no generated code; no change to grounded collision,
+flyover, or `_clampToElevated`. Corrects my Step-80 scope note.
+
+**The gap (empirically confirmed):** `_resolveCollisions` early-returned on
+`pos.y > 0.8`, and `_surfaceHeightAt` doesn't read building colliders - so a
+**ballistic airborne car could fly through a building mid-arc and land inside a
+footprint** (interleaved test: `insideEver: true`; airborne inside + falling ->
+pushed-out case relied only on grounded fallback).
+
+**Fix (`_resolveCollisions` + new `_resolveAirborneWalls`, game.js):**
+- `if (pos.y > 0.8 && this.car._airborne) { this._resolveAirborneWalls(pos, radius, carH); return; }`
+  before the `pos.y > 0.8 return`.
+- `_resolveAirborneWalls(pos, radius, carH)`: per collider, compute `minY` (0) and
+  `maxY` (`maxY ?? minY + height ?? Infinity`); **skip if `pos.y >= maxY - 0.02`
+  (above span - overhead flight OK) or `carTop <= minY + 0.02` (below span - under
+  tunnel/bridge OK)**; then horizontal-overlap test; push out on the shallowest
+  horizontal penetration axis toward the side the car is on. **Horizontal only -
+  no new vertical logic; doesn't set `_airborne`.**
+- Landing safety rides on this: inside-footprint + falling can't end inside
+  (`insideXZ:false`); `_airborne` resets, `_vertVel=0`, `y=0`. Grounded
+  (`_airborne=false`) `pos.y>0.8`-return path byte-identical.
+- **No reordering effect:** `radius/carH/carTop` computed before the `pos.y` gate.
+
+**Validation:** node --check; zero console errors; test A (fly into wall) ->
+blocked, `insideEver:false`; test B -> not inside; test C (overhead, no movement)
+-> `movedThrough:true`; settle `_airborne:false`; **flyover y=9 unaffected +
+not airborne; flat driving clean; Step-75 tunnel + Step-76 6 bridges + Step-77
+Stunt + Step-78 registry + Step-80/81/82 intact.**
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
