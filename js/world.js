@@ -474,6 +474,8 @@ const palettes = [
     this._buildSkybridges();
     // Rooftop World (Step 84+): rooftop parks; roofs are drivable via _surfaceHeightAt
     this._buildRooftopWorld();
+    // Underground/vertical city (Step 88): multi-level parking garage
+    this._buildParkingGarage();
     this._addNightGlow();
     this._addCityBillboards();
     this._clearRoadColliders();
@@ -2969,6 +2971,66 @@ _addHelipads() {
 
   // Rooftop World layer: small rooftop parks on tall buildings. No colliders added
   // (Step-84 _surfaceHeightAt makes the roof drivable); skips roofs with helipads.
+  // Multi-level parking garage (standalone elevatedSurface levels + ramps).
+  // Levels >=6 m so `_surfaceHeightAt` (|curY-y|<=5 snap) never lifts a street car
+  // underneath. No deck colliders; `_clampToElevated` keeps cars on decks.
+  _buildParkingGarage() {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    const halfSpan = WORLD_CFG.halfSpan || 587;
+    const X = halfSpan + 150, Z = 0;      // clear ground outside the ring road
+    const L1 = 6, L2 = 12, W = 16;        // level heights + deck size
+    const rampLen = 8;
+
+    const g = new THREE.Group();
+    g.position.set(X, 0, Z);
+    const deckMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.8, metalness: 0.25 });
+    const rampMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.75 });
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8, metalness: 0.4 });
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.6, metalness: 0.5 });
+
+    if (!Array.isArray(this.elevatedSurfaces)) this.elevatedSurfaces = [];
+    const E = this.elevatedSurfaces;
+
+    // entry ramp (world-space segment)
+    E.push({ ax: X - rampLen, az: Z, bx: X, bz: Z, y0: 0, y1: L1, width: W, axis: 'x' });
+    // level 1 deck
+    E.push({ ax: X, az: Z - W / 2, bx: X + W, bz: Z + W / 2, y0: L1, y1: L1, width: W, axis: 'x' });
+    // ramp up from level1 to level2
+    E.push({ ax: X + W, az: Z, bx: X + W + rampLen, bz: Z, y0: L1, y1: L2, width: W, axis: 'x' });
+    // level 2 deck
+    E.push({ ax: X + W + rampLen, az: Z - W / 2, bx: X + W + rampLen + W, bz: Z + W / 2, y0: L2, y1: L2, width: W, axis: 'x' });
+    // exit ramp from level2
+    E.push({ ax: X + W + rampLen + W, az: Z, bx: X + W + rampLen + W + rampLen, bz: Z, y0: L2, y1: L1, width: W, axis: 'x' });
+
+    // geometry (local to group at X,Z,0)
+    const box = (w, h, d, mat, lx, ly, lz, shadow = true) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(lx, ly, lz); m.castShadow = shadow; m.receiveShadow = true; g.add(m); return m; };
+
+    // flat decks
+    box(W, 0.4, W, deckMat, W * 0.5, L1 - 0.2, 0);
+    box(W, 0.4, W, deckMat, W + rampLen + W * 0.5, L2 - 0.2, 0);
+    // ramps (tilted boxes approximating slope; physics from elevatedSurface)
+    const r1 = new THREE.Mesh(new THREE.BoxGeometry(rampLen + 1, 0.4, W), rampMat); r1.position.set(-rampLen * 0.5 + 0.5, L1 * 0.5 - 0.2, 0); r1.rotation.z = Math.atan2(L1, rampLen); g.add(r1);
+    const r2 = new THREE.Mesh(new THREE.BoxGeometry(rampLen + 1, 0.4, W), rampMat); r2.position.set(W + rampLen * 0.5 - 0.5, (L1 + L2) * 0.5 - 0.2, 0); r2.rotation.z = Math.atan2(L2 - L1, rampLen); g.add(r2);
+    const r3 = new THREE.Mesh(new THREE.BoxGeometry(rampLen + 1, 0.4, W), rampMat); r3.position.set(W + rampLen + W + rampLen * 0.5 - 0.5, L1 + L2 * 0.5 - 0.2, 0); r3.rotation.z = -Math.atan2(L2 - L1, rampLen); g.add(r3);
+    // pillars under decks
+    const pillarGeo = new THREE.BoxGeometry(1, 1, 1);
+    for (const [pw, px, py, plen] of [[1, 2, L1 * 0.5, L1], [1, W - 2, L1 * 0.5, L1], [1, W + rampLen + 2, L2 * 0.5, L2], [1, W + rampLen + W - 2, L2 * 0.5, L2]]) {
+      for (const pz of [-W / 2 + 1.5, W / 2 - 1.5]) { const p = new THREE.Mesh(pillarGeo, pillarMat); p.scale.set(1, plen, 1); p.position.set(px, py, pz); g.add(p); }
+    }
+    // parking lines on level1
+    for (let i = 1; i < 4; i++) { const ln = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.02, W - 2), lineMat); ln.position.set(W * 0.5, L1 + 0.02, -W / 2 + i * (W / 4)); g.add(ln); }
+    // low rails on deck edges (visual; no collider so driving on/off stays smooth)
+    box(W, 0.4, 0.2, railMat, W * 0.5, L1 + 0.2, W / 2 - 0.1, false);
+    box(W, 0.4, 0.2, railMat, W + rampLen + W * 0.5, L2 + 0.2, W / 2 - 0.1, false);
+
+    // pillar colliders only (decks use elevatedSurface)
+    const pc = [[2, -W / 2 + 1.5], [W - 2, -W / 2 + 1.5], [2, W / 2 - 1.5], [W - 2, W / 2 - 1.5], [W + rampLen + 2, -W / 2 + 1.5], [W + rampLen + W - 2, -W / 2 + 1.5], [W + rampLen + 2, W / 2 - 1.5], [W + rampLen + W - 2, W / 2 - 1.5]];
+    for (const [px, pz] of pc) this.colliders.push({ minX: X + px - 0.5, maxX: X + px + 0.5, minZ: Z + pz - 0.5, maxZ: Z + pz + 0.5, height: L2 });
+
+    this.scene.add(g);
+  }
+
   _buildRooftopWorld() {
     if (!this.cityGroup || !Array.isArray(this.colliders)) return;
     const buildings = this.colliders.filter((c) =>

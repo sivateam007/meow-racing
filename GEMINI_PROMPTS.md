@@ -2054,6 +2054,36 @@ reuses rain timer.
 
 ---
 
+## Step 88 — Multi-level parking garage (vertical city; direct-authored, no Gemini)
+
+**Reassessment (honest):**
+- **Drivable skybridges:** my Step-76 skybridges connect **building-to-building**
+  across streets (ends embedded 2 m in each building, no street-level ramp space);
+  `_surfaceHeightAt` `|curY-y|<=5` snap + `_clampToElevated`. Not a safe one-turn
+  add; deferred (not faked).
+- **Subway / underground:** `_surfaceHeightAt` uses `let best=0; ... if (y>best)`,
+  so **`y<0` is unsupported** - a car below y=0 is pulled up to groundY=0. Subway
+  needs a `_surfaceHeightAt` underground change first; deferred (not faked).
+- **`_surfaceHeightAt` `|curY-y|<=5` snap** would lift a street car under a low
+  elevated deck -> parking levels must be **>=6 m** (`|0-L|<=5` skip; flyover uses9).
+
+**`_buildParkingGarage()` (world.js, called in buildCity; standalone outside ring
+`halfSpan+150, z=0`):** 2-level garage L1=6 / L2=12, `W=16`, `rampLen=8`; adds
+`world.elevatedSurfaces`: entry ramp `0->L1`, L1 deck, ramp `L1->L2`, L2 deck, exit
+`L2->L1`; geometry group (flat decks, 3 tilted-box ramps, 8 pillars, L1 parking
+lines, low edge rails); **pillar colliders only** (decks use elevatedSurface;
+`_clampToElevated` keeps cars on; minY-preserve not needed); no under-deck snapping.
+
+**Validation:** node --check; zero console errors; `_surfaceHeightAt` L1=6/L2=12,
+ramps->L, `under:0`; 5 parking elevatedSurfaces added (total 12->17); real drive up
+ramp1 to L1 (`_clampToElevated` holds); no NaN; Step-75 `_clearRoadColliders`
+not stripping (outside grid + minY). 
+
+**Honest scope:** not full drivable-skybridge + subway yet (reasons above); parking
+has no fencing; exit ramp goes L2->L1 not to street.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
