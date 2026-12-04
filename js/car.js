@@ -927,6 +927,24 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
       if (y > 1 && Math.abs(currentY - y) > 5) continue;
       if (y > best) best = y;
     }
+    // Building tops: allow parking on / landing on rooftops. Street-level
+    // buildings (no minY) contribute their `height`; snap rule mirrors
+    // elevatedSurfaces, and ground-level cars inside a footprint are NOT lifted
+    // (|currentY - top| > 5 for any street-level car under a >=10 m building ->
+    // game._resolveCollisions still pushes them out horizontally instead).
+    const cols = (this.world && typeof this.world.getColliders === 'function')
+      ? this.world.getColliders()
+      : ((this.world && Array.isArray(this.world.colliders)) ? this.world.colliders : []);
+    for (const c of cols) {
+      if (!c || typeof c.minX !== 'number' || typeof c.maxX !== 'number' ||
+          typeof c.minZ !== 'number' || typeof c.maxZ !== 'number') continue;
+      if (typeof c.height !== 'number' || c.height <= best) continue;   // only tops above current best
+      if (typeof c.minY === 'number') continue;                          // elevated spans handled above
+      if (x < c.minX || x > c.maxX || z < c.minZ || z > c.maxZ) continue; // inside footprint
+      const top = c.height;
+      if (top > 1 && Math.abs(currentY - top) > 5) continue;             // snap rule
+      if (top > best) best = top;
+    }
     return best;
   }
 

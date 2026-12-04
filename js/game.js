@@ -104,6 +104,7 @@ export class Game {
     this.world = new World(this.scene, this.sunLight);
     if (this.car && Array.isArray(this.world.elevatedSurfaces)) {
       this.car.elevatedSurfaces = this.world.elevatedSurfaces;
+      this.car.world = this.world;
     }
     // Start in an open downtown intersection, not under the flyover deck.
     this.spawnPoint = this.safehouseOwned
