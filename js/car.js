@@ -913,7 +913,7 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
   }
 
   _surfaceHeightAt(x, z, currentY = 0) {
-    let best = 0;
+    let best = -Infinity;   // allow underground (subway) layers; returns 0 when nothing found
     const surfaces = Array.isArray(this.elevatedSurfaces) ? this.elevatedSurfaces : [];
     for (const s of surfaces) {
       if (!s) continue;
@@ -949,11 +949,11 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
       if (top > 1 && Math.abs(currentY - top) > 5) continue;             // snap rule
       if (top > best) best = top;
     }
-    return best;
+    return best === -Infinity ? 0 : best;   // flat ground=0; underground layers keep y<0
   }
 
   _clampToElevated(x, z, y, heading = 0) {
-    if (y <= 3) return null;
+    if (y <= 3 && y >= -1) return null;   // ground cars aren't edge-clamped; underground handled below
     const surfaces = Array.isArray(this.elevatedSurfaces) ? this.elevatedSurfaces : [];
     const travelX = -Math.sin(heading || 0);
     const travelZ = -Math.cos(heading || 0);

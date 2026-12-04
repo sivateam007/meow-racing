@@ -2084,6 +2084,32 @@ has no fencing; exit ramp goes L2->L1 not to street.
 
 ---
 
+## Step 89 — Underground physics (subway groundwork; direct-authored, no Gemini)
+
+**Prerequisite physics change, verified, no regressions.** Previously
+`car._surfaceHeightAt` used `let best=0; ... if (y>best)` -> **`y<0` unsupported**;
+`_clampToElevated` also `if (y<=3) return null`. 
+
+**car.js:**
+- `let best = -Infinity;`; `return best === -Infinity ? 0 : best;` (flat ground
+  still 0; **underground layers keep `y<0`**). Building-top scan (Step-84) unaffected
+  (`top >= 1`, `|currentY-top|<=5`, `c.height<=best`).
+- `_clampToElevated`: `if (y <= 3 && y >= -1) return null;`. NOTE: `_clampToElevated`
+  is called in car.update only `if (!_airborne && position.y > 3)`, so ground cars
+  already weren't clamped; this is safe. Underground track-edge holding not added.
+
+**Validation:** node --check; zero console errors; test underground `elevatedSurface`
+`y=-4` on a street -> `_surfaceHeightAt=-4`, **car sits `y=-4`, not pulled up, not
+pushed out, `insideXZ`**; flat street still `0`; **Step-84 rooftop intact; Step-75
+tunnel; Step-76 6 bridges; Step-78 registry; Step-88 parking (1402 colliders) intact.**
+
+**Honest scope:** `_surfaceHeightAt` underground enabled; NOT building a subway city
+yet. `_resolveCollisions` + `_clampToElevated` re-checked; **subway track-edge
+holding + station/track + ramp-down `y0->y1<0`** are the next step. (Drivable
+skybridge still deferred.) 
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
