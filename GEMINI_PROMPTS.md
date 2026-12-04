@@ -1935,6 +1935,68 @@ Stunt + Step-78 registry + Step-80/81/82 intact.**
 
 ---
 
+## Step 84 — car._surfaceHeightAt reads building tops (Step-80/rooftop landing; direct-authored, no Gemini)
+
+Small isolated physics addition; no generated code; no change to `_resolveCollisions`,
+`_clampToElevated`, `_flightBlocked`, grounded/flyover paths.
+
+**Finding:** `car._surfaceHeightAt` read ONLY `elevatedSurfaces`, while
+`game._buildingTopAt` (helicopter roof-landing) reads building colliders - cars
+couldn't park on or land on rooftops, and Step-80 airtime only landed on
+street/elevated surfaces. Empirically confirmed + my Step-83 concern verified NOT
+an issue.
+
+**Change (car.js + one line game.js):**
+- `game.js`: `this.car.world = this.world;` next to `car.elevatedSurfaces = ...`
+  (setVehicleType doesn't clear it).
+- `_surfaceHeightAt`: after the elevatedSurfaces scan, also scan
+  `world.getColliders()` (fallback `world.colliders`); consider only **street-level
+  buildings** (`typeof height==='number'`, no `minY`; elevated spans already handled),
+  `c.height > best`, car inside footprint; `top > 1 && |currentY - top| > 5 -> skip`
+  (same snap rule); `best = max`. 
+- **Safe ordering:** grounded car at y0 inside any >=10 m building has `|0 - top| > 5`
+  -> NOT lifted -> `_resolveCollisions` pushes it out horizontally; **never lowers**
+  ground-level cars; rooftop parked car stays at `top`.
+- **Step-83 intact:** test B (airborne inside + falling -> not inside, not stuck,
+  `_airborne=false`, `_vertVel=0`, y=0) and test C (overhead not blocked) re-verified;
+  **Step-80 rooftop landing now works** (airborne over a building inside footprint ->
+  `_airborne=false`, `y=H`, `onRoof`, not inside, not pushed out).
+
+**Validation:** node --check; zero console errors; `_surfaceHeightAt` inside=0/atRoof=H/
+above=H; grounded-inside pushed out; roof-landing; Step-75 tunnel; Step-76 6 bridges;
+Step-77 stunt; Step-78 registry=0; Step-81 pause; Step-82 restore; Step-83 A/B/C;
+flyover y=9; flat; full Step-79 re-run.
+
+---
+
+## Step 85 — Rooftop World layer (direct-authored, no Gemini)
+
+City expansion on top of Step 84; no generated code; no new colliders; no per-frame
+work; nothing outside existing budgets.
+
+**`_buildRooftopWorld()` (world.js, called in buildCity after `_buildSkybridges`,
+before `_addNightGlow`, after `_addHelipads`/`_buildRooftopHelipads`):**
+- scans `world.colliders` for street-level buildings (`height >= 12`, no `minY`,
+  footprint >= 8x8), picks up to **10** spread across the city (`step = len/10`);
+- **skips roofs with a rooftop helipad** (`this.helipads` within `max(w,d)/2 + 4`);
+- per roof adds a `THREE.Group` at `(cx, height, cz)` with: inset grass pad
+  (`BoxGeometry w x 0.12 x d`, `w,d <= 12`, `w,d >= 5`), low 4-side fence ring,
+  3 trees (trunk + crown, shared geo/mat), 2 flower pots, 1 bench;
+- **no colliders added** -> collider count unchanged (1402); roof stays drivable
+  via Step-84 `_surfaceHeightAt`; rooftop pad sits `y=height+0.06`.
+- **Step-83 push-out unaffected** (pad inset, no collider); **Step-80 rooftop
+  landing still works**; helipad roofs skipped.
+
+**Validation:** node --check; zero console errors; **roofPads=10** at roof tops;
+colliders 1402 unchanged; meshes +~132; Step-75/76/77/78 + Step-84 rooftop landing
+intact. 
+
+**Honest scope:** drivable skybridges + multi-level parking decks NOT added in this
+step (Step-76 skybridges remain pedestrian; parking-on-roof already works via
+Step-84 without new geometry). 
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

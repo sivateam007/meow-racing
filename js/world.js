@@ -472,6 +472,8 @@ const palettes = [
     this._buildNightMarket();
     this._buildBeachPlaza();
     this._buildSkybridges();
+    // Rooftop World (Step 84+): rooftop parks; roofs are drivable via _surfaceHeightAt
+    this._buildRooftopWorld();
     this._addNightGlow();
     this._addCityBillboards();
     this._clearRoadColliders();
@@ -2952,6 +2954,68 @@ _addHelipads() {
       const cooler = new THREE.Mesh(coolerGeo, steelMat);
       cooler.position.set(px, base + 0.4, pz);
       this.cityGroup.add(cooler);
+    }
+  }
+
+  // Rooftop World layer: small rooftop parks on tall buildings. No colliders added
+  // (Step-84 _surfaceHeightAt makes the roof drivable); skips roofs with helipads.
+  _buildRooftopWorld() {
+    if (!this.cityGroup || !Array.isArray(this.colliders)) return;
+    const buildings = this.colliders.filter((c) =>
+      c && typeof c.minX === 'number' && typeof c.maxX === 'number' &&
+      typeof c.minZ === 'number' && typeof c.maxZ === 'number' &&
+      typeof c.height === 'number' && c.height >= 12 && typeof c.minY !== 'number' &&
+      (c.maxX - c.minX) >= 8 && (c.maxZ - c.minZ) >= 8);
+    if (!buildings.length) return;
+
+    const grassMat = new THREE.MeshStandardMaterial({ color: 0x3f9142, roughness: 0.92 });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.88 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f8f3f, roughness: 0.82 });
+    const benchMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.72 });
+    const fenceMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.7 });
+    const potMat = new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.8 });
+    const flowerMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+
+    const picks = [];
+    const step = Math.max(1, Math.floor(buildings.length / 10));
+    for (let i = 0; i < buildings.length && picks.length < 10; i += step) picks.push(buildings[i]);
+
+    const helipads = Array.isArray(this.helipads) ? this.helipads : [];
+    for (const b of picks) {
+      const top = b.height;
+      const cx = (b.minX + b.maxX) * 0.5, cz = (b.minZ + b.maxZ) * 0.5;
+      const bw = b.maxX - b.minX, bd = b.maxZ - b.minZ;
+      const w = Math.min(bw - 2, 12), d = Math.min(bd - 2, 12);
+      if (w < 5 || d < 5) continue;
+      // keep the roof centre clear for rooftop helipads
+      if (helipads.some((h) => h && Math.hypot((h.x || 0) - cx, (h.z || 0) - cz) < Math.max(w, d) * 0.5 + 4)) continue;
+
+      const g = new THREE.Group();
+      g.position.set(cx, top, cz);
+      // grass pad
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), grassMat);
+      pad.position.y = 0.06; pad.receiveShadow = true; g.add(pad);
+      // low fence ring
+      for (const [fx, fz, fw, fd] of [[0, -d * 0.5, w, 0.2], [0, d * 0.5, w, 0.2], [-w * 0.5, 0, 0.2, d], [w * 0.5, 0, 0.2, d]]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(fw, 0.5, fd), fenceMat);
+        rail.position.set(fx, 0.25, fz); g.add(rail);
+      }
+      // trees
+      for (const [tx, tz] of [[-w * 0.3, -d * 0.3], [w * 0.3, d * 0.3], [w * 0.28, -d * 0.28]]) {
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 1.6, 6), trunkMat);
+        trunk.position.set(tx, 0.8 + 0.12, tz); trunk.castShadow = true; g.add(trunk);
+        const crown = new THREE.Mesh(new THREE.SphereGeometry(1.3, 8, 6), leafMat);
+        crown.position.set(tx, 2.3 + 0.12, tz); crown.castShadow = true; g.add(crown);
+      }
+      // flower pots
+      for (const [px, pz] of [[-w * 0.4, d * 0.4], [w * 0.4, -d * 0.4]]) {
+        const pot = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.7), potMat); pot.position.set(px, 0.25 + 0.12, pz); g.add(pot);
+        const flower = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.25, 0.5), flowerMat); flower.position.set(px, 0.6 + 0.12, pz); g.add(flower);
+      }
+      // bench
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.45, 0.6), benchMat);
+      bench.position.set(0, 0.35 + 0.12, d * 0.32); g.add(bench);
+      this.cityGroup.add(g);
     }
   }
 
