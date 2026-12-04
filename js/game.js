@@ -725,6 +725,18 @@ export class Game {
     });
 
     const fireBtn = document.getElementById('touch-fire');
+    // Step 94 (mobile fix): touch AIM toggle, same behavior as KeyZ
+    const aimBtn = document.getElementById('touch-aim');
+    if (aimBtn) {
+      aimBtn.addEventListener('click', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        this.aiming = !this.aiming;
+        const cross = document.getElementById('crosshair');
+        if (cross) cross.classList.toggle('hidden', !this.aiming);
+        aimBtn.classList.toggle('aiming', this.aiming);
+        if (typeof this._updateHud === 'function') this._updateHud();
+      });
+    }
     if (fireBtn) {
       fireBtn.addEventListener('click', (e) => {
         e.preventDefault();
@@ -4590,6 +4602,9 @@ _updateEnemies(dt = 0) {
     this._gunMesh.position.set(0.34, 1.05, -0.18);
     this._gunMesh.rotation.set(0, 0, 0);
     this._gunMesh.visible = Boolean(armed);
+    // Step 94: show touch AIM on foot + armed (mobile)
+    const ab = document.getElementById('touch-aim');
+    if (ab) { ab.classList.toggle('hidden', !armed); ab.classList.toggle('aiming', Boolean(this.aiming)); }
     // crosshair handled by _updateHud (aiming && onFoot); do not fight it
   }
 

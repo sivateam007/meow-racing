@@ -1548,6 +1548,10 @@ body[data-layout="xl"] .steer-letter { font-size: 11px; }
 .hud-territory-chip { border-color: rgba(74,222,128,.55); background: rgba(20,83,45,.35); }
 .crosshair { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 20; color: #f8fafc; font-size: 30px; font-weight: 700; text-shadow: 0 0 8px #22d3ee; pointer-events: none; }
 /* === MOBILE LAYOUT FIXES === */
+.touch-aim-btn { position: fixed; right: 152px; bottom: max(18px, env(safe-area-inset-bottom)); width: 56px; height: 56px; font-size: 11px; z-index: 26; border-color: #38bdf8; background: rgba(14,116,144,.72); color:#bae6fd; }
+.touch-aim-btn.aiming { border-color: #f8fafc; background: rgba(56,189,248,.55); color:#fff; }
+body.on-foot .touch-aim-btn { display: inline-flex; }
+.touch-aim-btn.hidden { display: none !important; }
 #desktop-hints { display: none !important; }
 body.on-foot .drive-pod-right { display: none !important; }
 /* Car mode: the pedal cluster (NOS/REV/GAS) already occupies right:20px.
