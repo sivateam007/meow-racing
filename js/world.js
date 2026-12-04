@@ -43,7 +43,7 @@ export class World {
     this._gameQuality = 'high';
     this.busStops = [];
     this.collectibles = [];
-    this.weather = { raining: false, timer: 0, flash: 0 };
+    this.weather = { raining: false, snowing: false, timer: 0, flash: 0 };
     this._baseSunIntensity = sunLight ? sunLight.intensity : 1;
 
     this._windowTextureCache = [];
@@ -1061,17 +1061,27 @@ const palettes = [
     if (!this.rainPoints || !this.wetOverlay) return;
     const w = this.weather;
     w.timer += dt;
-    if (w.timer > (w.raining ? 55 : 95) && Math.random() < 0.35) {
-      w.raining = !w.raining;
+    // mutually-exclusive precipitation; snow possible instead of rain
+    if (w.timer > (w.raining || w.snowing ? 55 : 95) && Math.random() < 0.35) {
+      const was = w.raining || w.snowing;
+      w.raining = false; w.snowing = false;
+      if (!was) {
+        if (Math.random() < 0.4) w.snowing = true; else w.raining = true;
+      }
       w.timer = 0;
     }
-    if (w.raining) {
+    const precipitating = w.raining || w.snowing;
+    const fallSpeed = w.snowing ? 5 : 26;
+    if (precipitating) {
       this.rainPoints.visible = true;
       this.wetOverlay.visible = true;
+      // rain blue vs snow white; snow overlay lighter
+      if (this.rainPoints.material) this.rainPoints.material.color.setHex(w.snowing ? 0xffffff : 0x93c5fd);
+      if (this.wetOverlay.material) this.wetOverlay.material.color.setHex(w.snowing ? 0xe2e8f0 : 0x0c4a6e);
       this.rainPoints.position.set(playerPos.x || 0, 0, playerPos.z || 0);
       const pos = this.rainPoints.geometry.attributes.position;
       for (let i = 0; i < pos.count; i++) {
-        let y = pos.getY(i) - dt * 26;
+        let y = pos.getY(i) - dt * fallSpeed;
         if (y < 0) {
           y = 30 + Math.random() * 6;
           pos.setX(i, (Math.random() * 2 - 1) * 70);
@@ -1080,8 +1090,8 @@ const palettes = [
         pos.setY(i, y);
       }
       pos.needsUpdate = true;
-      this.wetOverlay.material.opacity = Math.min(0.24, this.wetOverlay.material.opacity + dt * 0.12);
-      if (Math.random() < dt * 0.035) w.flash = 0.22;
+      this.wetOverlay.material.opacity = Math.min(w.snowing ? 0.30 : 0.24, this.wetOverlay.material.opacity + dt * 0.12);
+      if (w.raining && Math.random() < dt * 0.035) w.flash = 0.22;   // lightning with rain
     } else {
       this.wetOverlay.material.opacity = Math.max(0, this.wetOverlay.material.opacity - dt * 0.1);
       if (this.wetOverlay.material.opacity <= 0.005) {

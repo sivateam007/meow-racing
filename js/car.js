@@ -58,6 +58,8 @@ export class Car {
     this._risingPeak = 0;
     this._wetness = 0;
     this._wetRoad = false;
+    this._ice = 0;
+    this._iceRoad = false;
 
     this.speedLevel = 1;
     this.maxSpeed = CAR_CFG.maxSpeed;
@@ -1018,6 +1020,12 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
     this._wetness = lerp(this._wetness || 0, this._wetRoad ? 1 : 0, Math.min(1, safeDt * 2));
     const wetMul = lerp(1, 0.62, this._wetness);     // reduced grip
     const brakeMul = lerp(1, 0.78, this._wetness);   // longer braking
+    // Step 87 ice tier: snow -> slippier than wet; dry & wet unaffected when not icing
+    this._ice = lerp(this._ice || 0, this._iceRoad ? 1 : 0, Math.min(1, safeDt * 2));
+    const iceMul = lerp(1, 0.45, this._ice);         // icy grip
+    const iceBrakeMul = lerp(1, 0.7, this._ice);     // icy braking
+    const gripMul = Math.min(wetMul, iceMul);        // wet OR ice reduces grip
+    const brakeFactor = Math.min(brakeMul, iceBrakeMul);
 
     let steerDir = 0;
     if (typeof input.steer === 'number' && Number.isFinite(input.steer) && Math.abs(input.steer) > 0.01) {
@@ -1033,7 +1041,7 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
       this.speed += this.accel * accelMul * safeDt;
     } else if (backward && !forward) {
       if (this.speed > 1.5) {
-        this.speed -= CAR_CFG.brakeDecel * brakeMul * safeDt;
+        this.speed -= CAR_CFG.brakeDecel * brakeFactor * safeDt;
       } else {
         this.speed -= CAR_CFG.reverseAccel * safeDt;
       }
@@ -1054,7 +1062,7 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
     this.heading += yawDelta;
 
     const targetLatVel = this.drifting ? steerDir * Math.abs(this.speed) * 0.28 : 0;
-    const grip = (this.drifting ? CAR_CFG.gripDrift : CAR_CFG.gripNormal) * wetMul;
+    const grip = (this.drifting ? CAR_CFG.gripDrift : CAR_CFG.gripNormal) * gripMul;
     this.lateralSpeed = lerp(this.lateralSpeed, targetLatVel, safeDt * grip);
 
     const fwdX = -Math.sin(this.heading);

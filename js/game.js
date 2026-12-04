@@ -5575,9 +5575,11 @@ _updateMinimap() {
       ? ((this.world.lightPhase % 1) + 1) % 1 : 0;
     const dayLightNow = clamp(0.5 + 0.5 * Math.cos(phaseNow * Math.PI * 2), 0, 1);
     if (this.car && typeof this.car.setWetLook === 'function') {
-      this.car.setWetLook(dayLightNow < 0.45 || Boolean(this.world && this.world.weather && this.world.weather.raining));
+      this.car.setWetLook(dayLightNow < 0.45 || Boolean(this.world && this.world.weather && (this.world.weather.raining || this.world.weather.snowing)));
       // wet-weather physics keys off ACTUAL rain, not the night-wet visual
       this.car._wetRoad = Boolean(this.world && this.world.weather && this.world.weather.raining);
+      // Step 87 ice tier: snowing -> icy grip
+      this.car._iceRoad = Boolean(this.world && this.world.weather && this.world.weather.snowing);
     }
     if (this.car && Array.isArray(this.car.headlightBeams)) {
       for (const beam of this.car.headlightBeams) {

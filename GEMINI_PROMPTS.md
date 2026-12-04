@@ -2030,6 +2030,30 @@ when credentials are present.
 
 ---
 
+## Step 87 — Snow/ice weather tier (on Step-86 wet physics; direct-authored, no Gemini)
+
+No generated code; dry + Step-86 wet behavior unchanged; no new geometry/per-frame
+allocations; snow reuses rain infra.
+
+**world.js:** `weather.snowing:false` added. `_updateRain` reworked (conservative):
+`precipitating = raining||snowing`; mutually-exclusive toggle (clear 40% snow / 60%
+rain; lightning `flash` only when raining); slower fall `dt*5` vs `dt*26`; reuse
+`rainPoints` (color `0xffffff` snow / `0x93c5fd` rain) + `wetOverlay` (visible when
+precipitating; `0xe2e8f0` snow / `0x0c4a6e` rain; opacity 0.30 snow / 0.24 rain).
+**car.js:** `_iceRoad`, `_ice` smoothed; `iceMul=lerp(1,0.45,_ice)`;
+`iceBrakeMul=lerp(1,0.7,_ice)`; **`grip *= min(wetMul, iceMul)`**; **brake
+`min(brakeMul, iceBrakeMul)`**. **game.js:** `car._iceRoad=weather.snowing`;
+`setWetLook` + `_wetRoad` (Step-86) unchanged; `_wetRoad`=raining, `_iceRoad`=snowing.
+**Order verified: dry < wet < ice** (`0.795 < 1.664 < 2.278` slip test). Real-loop
+keyed correctly (clean timing test). 
+
+**Validation:** node --check; zero errors; Step-75/76/78/80/86 intact; night-dry
+unaffected; mutually-exclusive weather. **Honest scope:** no snow accumulation,
+wind, footstep sound, per-surface friction, steering reduction; snow auto-toggle
+reuses rain timer.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
