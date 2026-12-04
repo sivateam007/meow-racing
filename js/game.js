@@ -63,6 +63,7 @@ export class Game {
     this._fps = 0;
     this._autoQualityDone = false;
     this._qualityManual = false;
+    this.paused = false;
     // Step 78: validate mission registry once at startup (non-fatal)
     this._missionListIssues = this._validateMissionList();
     if (this._missionListIssues.length && typeof console !== 'undefined' && console.warn) {
@@ -884,12 +885,20 @@ export class Game {
 
     const resumeBtn = document.getElementById('resume-button');
     if (resumeBtn) {
-      resumeBtn.addEventListener('click', () => {
-        this.paused = false;
-        const pOv = document.getElementById('pause-overlay');
-        if (pOv) pOv.classList.add('hidden');
-      });
+      resumeBtn.addEventListener('click', () => { this._togglePause(false); });
     }
+
+    // Step 81: HOME + two-tap QUIT + ESC
+    const pauseHome = document.getElementById('pause-home');
+    if (pauseHome) pauseHome.addEventListener('click', (e) => { e.preventDefault(); this._goHome(); });
+    const pauseQuit = document.getElementById('pause-quit');
+    if (pauseQuit) pauseQuit.addEventListener('click', (e) => { e.preventDefault(); this._requestQuit(); });
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape' || e.key === 'Escape') { e.preventDefault(); if (this.state === 'play') this._togglePause(); }
+    });
+    // auto-pause when the tab/window loses focus
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this._togglePause(true); });
+    window.addEventListener('blur', () => { if (this.state === 'play') this._togglePause(true); });
 
     const touchTaxi = document.getElementById('touch-taxi');
     if (touchTaxi) {
@@ -935,9 +944,7 @@ export class Game {
       touchPause.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
-        this.paused = !this.paused;
-        const pOv = document.getElementById('pause-overlay');
-        if (pOv) pOv.classList.toggle('hidden', !this.paused);
+        this._togglePause();
       });
     }
 
@@ -960,9 +967,7 @@ export class Game {
 
     window.addEventListener('keydown', (e) => {
       if (e.code === 'KeyP') {
-        this.paused = !this.paused;
-        const pOv = document.getElementById('pause-overlay');
-        if (pOv) pOv.classList.toggle('hidden', !this.paused);
+        this._togglePause();
       }
     if (e.code === 'KeyF' && !e.repeat) {
       const labels = (typeof FLIGHT !== 'undefined' && Array.isArray(FLIGHT.throttleLabels))
@@ -1184,7 +1189,73 @@ export class Game {
     edge('pause', pressed(9), () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyP', bubbles: true })));
   }
 
+  // Step 81 pause package ---------------------------------------------------
+  _togglePause(force) {
+    if (this.state !== 'play') return;   // nothing to pause on menu/loading
+    const next = typeof force === 'boolean' ? force : !this.paused;
+    this.paused = next;
+    const pOv = document.getElementById('pause-overlay');
+    if (pOv) pOv.classList.toggle('hidden', !this.paused);
+    this._pauseQuitArmed = false;
+    const q = document.getElementById('pause-quit');
+    if (q) q.textContent = 'QUIT TO HOME';
+    if (this.paused) this._updatePauseStats();
+  }
+
+  _updatePauseStats() {
+    const el = document.getElementById('pause-stats');
+    if (!el) return;
+    const prof = (typeof CityStorage !== 'undefined' && CityStorage.get) ? CityStorage.get() : {};
+    const fmt = (n) => (typeof n === 'number' ? n : 0).toLocaleString();
+    const dist = prof.distanceMeters || prof.distance || 0;
+    const missionsDone = Array.isArray(prof.missionsCompleted) ? prof.missionsCompleted.length : 0;
+    const kills = prof.kills || this.combatKills || 0;
+    const stats = [
+      ['LEVEL', this.level || prof.level || 1],
+      ['COINS', '$' + fmt(this.coins ?? prof.coins ?? 0)],
+      ['MISSIONS', missionsDone],
+      ['KILLS', kills],
+      ['DISTANCE', Math.round(dist) + 'm'],
+      ['VEHICLE', (this.currentVehicle || 'hatchback').replace(/_/g, ' ')]
+    ];
+    el.innerHTML = stats.map(([k, v]) => `<div class="pause-stat">${k}<br><b>${v}</b></div>`).join('');
+  }
+
+  _requestQuit() {
+    if (this._pauseQuitArmed) { this._quitToHome(); return; }
+    this._pauseQuitArmed = true;
+    const btn = document.getElementById('pause-quit');
+    if (btn) btn.textContent = 'TAP AGAIN TO QUIT';
+    if (this._pauseQuitTimer) clearTimeout(this._pauseQuitTimer);
+    this._pauseQuitTimer = setTimeout(() => {
+      this._pauseQuitArmed = false;
+      const b = document.getElementById('pause-quit');
+      if (b) b.textContent = 'QUIT TO HOME';
+    }, 2000);
+  }
+
+  _quitToHome() { this._goHome(); }
+
+  _goHome() {
+    // cancel everything in-flight, clear pause, return to the main menu
+    this._cancelMission(null);
+    if (this.pizzaJob && this.pizzaJob.active) { this.pizzaJob.active = false; this.pizzaJob.finished = true; }
+    this.taxiPassenger = null; this.taxiPickupPoint = null; this.taxiTarget = null;
+    this.onFoot = false;
+    this.flightMode = false;
+    this._clearMissionMarker();
+    this._pauseQuitArmed = false;
+    this.paused = false;
+    const pOv = document.getElementById('pause-overlay');
+    if (pOv) pOv.classList.add('hidden');
+    this.state = 'menu';
+    if (this.menuOverlay) this.menuOverlay.classList.remove('hidden');
+    this._updateHud();
+  }
+
   _readInput() {
+    // Step 81: no gameplay input while paused
+    if (this.paused) return { forward: false, backward: false, left: false, right: false, nos: false, steer: 0 };
     const hasCode = (list) => Array.isArray(list) && list.some((code) => this.keys.has(code));
 
     const pad = this.padInput || {};
@@ -5274,6 +5345,16 @@ _updateMinimap() {
     const input = this.state === 'play'
       ? this._readInput()
       : { forward: false, backward: false, left: false, right: false, nos: false };
+
+    // Step 81 FREEZE: paused -> render current scene without advancing any simulation
+    if (this.paused && this.state === 'play') {
+      this._updateHud();
+      this._updateMinimap();
+      if (this.composer) { try { this.composer.render(); } catch (_e) { this.renderer.render(this.scene, this.camera); } }
+      else { this.renderer.render(this.scene, this.camera); }
+      requestAnimationFrame(this._loop);
+      return;
+    }
 
     if (this.state === 'play') {
       this.elapsedTime += dt;

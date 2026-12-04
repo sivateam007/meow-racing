@@ -1835,6 +1835,44 @@ work (launch off ramp crest at speed, air, land).
 
 ---
 
+## Step 81 — Pause-menu full package (direct-authored, no Gemini)
+
+The deferred pause upgrade. index.html + game.js + style.css; no generated code, no
+per-frame allocations. Existing `P` toggle preserved (now routed through `_togglePause`).
+
+**Package:**
+1. **`_togglePause(force?)`** single pause API (replaces ad-hoc `this.paused = !this.paused`
+   at touchPause / KeyP / resume). No-op unless `state==='play'`. Shows/hides
+   `#pause-overlay`, resets two-tap quit, refreshes stats. `this.paused` initialized
+   in constructor.
+2. **FREEZE:** in `_loop`, when `paused && state==='play'`, render current scene only
+   and skip ALL simulation (car, foot, flight, world, traffic, missions, pizza/taxi,
+   fuel, effects, camera/sun, timers). `_readInput()` returns empty while paused.
+   Verified car pos + speed + `elapsedTime` + `world.time` frozen. Rendering + HUD +
+   minimap still run.
+3. **AUTO-PAUSE:** `document.visibilitychange` (hidden) + `window.blur` ->
+   `_togglePause(true)`; guarded to `state==='play'`; does not auto-resume.
+4. **ESC:** `keydown` `e.code==='Escape' || e.key==='Escape'` -> `_togglePause()`
+   (`preventDefault`), in addition to `P`. (Robust to inputs that set `key` not `code`.)
+5. **STATS:** `_updatePauseStats()` -> `#pause-stats` grid (6 cells): LEVEL, COINS,
+   MISSIONS (missionsCompleted), KILLS, DISTANCE, VEHICLE; safe fallbacks; refreshed
+   on pause. CSS `.pause-stats`.
+6. **HOME:** `#pause-home` -> `_goHome()`: cancel active mission + teardown, clear
+   pizza/taxi/flight/foot, `_clearMissionMarker`, `_pauseQuitArmed=false`, unpause,
+   hide pause, `state='menu'`, show `#menu-overlay`, `_updateHud`. (New `_quitToHome`.)
+7. **TWO-TAP QUIT:** `#pause-quit` -> `_requestQuit()`: first tap arms
+   (`TAP AGAIN TO QUIT`, `_pauseQuitArmed`, 2 s auto-rearm), second tap within 2 s ->
+   `_quitToHome()` -> `_goHome()`. Reset on pause open. 
+8. **Pause UI:** pause-overlay rebuilt (RESUME / HOME / QUIT TO HOME + hint); mobile
+   styling; RESUME -> `_togglePause(false)`.
+
+**Validation:** node --check; zero console errors; freeze verified; overlay + 6 stats;
+ESC/P; HOME->menu; two-tap quit; auto-pause on hidden; menu guard; Step 75-80
+regressions re-verified; mission completes unpaused + blocked paused. `paused`
+field added to constructor.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
