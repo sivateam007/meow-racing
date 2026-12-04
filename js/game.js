@@ -4563,47 +4563,46 @@ _updateEnemies(dt = 0) {
     return g;
   }
 
+  // Step 91: on-foot gun (replaces pet) ------------------------------------
+  _createGunMesh() {
+    if (!this.scene || typeof THREE === 'undefined') return null;
+    const g = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.6 });
+    const barrelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.8 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.34), bodyMat); body.position.set(0, 0, -0.05); g.add(body);
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, 0.12), bodyMat); grip.position.set(0, -0.14, 0.06); grip.rotation.x = 0.3; g.add(grip);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.28, 8), barrelMat); barrel.rotation.x = Math.PI * 0.5; barrel.position.set(0, 0.02, -0.28); g.add(barrel);
+    g.name = 'onFootGun';
+    this._gunMesh = g;
+    return g;
+  }
+
+  _updateGun(dt) {
+    const armed = this.onFoot && this.weapon && this.weapon !== 'fists';
+    // hide + skip when not on foot / unarmed
+    if (!this.onFoot) { if (this._gunMesh) this._gunMesh.visible = false; return; }
+    if (!this._gunMesh) this._createGunMesh();
+    if (!this._gunMesh) return;
+    const pm = this.player && this.player.mesh;
+    if (pm && this._gunMesh.parent !== pm) { pm.add(this._gunMesh); }
+    if (!this._gunMesh.parent) { (this.scene || (this.world && this.world.scene)).add(this._gunMesh); }
+    // local position in player-mesh space (hand-ish, forward offset)
+    this._gunMesh.position.set(0.34, 1.05, -0.18);
+    this._gunMesh.rotation.set(0, 0, 0);
+    this._gunMesh.visible = Boolean(armed);
+    // crosshair handled by _updateHud (aiming && onFoot); do not fight it
+  }
+
   _updateCat(dt) {
-    if (!this.onFoot || !this.player) {
-      if (this.catMesh) this.catMesh.visible = false;
-      return;
-    }
-    if (!this.catMesh) this._createCatMesh();
-    if (!this.catMesh) return;
-    this.catMesh.visible = true;
-    this.catCooldown = Math.max(0, this.catCooldown - dt);
-    const p = this.player;
-    let danger = false;
-    for (const en of (this.enemies || [])) {
-      if (en && en.alive && Math.hypot(en.x - p.x, en.z - p.z) < 14) { danger = true; break; }
-    }
-    this.catPhase += dt * (danger ? 7 : 1.4);
-    const side = p.heading + Math.PI * 0.5;
-    const jitter = danger ? Math.sin(this.catPhase) * 1.6 : 0;
-    const tx = p.x + Math.cos(side) * (1.8 + jitter);
-    const tz = p.z + Math.sin(side) * (1.8 + jitter);
-    this.catMesh.position.x += (tx - this.catMesh.position.x) * Math.min(1, dt * 4);
-    this.catMesh.position.z += (tz - this.catMesh.position.z) * Math.min(1, dt * 4);
-    this.catMesh.position.y = 0.1 + Math.abs(Math.sin(this.catPhase * 2)) * 0.05;
-    this.catMesh.rotation.y = Math.atan2(p.x - this.catMesh.position.x, p.z - this.catMesh.position.z);
-    if (this.catTail) this.catTail.rotation.z = Math.sin(this.catPhase * 3) * 0.35;
+    // Step 91: pet (cat) replaced on foot by a gun - always hide the cat
+    if (this.catMesh) this.catMesh.visible = false;
+    return;
   }
 
   _petCat() {
-    if (!this.onFoot || !this.catMesh) {
-      if (typeof this._toast === 'function') this._toast('CAT IS WITH YOU WHEN ON FOOT', 1400);
-      return;
-    }
-    if (this.catCooldown > 0) {
-      if (typeof this._toast === 'function') this._toast('CAT IS RESTING', 1200);
-      return;
-    }
-    const maxHp = (typeof SURVIVAL !== 'undefined' && SURVIVAL.maxHealth) || 100;
-    this.health = Math.min(maxHp, (this.health || 0) + 15);
-    this.catCooldown = 20;
-    if (this.player) this.player.health = this.health;
-    if (typeof this._toast === 'function') this._toast('MEOW! +15 HEALTH', 1500);
-    this._updateHud();
+    // Step 91: pet replaced; no cat to pet
+    if (typeof this._toast === 'function') this._toast('NO PET - CARRY A GUN', 1400);
+    return;
   }
 
   _collectPackage(index) {
@@ -4860,8 +4859,8 @@ _updateEnemies(dt = 0) {
 
     const petBtn2 = document.getElementById('touch-pet');
     if (petBtn2) {
-      petBtn2.classList.toggle('hidden', !this.onFoot);
-      petBtn2.textContent = this.catCooldown > 0 ? `PET ${Math.ceil(this.catCooldown)}s` : 'PET';
+      // Step 91: pet replaced by gun on foot; hide the pet button
+      petBtn2.classList.add('hidden');
     }
     if (typeof this._updateVehicleButtons === 'function') this._updateVehicleButtons();
     const nitroEl = document.getElementById('hud-nitro');
@@ -5544,6 +5543,7 @@ _updateMinimap() {
     });
 
     this._updateCat(dt);
+    this._updateGun(dt);   // Step 91: on-foot gun replaces pet
     this._updateJobProps(dt);
     this._updateDistrictEvents(dt);
 
