@@ -1575,6 +1575,17 @@ _clearMissionMarker() {
       this.world.scene.remove(this._missionScene);
       this._missionScene = null;
     }
+    // Step 77: remove temporary stunt-jump elevated surfaces
+    if (Array.isArray(this._stuntSurfaces) && this._stuntSurfaces.length) {
+      const surfaces = this.world && Array.isArray(this.world.elevatedSurfaces) ? this.world.elevatedSurfaces : null;
+      if (surfaces) {
+        for (const s of this._stuntSurfaces) {
+          const idx = surfaces.indexOf(s);
+          if (idx >= 0) surfaces.splice(idx, 1);
+        }
+      }
+      this._stuntSurfaces = [];
+    }
     if (this._drone && this.world && this.world.scene) {
       this.world.scene.remove(this._drone);
       this._drone = null;
@@ -1737,6 +1748,79 @@ _clearMissionMarker() {
         rival.lastTarget = target;
       }
       if (Math.abs(pos.x) > 560 || Math.abs(pos.z) > 560) rival.heading += Math.PI;
+    }
+  }
+
+  // Step 77 stunt jumps ----------------------------------------------------
+  _pickStuntLocation(pPos) {
+    const w = this.world || {};
+    const blockSize = WORLD_CFG.blockSize || 44;
+    const roadW = WORLD_CFG.roadWidth || 14;
+    const halfSpan = WORLD_CFG.halfSpan || 587;
+    const blocks = (w.blockCenters || []).filter((b) =>
+      b && Math.abs(b.x) < halfSpan - 90 && Math.abs(b.z) < halfSpan - 90 &&
+      Math.abs(Math.abs(b.x) - 560) > 60 && Math.abs(Math.abs(b.z) - 560) > 60);
+    const block = blocks[Math.floor(Math.random() * blocks.length)] || { x: 0, z: 0 };
+    // east street of the chosen block; pad runs along +Z mid-block
+    return { x: block.x + blockSize * 0.5 + roadW * 0.5, z: block.z - 5 };
+  }
+
+  _wedgeMesh(w, h, d, mat) {
+    const x0 = -w * 0.5, x1 = w * 0.5;
+    const verts = [
+      // bottom
+      x0, 0, 0, x1, 0, 0, x1, 0, d, x0, 0, 0, x1, 0, d, x0, 0, d,
+      // back
+      x0, 0, d, x1, 0, d, x1, h, d, x0, 0, d, x1, h, d, x0, h, d,
+      // sloped top
+      x0, 0, 0, x0, h, d, x1, h, d, x0, 0, 0, x1, h, d, x1, 0, 0,
+      // left side
+      x0, 0, 0, x0, 0, d, x0, h, d,
+      // right side
+      x1, 0, 0, x1, h, d, x1, 0, d
+    ];
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    geo.computeVertexNormals();
+    return new THREE.Mesh(geo, mat);
+  }
+
+  _buildStuntScene(x, z) {
+    const worldScene = (this.world && this.world.scene) ? this.world.scene : this.scene;
+    if (!worldScene || typeof THREE === 'undefined') return;
+    if (this._missionScene) { worldScene.remove(this._missionScene); this._missionScene = null; }
+    const g = new THREE.Group();
+    const rampMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.7 });
+    const platMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8, metalness: 0.2 });
+    const kerbMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.85 });
+    const w = 9, H = 5, runUp = 6, platLen = 12, runDown = 6;
+    const platZ = z + 1 + runUp + platLen * 0.5;
+    // up-ramp
+    const up = this._wedgeMesh(w, H, runUp, rampMat); up.position.set(x, 0, z + 1); g.add(up);
+    // elevated landing
+    const plat = new THREE.Mesh(new THREE.BoxGeometry(w + 3, 1, platLen), platMat);
+    plat.position.set(x, H - 0.5, platZ); g.add(plat);
+    // down-ramp (wedge flipped to descend back to the street)
+    const down = this._wedgeMesh(w, H, runDown, rampMat);
+    down.rotation.y = Math.PI; down.position.set(x, H, z + 1 + runUp + platLen + runDown); g.add(down);
+    // kerb rails beside the landing
+    for (const s of [-1, 1]) {
+      const kerb = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.7, platLen + 2), kerbMat);
+      kerb.position.set(x + s * (w * 0.5 + 1.2), H + 0.2, platZ); g.add(kerb);
+    }
+    worldScene.add(g);
+    this._missionScene = g;
+    // matching elevated-surface physics (car already shares world.elevatedSurfaces)
+    const surfaces = this.world && Array.isArray(this.world.elevatedSurfaces) ? this.world.elevatedSurfaces : null;
+    this._stuntSurfaces = [];
+    if (surfaces) {
+      const addSurf = (ax, az, bx, bz, y0, y1, width) => {
+        const s = { ax, az, bx, bz, y0, y1, width, axis: 'z', _stunt: true };
+        surfaces.push(s); this._stuntSurfaces.push(s);
+      };
+      addSurf(x, z + 1, x, z + 1 + runUp, 0, H, w);                                   // up-ramp
+      addSurf(x, z + 1 + runUp, x, z + 1 + runUp + platLen, H, H, w + 3);             // landing
+      addSurf(x, z + 1 + runUp + platLen, x, z + 1 + runUp + platLen + runDown, H, 0, w); // down-ramp
     }
   }
 
@@ -3494,6 +3578,87 @@ _updateEnemies(dt = 0) {
       return;
     }
 
+    // Step 77 missions -----------------------------------------------------
+    if (def.type === 'stunt') {
+      const pt = this._pickStuntLocation(pPos);
+      this._buildStuntScene(pt.x, pt.z);
+      const marker = this._createMissionRing(pt.x, pt.z + 12, 0xa855f7);
+      this.activeMission = {
+        id: def.id, def, isReplay, progress: 0, target: def.target || 3,
+        timeLeft: def.timeLimit || 120, marker,
+        stunt: true, stuntPadX: pt.x, stuntPadZ: pt.z, stuntPadDepth: 24, _wasOnPad: false
+      };
+      if (typeof this._toast === 'function') this._toast('STUNT JUMPS: LAUNCH OFF THE RAMP - LAND THE PAD', 2100);
+      this._updateHud();
+      return;
+    }
+    if (def.type === 'vigilante') {
+      if (!this.onFoot && typeof this._enterFoot === 'function') this._enterFoot();
+      if (typeof this._spawnEnemies === 'function') this._spawnEnemies(Math.max(4, def.target || 6));
+      this.activeMission = {
+        id: def.id, def, isReplay, progress: 0, target: def.target || 6,
+        vigilante: true, baseKills: this.combatKills || 0, timeLeft: def.timeLimit || null
+      };
+      if (typeof this._toast === 'function') this._toast('VIGILANTE: CLEAR THE STREETS', 2000);
+      this._updateHud();
+      return;
+    }
+    if (def.type === 'bus') {
+      if (typeof VEHICLE_TYPES !== 'undefined' && VEHICLE_TYPES.bus && this.car && typeof this.car.setVehicleType === 'function') {
+        this.currentVehicle = 'bus';
+        this.car.setVehicleType('bus');
+      }
+      const n = Math.max(2, def.target || 4);
+      const stops = [];
+      let from = pPos;
+      for (let i = 0; i < n; i++) { const s = this._pickMissionStreetPoint(from, 55 + i * 15); stops.push(s); from = s; }
+      const marker = this._createMissionRing(stops[0].x, stops[0].z, 0xfacc15);
+      this.activeMission = {
+        id: def.id, def, isReplay, progress: 0, target: n,
+        timeLeft: def.timeLimit || 150, stops, checkpointTarget: stops[0], marker, bus: true
+      };
+      if (typeof this._toast === 'function') this._toast('BUS ROUTE: STOP 1 - HOLD THE BUS', 2000);
+      this._updateHud();
+      return;
+    }
+    if (def.type === 'cat_rescue') {
+      const n = Math.max(1, def.target || 3);
+      const scene = new THREE.Group();
+      const cats = [];
+      let from = pPos;
+      const furMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.85 });
+      const pinkMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.7 });
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false });
+      for (let i = 0; i < n; i++) {
+        const cpt = this._pickMissionStreetPoint(from, 45 + i * 25);
+        from = cpt;
+        const cat = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.34, 0.8), furMat); body.position.y = 0.3; cat.add(body);
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.28, 0.3), furMat); head.position.set(0, 0.52, 0.42); cat.add(head);
+        const nose = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.06), pinkMat); nose.position.set(0, 0.5, 0.59); cat.add(nose);
+        const earGeo = new THREE.ConeGeometry(0.09, 0.18, 4);
+        for (const s of [-1, 1]) { const ear = new THREE.Mesh(earGeo, furMat); ear.position.set(s * 0.1, 0.72, 0.42); cat.add(ear); }
+        const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.03, 0.7, 6), furMat); tail.position.set(0, 0.45, -0.5); tail.rotation.x = -0.6; cat.add(tail);
+        // "meow" rescue ring under the cat
+        const ring = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.5, 18), ringMat);
+        ring.rotation.x = -Math.PI * 0.5; ring.position.y = 0.05; cat.add(ring);
+        cat.position.set(cpt.x, 0, cpt.z);
+        scene.add(cat);
+        cats.push({ x: cpt.x, z: cpt.z, done: false, mesh: cat });
+      }
+      const worldScene = (this.world && this.world.scene) ? this.world.scene : this.scene;
+      worldScene.add(scene);
+      if (this._missionScene && worldScene) worldScene.remove(this._missionScene);
+      this._missionScene = scene;
+      this.activeMission = {
+        id: def.id, def, isReplay, progress: 0, target: n,
+        timeLeft: def.timeLimit || 120, catRescue: true, cats
+      };
+      if (typeof this._toast === 'function') this._toast('CAT RESCUE: FIND THE STRAY CATS', 2000);
+      this._updateHud();
+      return;
+    }
+
     const totalCheckpoints = def.type === 'sprint' ? (def.checkpointCount || 3) : 1;
     const pt = this._pickMissionStreetPoint(pPos, 65);
     const marker = (def.type === 'delivery' || def.type === 'sprint')
@@ -3843,6 +4008,49 @@ _updateEnemies(dt = 0) {
           if (typeof this._toast === 'function') this._toast('PACKAGE SECURED - ESCAPE THE HEAT', 1900);
         } else {
           this.wanted = Math.max(0, (this.wanted || 0) - 1.5);
+        }
+      }
+    } else if (def.type === 'stunt') {
+      if (mState.marker) mState.marker.rotation.y += safeDt * 2.4;
+      // Launch off the ramp and land on the elevated pad to score one stunt.
+      const carY = this.car && this.car.group ? this.car.group.position.y : 0;
+      const padCenter = { x: mState.stuntPadX, z: mState.stuntPadZ + (mState.stuntPadDepth || 24) * 0.5 - 1 };
+      const onPad = carY > 3.8 && this._nearJobTarget(carPos, padCenter, 6, 12);
+      if (onPad && !mState._wasOnPad) {
+        mState.progress += 1;
+        if (typeof this._toast === 'function') this._toast(`STUNT ${mState.progress}/${mState.target}`, 1500);
+      }
+      mState._wasOnPad = onPad;
+    } else if (def.type === 'vigilante') {
+      // progress = kills since mission start
+      mState.progress = Math.min(mState.target, (this.combatKills || 0) - (mState.baseKills || 0));
+    } else if (def.type === 'bus') {
+      if (mState.marker) mState.marker.rotation.y += safeDt * 1.8;
+      const stops = mState.stops || [];
+      const target = mState.checkpointTarget;
+      if (target && this._nearJobTarget(carPos, target, 11)) {
+        mState.progress += 1;
+        if (mState.marker && this.world && this.world.scene) { this.world.scene.remove(mState.marker); mState.marker = null; }
+        if (mState.progress < mState.target && Array.isArray(stops)) {
+          const next = stops[mState.progress];
+          mState.checkpointTarget = next;
+          mState.marker = this._createMissionRing(next.x, next.z, 0xfacc15);
+          if (typeof this._toast === 'function') this._toast(`BUS STOP ${mState.progress + 1}/${mState.target}`, 1500);
+        }
+      }
+    } else if (def.type === 'cat_rescue') {
+      // rescue a stray cat by driving near it (or walking up on foot)
+      const cats = mState.cats || [];
+      for (let i = 0; i < cats.length; i++) {
+        const c = cats[i];
+        if (c.done) continue;
+        const nearCar = this._nearJobTarget(carPos, c, 5, 3);
+        const nearFoot = this.onFoot && this.player && this._nearJobTarget(this.player, c, 5, 3);
+        if (nearCar || nearFoot) {
+          c.done = true;
+          if (c.mesh) c.mesh.visible = false;
+          mState.progress += 1;
+          if (typeof this._toast === 'function') this._toast(`CAT RESCUED ${mState.progress}/${mState.target}`, 1500);
         }
       }
     } else if (def.type === 'delivery' || def.type === 'sprint' || def.type === 'race') {

@@ -1679,6 +1679,59 @@ Mobile-landscape HUD unaffected (no JS layout changes).
 
 ---
 
+## Step 77 — Direct-authored four new missions (no Gemini)
+
+Four missions added to `MISSION_LIST` (config.js) + game.js mission wiring; no
+generated code, no per-frame allocations, temporary mission scenes cleaned up.
+Step 76 city left untouched.
+
+**FINDING:** `car.js` has **no ballistic airtime** — vertical position always lerps
+toward `groundY` (`position.y += (groundY - position.y) * …`), no gravity/airborne
+state. So "Stunt Jumps" cannot use real air; it is implemented as ramp→landing
+(ramp-to-platform) on temporary elevated surfaces. (True air-stunts would need a
+gravity/airborne change in `car.js` — flagged as a separate post-plan step, not
+silently claimed.)
+
+**Missions (Step-77 ids; type; minLevel; reward/xp; time; target):**
+1. **Stunt Jumps** `s77_stunt_jumps` / `stunt` / 3 / 500 + 240xp / 120s / 3 —
+   `_pickStuntLocation()` picks a clear inner-street mid-block (east street of a
+   non-reserved block, avoids flyover corridors ±560); `_buildStuntScene()` builds
+   a temporary stunt park `_missionScene` + 3 `world.elevatedSurfaces` entries
+   (car already shares the array): launch wedge y0→5 over 6 m, 12 m landing at y=5
+   + kerbs, down-ramp y5→0; scoring re-armable; `_wedgeMesh()` BufferGeometry
+   (no new per-frame geometry); surfaces removed in `_clearMissionMarker()`.
+   Completes on 3 landings on the elevated pad. Verified with REAL driving
+   (car rose to 4.89 m, scored).
+2. **Vigilante** `s77_vigilante` / `vigilante` / 4 / 550 + 260xp / ∞ / 6 —
+   `_enterFoot()`, `_spawnEnemies(max(4,target))`; progress = `combatKills -
+   baseKills`. `_killEnemy` updates `combatKills` regardless; this type reads it
+   in `_updateMissions` (separate branch, `_killEnemy`'s own combat hook unaffected).
+   Verified with real `_killEnemy()` calls.
+3. **Bus Route** `s77_bus_route` / `bus` / 2 / 450 + 200xp / 150s / 4 — switches
+   vehicle to `bus` (`VEHICLE_TYPES.bus`, `car.setVehicleType('bus')`); 4 chained
+   `_pickMissionStreetPoint` stops (returns intersections); ring per stop moved to
+   next on arrival (radius 11); progress per stop. (Vehicle is not restored on
+   completion — matches existing ambulance/fire behavior.)
+4. **Cat Rescue** `s77_cat_rescue` / `cat_rescue` / 1 / 400 + 180xp / 120s / 3 —
+   N stray-cat meshes (shared geo/mat; simple box/head/ears/tail + orange rescue
+   ring) in a `_missionScene` group; chained scattered locations; proximity rescue
+   (radius 5, car **or** on-foot player); cat hidden + removed with scene; works
+   on foot (checks `this.player` too) even though `_updateMissions` is passed
+   carPos.
+
+**Wiring:** `_startMission` branches before the checkpoint fallthrough; `_updateMissions`
+`else if` branches before `delivery/sprint/race`; generic `progress >= target →
+_completeMission()`; `_missionText` generic fallback; `_clearMissionMarker` cleans
+mission scene + temp surfaces. No `_killEnemy` change needed. `minLevel`, reward,
+XP, timeLimit reused by `_completeMission` incl. replay scaling + rank.
+
+**Validation:** node --check clean; zero console errors; all4 ids in `MISSION_LIST`;
+start fields correct; synthetic progression completes; REAL stunt drive scores;
+REAL vigilante kills complete; stunt surfaces added(3)/cleaned; scene removed;
+cat done count3. `_missionText` safe. Mobile-landscape unaffected (no layout change).
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

@@ -484,6 +484,11 @@ export const MISSION_LIST = [
   { id: 'rg1_target_range', name: 'Ammu-Nation Range', type: 'range_challenge', minLevel: 2, reward: 900, xp: 350, timeLimit: 60, description: 'Hit moving targets: Bronze 800, Silver 1500, Gold 2400.' },
   { id: 'tw1_turf_defense', name: 'Turf Defense', type: 'turf_waves', minLevel: 5, reward: 1100, xp: 480, timeLimit: 135, territory: 'downtown', waves: 3, description: 'Defend your turf through 3 enemy waves.' },
   { id: 'tw2_harbour_defense', name: 'Harbour Defense', type: 'turf_waves', minLevel: 9, reward: 1800, xp: 760, timeLimit: 150, territory: 'harbour', waves: 3, description: 'Hold the harbour against a full crew assault.' },
+  // Step 77: four new missions
+  { id: 's77_stunt_jumps', name: 'Stunt Jumps', type: 'stunt', minLevel: 3, reward: 500, xp: 240, timeLimit: 120, target: 3, description: 'Launch off the stunt ramps and land the jumps - 3 clean stunts.' },
+  { id: 's77_vigilante', name: 'Vigilante', type: 'vigilante', minLevel: 4, reward: 550, xp: 260, target: 6, description: 'Clear 6 hostile street targets and keep the city safe.' },
+  { id: 's77_bus_route', name: 'Bus Route', type: 'bus', minLevel: 2, reward: 450, xp: 200, timeLimit: 150, target: 4, description: 'Drive the bus through 4 scheduled stops.' },
+  { id: 's77_cat_rescue', name: 'Cat Rescue', type: 'cat_rescue', minLevel: 1, reward: 400, xp: 180, timeLimit: 120, target: 3, description: 'Find and rescue 3 stranded stray cats around the city.' },
 ];
 
 export const SAFEHOUSE = {
