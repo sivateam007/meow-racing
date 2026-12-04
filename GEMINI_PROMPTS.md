@@ -2167,6 +2167,26 @@ removal.
 
 ---
 
+## Step 92 — On-foot combat mission pack ("many missions"; direct-authored, no Gemini)
+
+**6 new missions** appended to `MISSION_LIST` (config.js; no generated code; uses
+existing infra; `_validateMissionList` still 0 issues; total **64 -> 70**):
+- `s92_street_clear` "Street Clear II" combat LV2 t5 420/190
+- `s92_alley_sweep` "Alley Sweep" combat LV3 t8 520/240
+- `s92_turf_defense` "Turf Defense" combat LV4 t10 600/280
+- `s92_gun_run` "Gun Run II" combat LV5 t12 750/350
+- `s92_vigilante_ii` "Vigilante II" **vigilante** LV6 t10 800/380
+- `s92_city_sweep` "City Sweep" combat LV8 t15 1100/520
+
+**Why safe:** `type:'combat'` uses `_startMission` combat (`_enterFoot` +
+`_spawnEnemies(max(4,target))`); `_killEnemy` auto-updates `combatKills ->
+activeMission.progress` + `_completeMission` for `def.type==='combat'`;
+`type:'vigilante'` uses my Step-77 branch. **Step-91 on-foot gun** feeds them. 
+Validation: node --check; zero errors; 6 added; total70; registry0; on-foot combat
+round-trip **started + completed**; replay scaling + rank via `_completeMission`.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

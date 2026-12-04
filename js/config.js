@@ -489,6 +489,13 @@ export const MISSION_LIST = [
   { id: 's77_vigilante', name: 'Vigilante', type: 'vigilante', minLevel: 4, reward: 550, xp: 260, target: 6, description: 'Clear 6 hostile street targets and keep the city safe.' },
   { id: 's77_bus_route', name: 'Bus Route', type: 'bus', minLevel: 2, reward: 450, xp: 200, timeLimit: 150, target: 4, description: 'Drive the bus through 4 scheduled stops.' },
   { id: 's77_cat_rescue', name: 'Cat Rescue', type: 'cat_rescue', minLevel: 1, reward: 400, xp: 180, timeLimit: 120, target: 3, description: 'Find and rescue 3 stranded stray cats around the city.' },
+  // Step 92: on-foot combat pack (gun + shooting; type 'combat' auto-updates via _killEnemy)
+  { id: 's92_street_clear', name: 'Street Clear II', type: 'combat', minLevel: 2, reward: 420, xp: 190, target: 5, description: 'On foot, clear 5 hostile street targets with a gun.' },
+  { id: 's92_alley_sweep', name: 'Alley Sweep', type: 'combat', minLevel: 3, reward: 520, xp: 240, target: 8, description: 'Clear 8 hostiles from the alleys.' },
+  { id: 's92_turf_defense', name: 'Turf Defense', type: 'combat', minLevel: 4, reward: 600, xp: 280, target: 10, description: 'Hold the block - clear 10 attackers.' },
+  { id: 's92_gun_run', name: 'Gun Run II', type: 'combat', minLevel: 5, reward: 750, xp: 350, target: 12, description: 'Take down 12 across the city on foot.' },
+  { id: 's92_vigilante_ii', name: 'Vigilante II', type: 'vigilante', minLevel: 6, reward: 800, xp: 380, target: 10, description: 'Clear 10 hostile targets on foot, keep the city safe.' },
+  { id: 's92_city_sweep', name: 'City Sweep', type: 'combat', minLevel: 8, reward: 1100, xp: 520, target: 15, description: 'Sweep 15 hostiles in high-heat zones.' },
 ];
 
 export const SAFEHOUSE = {
