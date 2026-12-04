@@ -50,6 +50,12 @@ export class Car {
     this.damageMul = 1;
     this.dentGroup = null;
     this.elevatedSurfaces = [];
+    // Ballistic airtime: launched off a ramp crest, falls under gravity, lands on support.
+    this._airborne = false;
+    this._vertVel = 0;
+    this._slopeVel = 0;
+    this._prevGroundY = null;
+    this._risingPeak = 0;
 
     this.speedLevel = 1;
     this.maxSpeed = CAR_CFG.maxSpeed;
@@ -1037,9 +1043,47 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
     this.group.position.x += moveX;
     this.group.position.z += moveZ;
     const groundY = this._surfaceHeightAt(this.group.position.x, this.group.position.z, this.group.position.y);
-    this.group.position.y += (groundY - this.group.position.y) * Math.min(1, safeDt * 6);
-    if (Math.abs(this.group.position.y - groundY) < 0.02) this.group.position.y = groundY;
-    if (this.group.position.y > 3) {
+    const curY = this.group.position.y;
+    const GRAVITY = 24;
+    // vertical rate of support under the car + how fast it is rising
+    const prevGroundY = (typeof this._prevGroundY === 'number') ? this._prevGroundY : groundY;
+    const slopeVel = safeDt > 0 ? clamp((groundY - prevGroundY) / safeDt, -40, 40) : 0;
+    const prevSlopeVel = this._slopeVel || 0;   // before this frame's update
+    this._slopeVel = lerp(prevSlopeVel, slopeVel, Math.min(1, safeDt * 12));
+
+    if (this._airborne) {
+      // ballistic arc: no support; fall under gravity; snap onto support when reached
+      this._vertVel -= GRAVITY * safeDt;
+      const newY = curY + this._vertVel * safeDt;
+      if (newY <= groundY) {
+        this.group.position.y = groundY;
+        this._airborne = false;
+        this._vertVel = 0;
+      } else {
+        this.group.position.y = newY;
+      }
+    } else {
+      // launch detection: support drops away at the crest of an up-slope while moving fast.
+      const supported = groundY >= curY - 0.12;
+      const supportGone = groundY < curY - 0.12;
+      const moving = Math.abs(this.speed) > 6;
+      // remember peak rising slope while supported; _surfaceHeightAt width-clamps
+      // and extends ground past a ramp end, so _slopeVel alone decays too early.
+      if (supported && slopeVel > 0) this._risingPeak = Math.max(this._risingPeak || 0, slopeVel);
+      if (supportGone && moving && curY > 0.25 && (this._risingPeak || 0) > 1.5) {
+        this._airborne = true;
+        this._vertVel = clamp(this._risingPeak, 2, 14);
+        this._risingPeak = 0;
+      } else {
+        // grounded: original smooth follow
+        this.group.position.y += (groundY - curY) * Math.min(1, safeDt * 6);
+        if (Math.abs(this.group.position.y - groundY) < 0.02) this.group.position.y = groundY;
+      }
+      if (!supported) this._risingPeak = 0;
+    }
+    this._prevGroundY = groundY;
+
+    if (!this._airborne && this.group.position.y > 3) {
       const clamped = this._clampToElevated(this.group.position.x, this.group.position.z, this.group.position.y, this.heading);
       if (clamped) {
         this.group.position.x = clamped.x;

@@ -1799,6 +1799,42 @@ no external assets; nothing outside 100%-client-side hobby-VPS budget.
 
 ---
 
+## Step 80 — Ballistic airtime in car.js (direct-authored, no Gemini; user-requested "proceed")
+
+After Steps 75-79 (and Step-77 note that car.js had NO gravity/airborne state), added
+real ballistic airtime while keeping grounded behavior identical. `node --check`
+clean; zero console errors; all Step 75-79 regressions re-verified green; no
+per-frame allocations; car.js only.
+
+**New car state:** `_airborne`, `_vertVel`, `_slopeVel`, `_prevGroundY`, `_risingPeak`
+(initialized in constructor). `GRAVITY = 24` (m/s^2).
+
+**Model (replaces `position.y += (groundY - y) * min(1, dt*6)` only when airborne):**
+- **Grounded** (default): original smooth follow toward `groundY` (+ snap <0.02);
+  `_clampToElevated` unchanged; runs only when `!_airborne`.
+- **Slope tracking** while supported: `slopeVel = clamp((groundY - prevGroundY)/dt, -40, 40)`;
+  `_slopeVel` smoothed; `_risingPeak` = peak rising slope while supported (NOT decayed
+  by `_surfaceHeightAt`'s width-clamped ground extension past a ramp end; reset when
+  unsupported / after launch).
+- **Launch:** `supportGone` (groundY < y - 0.12) && `moving` (|speed| > 6) && `y > 0.25`
+  && `_risingPeak > 1.5` -> `_airborne = true`, `_vertVel = clamp(_risingPeak, 2, 14)`.
+- **Airborne:** `_vertVel -= GRAVITY*dt`; `y += _vertVel*dt`; when `newY <= groundY` ->
+  snap to `groundY`, `_airborne=false`, `_vertVel=0`. `groundY` from `_surfaceHeightAt`
+  (street=0 + elevatedSurfaces: flyover, my Step-77 stunt pad, flyover ramps).
+- **`_clampToElevated`** skipped while airborne (no mid-air clamping); applied on
+  grounded frames. Game `_resolveCollisions` unchanged (still skips when y>0.8 ->
+  airborne cars aren't horizontally blocked mid-arc, as before).
+
+**Verified:** flat street no-airtime (y=0); synthetic launch off a temporary up-ramp
+(`_airborne=true`, `_vertVel` -> 14, rises, lands); **landing on real flyover y=9**;
+**flyover driving unchanged** (y=9 across deck, no spurious airtime, no drift);
+**Step-77 Stunt Jumps still completes** (synthetic AND real-physics drive; scene +
+elevated-surface teardown intact); tunnel + Y-aware collision; my 6 skybridges; Step
+76 features; Step 78 registry=0 + cancel; fps ~23 sanity. GTA-style stunt jumps now
+work (launch off ramp crest at speed, air, land).
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
