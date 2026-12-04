@@ -56,6 +56,8 @@ export class Car {
     this._slopeVel = 0;
     this._prevGroundY = null;
     this._risingPeak = 0;
+    this._wetness = 0;
+    this._wetRoad = false;
 
     this.speedLevel = 1;
     this.maxSpeed = CAR_CFG.maxSpeed;
@@ -1012,6 +1014,11 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
     const accelMul = (this.boosting ? (gasKey ? 2.0 : 1.5) : 1) * damageMul;
     const limitMul = this.boosting ? 1.45 : 1;
 
+    // Wet-weather physics: real rain only (not night-wet look); smoothed; dry=unchanged.
+    this._wetness = lerp(this._wetness || 0, this._wetRoad ? 1 : 0, Math.min(1, safeDt * 2));
+    const wetMul = lerp(1, 0.62, this._wetness);     // reduced grip
+    const brakeMul = lerp(1, 0.78, this._wetness);   // longer braking
+
     let steerDir = 0;
     if (typeof input.steer === 'number' && Number.isFinite(input.steer) && Math.abs(input.steer) > 0.01) {
       steerDir = clamp(input.steer, -1, 1);
@@ -1026,7 +1033,7 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
       this.speed += this.accel * accelMul * safeDt;
     } else if (backward && !forward) {
       if (this.speed > 1.5) {
-        this.speed -= CAR_CFG.brakeDecel * safeDt;
+        this.speed -= CAR_CFG.brakeDecel * brakeMul * safeDt;
       } else {
         this.speed -= CAR_CFG.reverseAccel * safeDt;
       }
@@ -1047,7 +1054,7 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
     this.heading += yawDelta;
 
     const targetLatVel = this.drifting ? steerDir * Math.abs(this.speed) * 0.28 : 0;
-    const grip = this.drifting ? CAR_CFG.gripDrift : CAR_CFG.gripNormal;
+    const grip = (this.drifting ? CAR_CFG.gripDrift : CAR_CFG.gripNormal) * wetMul;
     this.lateralSpeed = lerp(this.lateralSpeed, targetLatVel, safeDt * grip);
 
     const fwdX = -Math.sin(this.heading);

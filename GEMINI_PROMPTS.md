@@ -1997,6 +1997,39 @@ Step-84 without new geometry).
 
 ---
 
+## Step 86 — Wet-weather physics (rain -> grip/braking; direct-authored, no Gemini)
+
+Rain was VISUAL only. Found existing infra: `world.weather.raining`, `_updateRain`
+(toggles; `w.flash` lightning + sun flash, `wetOverlay` wet roads), `car.setWetLook`.
+Added physics; no generated code; dry behavior byte-identical; no new geometry.
+
+**Keyed to ACTUAL rain, NOT night.** `setWetLook` fires `dayLightNow<0.45 || raining`
+(night-wet visual) - physics separately uses `car._wetRoad`, which `game._loop` sets
+`Boolean(world.weather.raining)`. Verified night-dry `_wetRoad=false`, `setWetLook`
+visual independent. 
+
+**car.js:** `_wetness` smoothed `lerp(_wetness, _wetRoad?1:0, dt*2)`, `_wetRoad` init;
+`wetMul = lerp(1,0.62,_wetness)` applied to **grip** (`gripNormal/gripDrift * wetMul`
+-> slower lateral bleed = slippery); `brakeMul = lerp(1,0.78,_wetness)` applied to
+**braking** (`brakeDecel * brakeMul` -> longer stopping); both =1 when dry. 
+`_wetRoad`/`_wetness` don't touch airtime, `_clampToElevated`, `_surfaceHeightAt`,
+`_resolveCollisions`. Lightning + wet-road overlay unchanged. 
+
+**Validation:** node --check; zero errors; dry baseline IDENTICAL (`grip`/`brake`);
+wet slips more + longer braking (metric re-read); real-loop `_wetRoad` tracks
+`weather.raining`; `_wetness` rises/decays; Step-75/76/77/78/80/81/82/83/84/85 intact;
+`w.weather.raining` reset.
+
+**Honest scope:** no new weather types (snow/ice), no surface-specific friction zones,
+no steering reduction; `_wetness` shared.
+
+**Note:** "open Gemini and use it" - Gemini web opened in a tab, but no `gemini` CLI
+and no `GEMINI_API_KEY` in this environment and no auto-submit/auth, so this step was
+authored directly; the project's manual paste-and-verify Gemini workflow remains for
+when credentials are present.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
