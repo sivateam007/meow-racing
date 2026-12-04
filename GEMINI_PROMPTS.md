@@ -2136,6 +2136,37 @@ edge-holding, no automatic flyover exclusion beyond picking a clear street.
 
 ---
 
+## Step 91 — On-foot combat: replace pet with gun + shooting (direct-authored, no Gemini)
+
+User-requested; no generated code; no physics breakage; no per-frame allocations.
+
+**Replace pet:** `_updateCat` always hides `catMesh` + returns (pet cat no longer
+follows on foot); `_petCat` no-op ("NO PET - CARRY A GUN"); **PET button
+(`touch-pet`) hidden** (was toggling PET on foot); `_updateHud` pet section
+updated. (Ambiguity note: interpreted "replace pet" as replace-with-gun; could
+instead hide-only/replace-with-companion - flagged.)
+
+**On-foot gun:** `_createGunMesh()` (group `onFootGun`: body+grip+barrel, shared
+mats); `_updateGun(dt)` (`_loop`, after `_updateCat`): only `onFoot`, attaches
+gun to `player.mesh`, hand offset, **visible only when `weapon!=='fists'`**,
+hidden off foot. Crosshair NOT double-managed (existing `_updateHud`
+`crossEl.toggle('hidden', !(aiming && onFoot))`, Step-56 `Z` aim-down-sights).
+
+**Shooting intact:** `_shoot` (`onFoot`, `_reloadTimer`, `_fireCooldown`,
+`WEAPONS`, ammo + auto-fallback fists, `_damageEnemy`/`_killEnemy`, `_spawnEnemies`,
+`_shoot`->`touch-fire`, wanted+, `aiming`, `_updateHud` ammo). **`_killEnemy`
+`combatKills`** unaffected. 
+
+**Validation:** node --check; zero console errors; cat hidden; pet noop; pet
+button hidden; gun shown armed/hidden fists/off-foot; attached; `_shoot` fires +
+ammo -1; crosshair `aiming&&onFoot`; Step-75-90 intact. 
+
+**Honest scope:** replace-pet-with-gun interpretation; no new weapon mesh per
+WEAPONS type; no ammo-shop; no reload added; no aim-assist change; no pet-key
+removal. 
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
