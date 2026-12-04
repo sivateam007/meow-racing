@@ -304,6 +304,18 @@ const palettes = [
         .map((f) => Math.floor(totalBlocks * f))
         .filter((i) => !this.pizzaBlockKeys.has(i))
     );
+    // Step 76 city expansion: blocks reserved for hand-built features so the
+    // generic building/decor loops skip them. Index math matches the push order
+    // above: blockIndex = bx * blocksPerSide + bz.
+    const bpS = WORLD_CFG.blocksPerSide;
+    this.reservedBlockKeys = new Set([
+      9 * bpS + 9,    // Central Park
+      10 * bpS + 9,   // Civic Center (city hall + plaza)
+      8 * bpS + 10,   // Night Market
+      9 * bpS + 10,   // Construction Site
+      10 * bpS + 16,  // Beach Plaza (west half)
+      11 * bpS + 16   // Beach Plaza (east half)
+    ]);
 
     this._buildingMats = [];
     const houseRoofMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.8 });
@@ -334,7 +346,7 @@ const palettes = [
         this.cityGroup.add(bulb);
       }
 
-      if (this.pizzaBlockKeys.has(blockIndex) || (this.fuelBlockKeys && this.fuelBlockKeys.has(blockIndex)) || blockIndex === this.landmarkBlockKey) continue;
+      if (this.pizzaBlockKeys.has(blockIndex) || (this.fuelBlockKeys && this.fuelBlockKeys.has(blockIndex)) || blockIndex === this.landmarkBlockKey || (this.reservedBlockKeys && this.reservedBlockKeys.has(blockIndex))) continue;
 
       const subMode = (block.bx + block.bz) % 3;
       const footprints =
@@ -452,6 +464,14 @@ const palettes = [
     this._addHelipads();
     this._buildGunStore();
     this._buildOpenFrontInteriors();
+    // Step 76 city expansion (direct-authored): park, civic center, construction
+    // site, night market, beach plaza and pedestrian skybridges.
+    this._buildCentralPark();
+    this._buildCivicCenter();
+    this._buildConstructionSite();
+    this._buildNightMarket();
+    this._buildBeachPlaza();
+    this._buildSkybridges();
     this._addNightGlow();
     this._addCityBillboards();
     this._clearRoadColliders();
@@ -1653,7 +1673,7 @@ _buildCityGardens() {
 
     for (let i = 0; i < this.blockCenters.length && blocksBuilt < 120; i++) {
       const b = this.blockCenters[i];
-      if ((this.pizzaBlockKeys && this.pizzaBlockKeys.has(i)) || (this.fuelBlockKeys && this.fuelBlockKeys.has(i)) || i === this.landmarkBlockKey) continue;
+      if ((this.pizzaBlockKeys && this.pizzaBlockKeys.has(i)) || (this.fuelBlockKeys && this.fuelBlockKeys.has(i)) || i === this.landmarkBlockKey || (this.reservedBlockKeys && this.reservedBlockKeys.has(i))) continue;
 
       const nx = b.bx / maxIdx;
       const nz = b.bz / maxIdx;
@@ -2381,6 +2401,666 @@ _addHelipads() {
     }
     legs.instanceMatrix.needsUpdate = true;
     this.cityGroup.add(spire, beacon, pylons, stays, wheel, legs);
+  }
+
+  /* === STEP 76: CITY EXPANSION (direct-authored, no Gemini) ============ */
+
+  _buildCentralPark() {
+    if (!this.cityGroup || !Array.isArray(this.blockCenters)) return;
+    const bpS = WORLD_CFG.blocksPerSide;
+    const b = this.blockCenters[9 * bpS + 9];
+    if (!b) return;
+    const base = WORLD_CFG.sidewalkHeight;
+
+    const lawnMat = new THREE.MeshStandardMaterial({ color: 0x3f9142, roughness: 0.92 });
+    const pathMat = new THREE.MeshStandardMaterial({ color: 0xd8cba4, roughness: 0.95 });
+    const waterMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.25, metalness: 0.15 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.88 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f8f3f, roughness: 0.82 });
+    const benchMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.72 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.8 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.75 });
+
+    const addPlane = (w, d, mat, y, ox = 0, oz = 0) => {
+      const g = new THREE.PlaneGeometry(w, d);
+      g.rotateX(-Math.PI * 0.5);
+      const m = new THREE.Mesh(g, mat);
+      m.position.set(b.x + ox, base + y, b.z + oz);
+      m.receiveShadow = true;
+      this.cityGroup.add(m);
+      return m;
+    };
+
+    addPlane(41, 41, lawnMat, 0.03);
+    addPlane(41, 3.2, pathMat, 0.05);          // east-west path
+    addPlane(3.2, 41, pathMat, 0.05);          // north-south path
+
+    // Pond with stone rim, north-east quadrant
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(6.4, 6.4, 0.16, 24), rimMat);
+    rim.position.set(b.x + 9, base + 0.10, b.z - 9);
+    this.cityGroup.add(rim);
+    const pond = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 5.8, 0.18, 24), waterMat);
+    pond.position.set(b.x + 9, base + 0.14, b.z - 9);
+    this.cityGroup.add(pond);
+
+    // Trees around the perimeter (shared geometry, no per-frame cost)
+    const trunkGeo = new THREE.CylinderGeometry(0.2, 0.3, 2.8, 6);
+    const crownGeo = new THREE.SphereGeometry(1.9, 8, 6);
+    const treeSpots = [
+      [-15, -15], [-15, 15], [15, 15], [15, -15], [3, -16], [-16, 3],
+      [16, 2], [3, 16], [-8, 15], [15, 8]
+    ];
+    for (const [tx, tz] of treeSpots) {
+      const tr = new THREE.Mesh(trunkGeo, trunkMat);
+      tr.position.set(b.x + tx, base + 1.4, b.z + tz);
+      tr.castShadow = true;
+      this.cityGroup.add(tr);
+      const cr = new THREE.Mesh(crownGeo, leafMat);
+      cr.position.set(b.x + tx, base + 3.9, b.z + tz);
+      cr.castShadow = true;
+      this.cityGroup.add(cr);
+    }
+
+    // Benches
+    const benchSeat = new THREE.BoxGeometry(2.0, 0.12, 0.6);
+    const benchBack = new THREE.BoxGeometry(2.0, 0.5, 0.1);
+    const benchLeg = new THREE.BoxGeometry(0.12, 0.4, 0.5);
+    for (const [bxp, bzp, rot] of [[3, -3, 0.6], [14, -3, -0.4], [-6, 6, 2.4], [6, 12, 3.14]]) {
+      const g = new THREE.Group();
+      const seat = new THREE.Mesh(benchSeat, benchMat); seat.position.y = 0.46;
+      const back = new THREE.Mesh(benchBack, benchMat); back.position.set(0, 0.72, -0.28);
+      const l1 = new THREE.Mesh(benchLeg, benchMat); l1.position.set(-0.85, 0.23, 0);
+      const l2 = new THREE.Mesh(benchLeg, benchMat); l2.position.set(0.85, 0.23, 0);
+      g.add(seat, back, l1, l2);
+      g.position.set(b.x + bxp, base, b.z + bzp);
+      g.rotation.y = rot;
+      this.cityGroup.add(g);
+    }
+
+    // Gazebo, south-west quadrant
+    const gz = new THREE.Group();
+    const floor = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.4, 0.3, 10), rimMat);
+    floor.position.y = 0.15;
+    gz.add(floor);
+    const postGeo = new THREE.CylinderGeometry(0.14, 0.14, 2.6, 6);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const post = new THREE.Mesh(postGeo, woodMat);
+      post.position.set(Math.cos(a) * 2.7, 1.6, Math.sin(a) * 2.7);
+      gz.add(post);
+    }
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(3.6, 1.7, 8), roofMat);
+    roof.position.y = 3.7;
+    gz.add(roof);
+    gz.position.set(b.x - 10, base, b.z + 10);
+    gz.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    this.cityGroup.add(gz);
+  }
+
+  _buildCivicCenter() {
+    if (!this.cityGroup || !Array.isArray(this.blockCenters)) return;
+    const bpS = WORLD_CFG.blocksPerSide;
+    const b = this.blockCenters[10 * bpS + 9];
+    if (!b) return;
+    const base = WORLD_CFG.sidewalkHeight;
+
+    const plazaMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.9 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xe8eef5, roughness: 0.7 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.6, metalness: 0.3 });
+    const domeMat = new THREE.MeshStandardMaterial({ color: 0x5ea7c4, roughness: 0.4, metalness: 0.6 });
+    const flagMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.8 });
+    const bedMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.95 });
+    const flowerMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+
+    // Plaza tiles
+    const plaza = new THREE.Mesh(new THREE.PlaneGeometry(41, 41), plazaMat);
+    plaza.rotation.x = -Math.PI * 0.5;
+    plaza.position.set(b.x, base + 0.03, b.z);
+    plaza.receiveShadow = true;
+    this.cityGroup.add(plaza);
+
+    // Main hall on the north half, front face open to the plaza
+    const hallW = 26, hallD = 15, hallH = 11;
+    const hall = new THREE.Mesh(new THREE.BoxGeometry(hallW, hallH, hallD), wallMat);
+    hall.position.set(b.x, base + hallH * 0.5, b.z - 10);
+    hall.castShadow = true;
+    hall.receiveShadow = true;
+    this.cityGroup.add(hall);
+    this.colliders.push({
+      minX: b.x - hallW * 0.5, maxX: b.x + hallW * 0.5,
+      minZ: b.z - 10 - hallD * 0.5, maxZ: b.z - 10 + hallD * 0.5, height: hallH
+    });
+
+    // Dome on the roof (upper hemisphere)
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(5, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), domeMat);
+    dome.position.set(b.x, base + hallH, b.z - 10);
+    dome.castShadow = true;
+    this.cityGroup.add(dome);
+
+    // Portico: 6 columns + entablature on the south face
+    const colGeo = new THREE.CylinderGeometry(0.55, 0.55, 6.5, 10);
+    const porticoZ = b.z - 2.2;
+    for (let i = 0; i < 6; i++) {
+      const col = new THREE.Mesh(colGeo, wallMat);
+      col.position.set(b.x - 9 + i * 3.6, base + 3.25, porticoZ);
+      col.castShadow = true;
+      this.cityGroup.add(col);
+    }
+    const entab = new THREE.Mesh(new THREE.BoxGeometry(21, 1, 2), trimMat);
+    entab.position.set(b.x, base + 7, porticoZ);
+    entab.castShadow = true;
+    this.cityGroup.add(entab);
+    this.colliders.push({
+      minX: b.x - 10.5, maxX: b.x + 10.5,
+      minZ: porticoZ - 1.2, maxZ: porticoZ + 1.2, height: 7.5
+    });
+
+    // Flag pole + flag on the plaza
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 9, 6), trimMat);
+    pole.position.set(b.x + 14, base + 4.5, b.z + 12);
+    pole.castShadow = true;
+    this.cityGroup.add(pole);
+    const flag = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.4, 0.06), flagMat);
+    flag.position.set(b.x + 14 + 1.25, base + 8.2, b.z + 12);
+    this.cityGroup.add(flag);
+
+    // Flower beds flanking the entrance
+    for (const fx of [-12, 12]) {
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(5, 0.4, 1.2), bedMat);
+      bed.position.set(b.x + fx, base + 0.22, b.z + 12);
+      this.cityGroup.add(bed);
+      const bloom = new THREE.Mesh(new THREE.BoxGeometry(5, 0.25, 1.0), flowerMat);
+      bloom.position.set(b.x + fx, base + 0.52, b.z + 12);
+      this.cityGroup.add(bloom);
+    }
+  }
+
+  _buildConstructionSite() {
+    if (!this.cityGroup || !Array.isArray(this.blockCenters)) return;
+    const bpS = WORLD_CFG.blocksPerSide;
+    const b = this.blockCenters[9 * bpS + 10];
+    if (!b) return;
+    const base = WORLD_CFG.sidewalkHeight;
+
+    const dirtMat = new THREE.MeshStandardMaterial({ color: 0x8b6f47, roughness: 0.98 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.45, metalness: 0.7 });
+    const slabMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.75, metalness: 0.2 });
+    const orangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.8 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.8 });
+    const palletMat = new THREE.MeshStandardMaterial({ color: 0xa8a29e, roughness: 0.9 });
+    const pipeMat = new THREE.MeshStandardMaterial({ color: 0x71717a, roughness: 0.5, metalness: 0.5 });
+
+    // Dirt ground
+    const dirt = new THREE.Mesh(new THREE.PlaneGeometry(41, 41), dirtMat);
+    dirt.rotation.x = -Math.PI * 0.5;
+    dirt.position.set(b.x, base + 0.03, b.z);
+    dirt.receiveShadow = true;
+    this.cityGroup.add(dirt);
+
+    // Unfinished steel frame: 3x2 columns + partial slabs
+    const colGeo = new THREE.BoxGeometry(0.9, 9.5, 0.9);
+    for (const cx of [-7, 0, 7]) {
+      for (const cz of [-5, 5]) {
+        const col = new THREE.Mesh(colGeo, steelMat);
+        col.position.set(b.x + cx, base + 4.75, b.z + cz);
+        col.castShadow = true;
+        this.cityGroup.add(col);
+      }
+    }
+    const slab1 = new THREE.Mesh(new THREE.BoxGeometry(16, 0.5, 12), slabMat);
+    slab1.position.set(b.x, base + 4.7, b.z);
+    slab1.castShadow = true; slab1.receiveShadow = true;
+    this.cityGroup.add(slab1);
+    const slab2 = new THREE.Mesh(new THREE.BoxGeometry(10, 0.5, 12), slabMat);
+    slab2.position.set(b.x - 3, base + 9.4, b.z);
+    slab2.castShadow = true; slab2.receiveShadow = true;
+    this.cityGroup.add(slab2);
+    this.colliders.push({ minX: b.x - 8.5, maxX: b.x + 8.5, minZ: b.z - 6, maxZ: b.z + 6, height: 9.5 });
+
+    // Tower crane: mast + animated slewing arm
+    const crane = new THREE.Group();
+    const cx = b.x + 14, cz = b.z - 12;
+    const cBase = new THREE.Mesh(new THREE.BoxGeometry(4, 1.6, 4), steelMat);
+    cBase.position.y = 0.8;
+    crane.add(cBase);
+    const mast = new THREE.Mesh(new THREE.BoxGeometry(1.2, 22, 1.2), steelMat);
+    mast.position.y = 1.6 + 11;
+    mast.castShadow = true;
+    crane.add(mast);
+    const slew = new THREE.Group();
+    slew.position.y = 1.6 + 22;
+    const jib = new THREE.Mesh(new THREE.BoxGeometry(20, 0.9, 0.9), steelMat);
+    jib.position.x = 8;
+    slew.add(jib);
+    const counterJib = new THREE.Mesh(new THREE.BoxGeometry(7, 0.9, 0.9), steelMat);
+    counterJib.position.x = -4.5;
+    slew.add(counterJib);
+    const counterweight = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.6, 1.6), slabMat);
+    counterweight.position.set(-7.5, -0.4, 0);
+    slew.add(counterweight);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.8, 1.6), steelMat);
+    cab.position.set(1.4, -1.4, 0);
+    slew.add(cab);
+    const cable = new THREE.Mesh(new THREE.BoxGeometry(0.1, 7, 0.1), steelMat);
+    cable.position.set(15, -3.5, 0);
+    slew.add(cable);
+    const hook = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.8), slabMat);
+    hook.position.set(15, -7.2, 0);
+    slew.add(hook);
+    slew.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+    crane.add(slew);
+    crane.position.set(cx, base, cz);
+    this.cityGroup.add(crane);
+    this.constructionCrane = slew;
+    this.colliders.push({ minX: cx - 2.5, maxX: cx + 2.5, minZ: cz - 2.5, maxZ: cz + 2.5, height: 23.6 });
+
+    // Striped safety barriers around the perimeter (gap on the south entrance)
+    const barrierGeo = new THREE.BoxGeometry(8, 0.9, 0.5);
+    let bi = 0;
+    const putBarrier = (x, z, alongX) => {
+      const bar = new THREE.Mesh(barrierGeo, (bi % 2 === 0) ? orangeMat : whiteMat);
+      bar.position.set(b.x + x, base + 0.45, b.z + z);
+      if (!alongX) bar.rotation.y = Math.PI * 0.5;
+      this.cityGroup.add(bar);
+      this.colliders.push({
+        minX: b.x + x - (alongX ? 4 : 0.25), maxX: b.x + x + (alongX ? 4 : 0.25),
+        minZ: b.z + z - (alongX ? 0.25 : 4), maxZ: b.z + z + (alongX ? 0.25 : 4),
+        height: 0.9
+      });
+      bi++;
+    };
+    for (const off of [-13, -4.5, 4.5, 13]) { putBarrier(off, -18, true); }
+    // South side leaves an 8 m gap at x=0 for vehicle entry
+    for (const off of [-13, -8, 8, 13]) { putBarrier(off, 18, true); }
+    for (const off of [-13, 0, 13]) { putBarrier(-18, off, false); putBarrier(18, off, false); }
+
+    // South entrance gap at x=0 (no barrier placed there); materials + pallets
+    const palletGeo = new THREE.BoxGeometry(2, 1.2, 1.6);
+    for (const [px, pz, k] of [[-10, 10, 0], [10, 10, 1], [-12, -10, 2], [12, -8, 3]]) {
+      const pal = new THREE.Mesh(palletGeo, palletMat);
+      pal.position.set(b.x + px, base + 0.6 + (k % 2) * 1.25, b.z + pz);
+      pal.rotation.y = k * 0.4;
+      pal.castShadow = true;
+      this.cityGroup.add(pal);
+    }
+    const pipeGeo = new THREE.CylinderGeometry(0.5, 0.5, 3, 10);
+    for (let i = 0; i < 3; i++) {
+      const pipe = new THREE.Mesh(pipeGeo, pipeMat);
+      pipe.rotation.z = Math.PI * 0.5;      // lay along X, then stack
+      pipe.position.set(b.x - 14, base + 0.5 + i * 1.0, b.z + 12);
+      pipe.castShadow = true;
+      this.cityGroup.add(pipe);
+    }
+  }
+
+  _buildNightMarket() {
+    if (!this.cityGroup || !Array.isArray(this.blockCenters)) return;
+    const bpS = WORLD_CFG.blocksPerSide;
+    const b = this.blockCenters[8 * bpS + 10];
+    if (!b) return;
+    const base = WORLD_CFG.sidewalkHeight;
+
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x3f3f46, roughness: 0.95 });
+    const counterMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.8 });
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.4 });
+    const goodsMat = new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.7 });
+    const neonColors = [0xff4d6d, 0x22d3ee, 0xfbbf24, 0xc084fc];
+    const canopyColors = [0xef4444, 0xf59e0b, 0x14b8a6, 0x8b5cf6];
+    const neonMat = new THREE.MeshBasicMaterial({ color: 0xff4d6d });
+
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(41, 41), groundMat);
+    ground.rotation.x = -Math.PI * 0.5;
+    ground.position.set(b.x, base + 0.03, b.z);
+    ground.receiveShadow = true;
+    this.cityGroup.add(ground);
+
+    // Two stall rows facing the central aisle
+    const stallX = [-12, -4, 4, 12];
+    const stallGeo = new THREE.BoxGeometry(3.2, 0.95, 1.4);
+    const shelfGeo = new THREE.BoxGeometry(3.2, 1.5, 0.3);
+    const postGeo = new THREE.CylinderGeometry(0.12, 0.12, 2.3, 6);
+    const canopyGeo = new THREE.BoxGeometry(3.6, 0.14, 2.4);
+    const goodsGeo = new THREE.BoxGeometry(0.6, 0.3, 0.5);
+    const canopyMats = canopyColors.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, side: THREE.DoubleSide }));
+    const canopyNeonMats = neonColors.map((c) => new THREE.MeshBasicMaterial({ color: c }));
+    for (const rowZ of [-8, 8]) {
+      const face = rowZ < 0 ? 1 : -1; // stall front faces the aisle
+      for (let i = 0; i < stallX.length; i++) {
+        const sx = b.x + stallX[i];
+        const sz = b.z + rowZ;
+        const k = (i + (rowZ < 0 ? 0 : 2)) % canopyColors.length;
+        const counter = new THREE.Mesh(stallGeo, counterMat);
+        counter.position.set(sx, base + 0.475, sz);
+        counter.castShadow = true;
+        this.cityGroup.add(counter);
+        this.colliders.push({ minX: sx - 1.6, maxX: sx + 1.6, minZ: sz - 0.7, maxZ: sz + 0.7, height: 0.95 });
+        const shelf = new THREE.Mesh(shelfGeo, counterMat);
+        shelf.position.set(sx, base + 1.5, sz + face * -0.55);
+        this.cityGroup.add(shelf);
+        for (const [px, pz] of [[-1.4, -0.55], [1.4, -0.55], [-1.4, 0.55], [1.4, 0.55]]) {
+          const post = new THREE.Mesh(postGeo, postMat);
+          post.position.set(sx + px, base + 1.15, sz + pz);
+          post.castShadow = true;
+          this.cityGroup.add(post);
+        }
+        const canopy = new THREE.Mesh(canopyGeo, canopyMats[k]);
+        canopy.position.set(sx, base + 2.45, sz);
+        canopy.castShadow = true;
+        this.cityGroup.add(canopy);
+        // neon strip on the back shelf
+        const neonMat2 = canopyNeonMats[k % canopyNeonMats.length];
+        const neon = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.5, 0.1), k % 2 === 0 ? neonMat : neonMat2);
+        neon.position.set(sx, base + 1.5, sz + face * -0.72);
+        this.cityGroup.add(neon);
+        // goods on the counter
+        for (const gx of [-0.7, 0.7]) {
+          const good = new THREE.Mesh(goodsGeo, goodsMat);
+          good.position.set(sx + gx, base + 1.1, sz + face * 0.2);
+          this.cityGroup.add(good);
+        }
+      }
+    }
+
+    // String lights across the aisle: 2 catenary strings + 4 poles
+    const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfef08a, emissiveIntensity: 0.1 });
+    this.nightMarketBulbMat = bulbMat;
+    const bulbGeo = new THREE.SphereGeometry(0.14, 6, 6);
+    const poleGeo = new THREE.CylinderGeometry(0.12, 0.12, 4.6, 6);
+    const poleH = base + 4.6;
+    for (const szOff of [-4.5, 4.5]) {
+      for (const sxOff of [-18, 18]) {
+        const pole = new THREE.Mesh(poleGeo, postMat);
+        pole.position.set(b.x + sxOff, base + 2.3, b.z + szOff);
+        pole.castShadow = true;
+        this.cityGroup.add(pole);
+      }
+      for (let i = 0; i < 13; i++) {
+        const t = i / 12;
+        const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+        const bx = -18 + t * 36;
+        const sag = Math.sin(t * Math.PI) * 1.1;
+        bulb.position.set(b.x + bx, poleH - sag, b.z + szOff);
+        this.cityGroup.add(bulb);
+      }
+    }
+
+    // Food cart at the corner
+    const cartMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 });
+    const cart = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.2, 1.4), cartMat);
+    cart.position.set(b.x + 16, base + 1.0, b.z + 14);
+    cart.castShadow = true;
+    this.cityGroup.add(cart);
+    const cartTop = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.14, 1.8), canopyMats[1]);
+    cartTop.position.set(b.x + 16, base + 1.9, b.z + 14);
+    this.cityGroup.add(cartTop);
+    const wheelGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.25, 10);
+    for (const wx of [-0.9, 0.9]) {
+      const wheel = new THREE.Mesh(wheelGeo, postMat);
+      wheel.rotation.x = Math.PI * 0.5;
+      wheel.position.set(b.x + 16 + wx, base + 0.45, b.z + 15);
+      this.cityGroup.add(wheel);
+    }
+    this.colliders.push({ minX: b.x + 16 - 1.4, maxX: b.x + 16 + 1.4, minZ: b.z + 14 - 0.8, maxZ: b.z + 14 + 0.9, height: 1.9 });
+
+    // Crates
+    const crateGeo = new THREE.BoxGeometry(1.2, 1.2, 1.2);
+    for (const [cxp, czp] of [[-16, -12], [-15.4, -10.6], [16, -12]]) {
+      const crate = new THREE.Mesh(crateGeo, goodsMat);
+      crate.position.set(b.x + cxp, base + 0.6, b.z + czp);
+      crate.castShadow = true;
+      this.cityGroup.add(crate);
+    }
+
+    // Neon "NIGHT MARKET" strip above the aisle
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(12, 0.7, 0.12), neonMat);
+    strip.position.set(b.x, base + 5.2, b.z);
+    this.cityGroup.add(strip);
+    const poleA = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 5.2, 6), postMat);
+    poleA.position.set(b.x - 7, base + 2.6, b.z);
+    this.cityGroup.add(poleA);
+    const poleB = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 5.2, 6), postMat);
+    poleB.position.set(b.x + 7, base + 2.6, b.z);
+    this.cityGroup.add(poleB);
+  }
+
+  _buildBeachPlaza() {
+    if (!this.cityGroup || !Array.isArray(this.blockCenters)) return;
+    const bpS = WORLD_CFG.blocksPerSide;
+    const b1 = this.blockCenters[10 * bpS + 16];
+    const b2 = this.blockCenters[11 * bpS + 16];
+    if (!b1 || !b2) return;
+    const base = WORLD_CFG.sidewalkHeight;
+
+    const sandMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.92 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.85 });
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const hutMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.75 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.7 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5, metalness: 0.4 });
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 });
+    const netMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, side: THREE.DoubleSide });
+    const chairMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.8 });
+    const umbrellaColors = [0xef4444, 0xfbbf24, 0x2dd4bf, 0xf472b6, 0x60a5fa];
+
+    const addSand = (cx, cz) => {
+      const g = new THREE.PlaneGeometry(41, 41);
+      g.rotateX(-Math.PI * 0.5);
+      const m = new THREE.Mesh(g, sandMat);
+      m.position.set(cx, base + 0.03, cz);
+      m.receiveShadow = true;
+      this.cityGroup.add(m);
+    };
+    addSand(b1.x, b1.z);
+    addSand(b2.x, b2.z);
+
+    // Volleyball court on b1
+    const ccx = b1.x, ccz = b1.z + 2;
+    for (const [lx, lz, lw, ld] of [[0, -4, 14, 0.18], [0, 4, 14, 0.18], [-7, 0, 0.18, 8], [7, 0, 0.18, 8], [0, 0, 0.18, 8]]) {
+      const line = new THREE.Mesh(new THREE.BoxGeometry(lw, 0.02, ld), lineMat);
+      line.position.set(ccx + lx, base + 0.06, ccz + lz);
+      this.cityGroup.add(line);
+    }
+    // central divider is the net line at lx=0 handled above; add net
+    const netPost = new THREE.CylinderGeometry(0.09, 0.09, 2.4, 6);
+    const np1 = new THREE.Mesh(netPost, steelMat); np1.position.set(ccx, base + 1.2, ccz - 4.5); this.cityGroup.add(np1);
+    const np2 = new THREE.Mesh(netPost, steelMat); np2.position.set(ccx, base + 1.2, ccz + 4.5); this.cityGroup.add(np2);
+    const net = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.6), netMat);
+    net.position.set(ccx, base + 1.6, ccz);
+    net.rotation.y = Math.PI * 0.5;
+    this.cityGroup.add(net);
+
+    // Umbrellas + loungers (spread across both blocks)
+    const umbrellaPoleGeo = new THREE.CylinderGeometry(0.08, 0.08, 2.4, 6);
+    const umbrellaTopGeo = new THREE.ConeGeometry(1.9, 0.9, 8);
+    const loungerGeo = new THREE.BoxGeometry(2.0, 0.18, 0.8);
+    const backGeo = new THREE.BoxGeometry(2.0, 0.16, 0.7);
+    const spots = [
+      [b1.x - 12, b1.z - 12], [b1.x - 10, b1.z + 14], [b1.x + 14, b1.z - 10],
+      [b2.x + 10, b2.z - 12], [b2.x + 12, b2.z + 10], [b2.x - 12, b2.z + 12]
+    ];
+    const umbrellaMats = umbrellaColors.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }));
+    for (let i = 0; i < spots.length; i++) {
+      const [ux, uz] = spots[i];
+      const pole = new THREE.Mesh(umbrellaPoleGeo, poleMat);
+      pole.position.set(ux, base + 1.2, uz);
+      this.cityGroup.add(pole);
+      const top = new THREE.Mesh(umbrellaTopGeo, umbrellaMats[i % umbrellaMats.length]);
+      top.position.set(ux, base + 2.5, uz);
+      top.castShadow = true;
+      this.cityGroup.add(top);
+      // lounger under it
+      const lounge = new THREE.Mesh(loungerGeo, chairMat);
+      lounge.position.set(ux + 1.6, base + 0.25, uz);
+      this.cityGroup.add(lounge);
+      const backrest = new THREE.Mesh(backGeo, chairMat);
+      backrest.position.set(ux + 2.3, base + 0.45, uz);
+      backrest.rotation.z = -0.5;
+      this.cityGroup.add(backrest);
+    }
+
+    // Beach huts
+    const hutBody = new THREE.BoxGeometry(4.2, 2.6, 3.6);
+    const hutRoofGeo = new THREE.ConeGeometry(3.2, 2, 4);
+    for (const [hx, hz] of [[b1.x - 14, b1.z - 14], [b2.x + 14, b2.z - 14]]) {
+      const hut = new THREE.Mesh(hutBody, hutMat);
+      hut.position.set(hx, base + 1.3, hz);
+      hut.castShadow = true;
+      this.cityGroup.add(hut);
+      const hutRoof = new THREE.Mesh(hutRoofGeo, roofMat);
+      hutRoof.position.set(hx, base + 3.6, hz);
+      hutRoof.rotation.y = Math.PI * 0.25;
+      hutRoof.castShadow = true;
+      this.cityGroup.add(hutRoof);
+      this.colliders.push({ minX: hx - 2.1, maxX: hx + 2.1, minZ: hz - 1.8, maxZ: hz + 1.8, height: 3.6 });
+    }
+
+    // Lifeguard tower at the north edge of b2
+    const tx = b2.x, tz = b2.z + 15;
+    const legGeo = new THREE.BoxGeometry(0.18, 2.4, 0.18);
+    for (const [lx, lz] of [[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]]) {
+      const leg = new THREE.Mesh(legGeo, steelMat);
+      leg.position.set(tx + lx, base + 1.2, tz + lz);
+      this.cityGroup.add(leg);
+    }
+    const platform = new THREE.Mesh(new THREE.BoxGeometry(3, 0.24, 3), woodMat);
+    platform.position.set(tx, base + 2.4, tz);
+    platform.castShadow = true;
+    this.cityGroup.add(platform);
+    const towerRoof = new THREE.Mesh(new THREE.ConeGeometry(2.2, 1.2, 4), roofMat);
+    towerRoof.position.set(tx, base + 4.6, tz);
+    towerRoof.castShadow = true;
+    this.cityGroup.add(towerRoof);
+    // roof posts + ladder
+    const postGeoS = new THREE.CylinderGeometry(0.1, 0.1, 1.9, 6);
+    for (const [lx, lz] of [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]]) {
+      const post = new THREE.Mesh(postGeoS, steelMat);
+      post.position.set(tx + lx, base + 3.5, tz + lz);
+      this.cityGroup.add(post);
+    }
+    const railGeo = new THREE.BoxGeometry(0.08, 1.8, 0.08);
+    const lr1 = new THREE.Mesh(railGeo, steelMat); lr1.position.set(tx + 1.5, base + 3.3, tz); this.cityGroup.add(lr1);
+    const lr2 = new THREE.Mesh(railGeo, steelMat); lr2.position.set(tx + 1.5, base + 3.3 + 1.5, tz); this.cityGroup.add(lr2);
+    const railTop = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.8), steelMat);
+    railTop.position.set(tx + 1.5, base + 3.3 + 1.5, tz);
+    this.cityGroup.add(railTop);
+    this.colliders.push({ minX: tx - 1.6, maxX: tx + 1.6, minZ: tz - 1.6, maxZ: tz + 1.6, height: 4.6 });
+
+    // Cooler boxes
+    const coolerGeo = new THREE.BoxGeometry(1.4, 0.8, 0.8);
+    for (const [px, pz] of [[b1.x + 12, b1.z + 12], [b2.x - 12, b2.z - 12]]) {
+      const cooler = new THREE.Mesh(coolerGeo, steelMat);
+      cooler.position.set(px, base + 0.4, pz);
+      this.cityGroup.add(cooler);
+    }
+  }
+
+  _buildSkybridges() {
+    if (!this.cityGroup || !Array.isArray(this.colliders)) return;
+    const buildings = this.colliders.filter((c) =>
+      c && typeof c.minX === 'number' && typeof c.maxX === 'number' &&
+      typeof c.minZ === 'number' && typeof c.maxZ === 'number' &&
+      typeof c.height === 'number' && c.height >= 9.5 && typeof c.minY !== 'number' &&
+      (c.maxX - c.minX) >= 6 && (c.maxZ - c.minZ) >= 6);
+    if (buildings.length < 2) return;
+
+    const streets = Array.isArray(this.streetCoords) ? this.streetCoords : [];
+    const used = new Set();
+    let placed = 0;
+    const deckMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.2, metalness: 0.35, transparent: true, opacity: 0.72 });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.45, metalness: 0.6 });
+    const unitGeo = new THREE.BoxGeometry(1, 1, 1);
+    const DEPTH = 4.5;
+
+    const tryVertical = (S) => {
+      for (const A of buildings) {
+        if (used.has(A)) continue;
+        if (!(A.maxX <= S - 6.5 && A.maxX >= S - 42)) continue;
+        for (const B of buildings) {
+          if (B === A || used.has(B)) continue;
+          if (!(B.minX >= S + 6.5 && B.minX <= S + 42)) continue;
+          const ovLo = Math.max(A.minZ, B.minZ), ovHi = Math.min(A.maxZ, B.maxZ);
+          if (ovHi - ovLo < 5) continue;
+          const deckY = Math.min(A.height, B.height) - 1.5;
+          if (deckY < 7.5) continue;
+          const alongLo = A.maxX - 2, alongHi = B.minX + 2;
+          const spanX = alongHi - alongLo;
+          if (spanX < 6 || spanX > 46) continue;
+          const zc = (ovLo + ovHi) * 0.5;
+          const midX = (alongLo + alongHi) * 0.5;
+          const group = new THREE.Group();
+          const under = new THREE.Mesh(unitGeo, railMat);
+          under.scale.set(spanX, 0.35, DEPTH);
+          under.position.set(midX, deckY - 0.175, zc);
+          const deck = new THREE.Mesh(unitGeo, deckMat);
+          deck.scale.set(spanX, 0.5, DEPTH);
+          deck.position.set(midX, deckY + 0.25, zc);
+          const r1 = new THREE.Mesh(unitGeo, railMat);
+          r1.scale.set(spanX, 0.9, 0.22);
+          r1.position.set(midX, deckY + 0.95, zc - DEPTH * 0.5 + 0.11);
+          const r2 = new THREE.Mesh(unitGeo, railMat);
+          r2.scale.set(spanX, 0.9, 0.22);
+          r2.position.set(midX, deckY + 0.95, zc + DEPTH * 0.5 - 0.11);
+          group.add(under, deck, r1, r2);
+          this.cityGroup.add(group);
+          this.colliders.push({
+            minX: alongLo, maxX: alongHi, minZ: zc - DEPTH * 0.5, maxZ: zc + DEPTH * 0.5,
+            minY: deckY, maxY: deckY + 0.5, height: deckY + 0.5, skybridge: true
+          });
+          used.add(A); used.add(B);
+          return true;
+        }
+      }
+      return false;
+    };
+
+    const tryHorizontal = (S) => {
+      for (const A of buildings) {
+        if (used.has(A)) continue;
+        if (!(A.maxZ <= S - 6.5 && A.maxZ >= S - 42)) continue;
+        for (const B of buildings) {
+          if (B === A || used.has(B)) continue;
+          if (!(B.minZ >= S + 6.5 && B.minZ <= S + 42)) continue;
+          const ovLo = Math.max(A.minX, B.minX), ovHi = Math.min(A.maxX, B.maxX);
+          if (ovHi - ovLo < 5) continue;
+          const deckY = Math.min(A.height, B.height) - 1.5;
+          if (deckY < 7.5) continue;
+          const alongLo = A.maxZ - 2, alongHi = B.minZ + 2;
+          const spanZ = alongHi - alongLo;
+          if (spanZ < 6 || spanZ > 46) continue;
+          const xc = (ovLo + ovHi) * 0.5;
+          const midZ = (alongLo + alongHi) * 0.5;
+          const group = new THREE.Group();
+          const under = new THREE.Mesh(unitGeo, railMat);
+          under.scale.set(DEPTH, 0.35, spanZ);
+          under.position.set(xc, deckY - 0.175, midZ);
+          const deck = new THREE.Mesh(unitGeo, deckMat);
+          deck.scale.set(DEPTH, 0.5, spanZ);
+          deck.position.set(xc, deckY + 0.25, midZ);
+          const r1 = new THREE.Mesh(unitGeo, railMat);
+          r1.scale.set(0.22, 0.9, spanZ);
+          r1.position.set(xc - DEPTH * 0.5 + 0.11, deckY + 0.95, midZ);
+          const r2 = new THREE.Mesh(unitGeo, railMat);
+          r2.scale.set(0.22, 0.9, spanZ);
+          r2.position.set(xc + DEPTH * 0.5 - 0.11, deckY + 0.95, midZ);
+          group.add(under, deck, r1, r2);
+          this.cityGroup.add(group);
+          this.colliders.push({
+            minX: xc - DEPTH * 0.5, maxX: xc + DEPTH * 0.5, minZ: alongLo, maxZ: alongHi,
+            minY: deckY, maxY: deckY + 0.5, height: deckY + 0.5, skybridge: true
+          });
+          used.add(A); used.add(B);
+          return true;
+        }
+      }
+      return false;
+    };
+
+    for (let si = 3; si < streets.length - 3 && placed < 6; si += 2) {
+      const S = streets[si];
+      const ok = (si % 4 === 3) ? tryVertical(S) : tryHorizontal(S);
+      if (ok) placed++;
+    }
   }
 
   _buildRooftopHelipads() {
@@ -4281,8 +4961,12 @@ _updatePedestrians(dt, playerPos) {
         if (bulb && bulb.material) bulb.material.emissiveIntensity = 0.15 + (1 - dayLightNow) * 1.4;
       }
     }
+    // Step 76: night market string lights + lanterns glow as daylight falls
+    if (this.nightMarketBulbMat) this.nightMarketBulbMat.emissiveIntensity = 0.08 + (1 - dayLightNow) * 1.7;
     this._updateRain(safeDt, playerPos);
     if (this.harbourCrane && this.harbourCrane.arm) this.harbourCrane.arm.rotation.y += safeDt * 0.3;
+    // Step 76: construction crane slowly slews
+    if (this.constructionCrane) this.constructionCrane.rotation.y += safeDt * 0.1;
     if (Array.isArray(this.storyNpcs)) {
       for (const npc of this.storyNpcs) {
         if (!npc || npc.done || !npc.marker) continue;
@@ -4696,7 +5380,7 @@ _buildGreenDistricts() {
     let placed = 0;
 
     for (let i = 0; i < this.blockCenters.length && placed < 260; i++) {
-      if ((this.pizzaBlockKeys && this.pizzaBlockKeys.has(i)) || (this.fuelBlockKeys && this.fuelBlockKeys.has(i)) || i === this.landmarkBlockKey) continue;
+      if ((this.pizzaBlockKeys && this.pizzaBlockKeys.has(i)) || (this.fuelBlockKeys && this.fuelBlockKeys.has(i)) || i === this.landmarkBlockKey || (this.reservedBlockKeys && this.reservedBlockKeys.has(i))) continue;
       const b = this.blockCenters[i];
       const nx = b.bx / maxIdx;
       const nz = b.bz / maxIdx;
@@ -5581,7 +6265,7 @@ _buildNaturalHomes() {
     let built = 0;
 
     for (let i = 0; i < this.blockCenters.length && built < 130; i++) {
-      if ((this.pizzaBlockKeys && this.pizzaBlockKeys.has(i)) || (this.fuelBlockKeys && this.fuelBlockKeys.has(i)) || i === this.landmarkBlockKey) continue;
+      if ((this.pizzaBlockKeys && this.pizzaBlockKeys.has(i)) || (this.fuelBlockKeys && this.fuelBlockKeys.has(i)) || i === this.landmarkBlockKey || (this.reservedBlockKeys && this.reservedBlockKeys.has(i))) continue;
       const b = this.blockCenters[i];
       const nx = b.bx / maxIdx;
       const nz = b.bz / maxIdx;
@@ -5698,7 +6382,7 @@ _decorateBuildings() {
     let added = 0;
 
     for (let i = 0; i < this.blockCenters.length && added < 140; i++) {
-      if ((this.pizzaBlockKeys && this.pizzaBlockKeys.has(i)) || (this.fuelBlockKeys && this.fuelBlockKeys.has(i)) || i === this.landmarkBlockKey) continue;
+      if ((this.pizzaBlockKeys && this.pizzaBlockKeys.has(i)) || (this.fuelBlockKeys && this.fuelBlockKeys.has(i)) || i === this.landmarkBlockKey || (this.reservedBlockKeys && this.reservedBlockKeys.has(i))) continue;
       const b = this.blockCenters[i];
       const nx = b.bx / maxIdx;
       const nz = b.bz / maxIdx;

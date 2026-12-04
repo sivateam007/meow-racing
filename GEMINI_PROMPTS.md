@@ -1629,6 +1629,56 @@ FIRE/GAS individually) and the 800×574 window audit is clean; zero console erro
 
 ---
 
+## Step 76 — Direct-authored city expansion (no Gemini)
+
+Six-block reservation + six new builders in world.js; no generated code, no per-frame
+geometry/material creation (shared geometries/materials, one-time build at city init),
+no external assets. New meshes are ~+250 on top of ~21k; no mesh caps.
+
+**Infrastructure:** `this.reservedBlockKeys` (park 189, civic 190→index math bx*20+bz,
+market 170, construction 190→…, beach 216/236; exact keys: 9*20+9, 10*20+9, 8*20+10,
+9*20+10, 10*20+16, 11*20+16) skips generic building/decor loops: main building loop,
+`_buildCityGardens`, `_buildGreenDistricts`, natural-homes loop, balcony/AC loop.
+(Block index = bx * blocksPerSide + bz.)
+
+**Features (called in buildCity before _addNightGlow; colliders use existing box format;
+elevated spans get minY/maxY which Step-75 collision already honors):**
+1. **`_buildCentralPark()`** — block (9,9), center (-29,-29): 41×41 lawn, crossing
+   gravel paths, stone-rimmed pond, 10 trees (shared geo), 4 benches, 6-post gazebo.
+2. **`_buildCivicCenter()`** — block (10,9), center (29,-29): civic plaza, 26×11×15
+   hall (collider), dome (upper hemisphere), 6-column portico + entablature (collider),
+   flag pole + flag, 2 flower beds.
+3. **`_buildConstructionSite()`** — block (9,10), center (-29,29): dirt lot, 3×2 steel
+   frame with two partial slabs (collider), animated tower crane (mast + slewing
+   jib/counterweight/hook; `this.constructionCrane`, slowly slews in `update()`,
+   collider), striped safety barriers (colliders; 8 m gap on south entrance), pallets,
+   stacked pipes.
+4. **`_buildNightMarket()`** — block (8,10), center (-87,29): dark plaza, 2 stall rows
+   (counters + colliders, shelves, posts, striped canopies, neon strips, goods),
+   catenary string-lights with shared `nightMarketBulbMat`, 4 poles, food cart
+   (collider), crates, neon sign. `nightMarketBulbMat.emissiveIntensity` ramps with
+   daylight in `update()`.
+5. **`_buildBeachPlaza()`** — blocks (10,16)/(11,16), centers (29,377)/(87,377): sand
+   on both, volleyball court + net, 6 umbrellas + loungers, 2 beach huts (colliders),
+   lifeguard tower on posts (collider + roof + ladder), coolers.
+6. **`_buildSkybridges()`** — runtime scan of street-level building colliders
+   (height ≥9.5, footprint ≥6, no minY): deterministic scan across inner streets,
+   picks facing pairs (gap >=5, street crossing clearance 6.5, span 6-46,
+   deckY = min(hA,hB) - 1.5 >= 7.5, no shared buildings, max 6 bridges, alternating
+   orientation): glass deck + steel underside + 2 rails; elevated collider
+   {minY, maxY = deckY+0.5, height = deckY+0.5, skybridge: true}. Step-75 logic then
+   passes cars under, blocks the span, allows flight over/under, roof-landing.
+
+**Validation:** node --check clean; zero console errors; reserved blocks contain no
+building colliders; no NaN/zero-scale; world-space Box3 audit no sunk meshes; no
+collider-vs-collider clipping from bridges; 6 skybridges + Step-75 tunnel intact;
+flight/car checks on a live bridge pass; night-market emissive ramps (~0.86 at night);
+crane slews; construction entrance gap open; Step-75 tunnel drive-through unaffected;
+steady ~21 FPS at auto-LOW on desktop (same as baseline; sanity only, no caps).
+Mobile-landscape HUD unaffected (no JS layout changes).
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
