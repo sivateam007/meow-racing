@@ -1873,6 +1873,35 @@ field added to constructor.
 
 ---
 
+## Step 82 — Restore previous vehicle on mission end (direct-authored, no Gemini)
+
+Small UX hardening; no generated code; no physics change; honest correction of the
+Step-77 note ("vehicle not restored" - now it is).
+
+**Snapshot + restore:** `_snapshotMissionVehicle()` remembers `currentVehicle`
+(fallback `car.vehicleType`/`typeKey`, default `hatchback`) once (`_missionVehicleRestore`);
+`_restoreMissionVehicle()` restores it via `car.setVehicleType(want)` +
+`currentVehicle`, `_updateHud`, no-op when nothing saved / id unknown
+(`VEHICLE_TYPES[want]` check) / already matching; clears snapshot. Safe re-entrant.
+
+**Triggers (snapshot before forcing; restore in `_clearMissionMarker`, which every
+teardown calls):**
+- **Step-77 Bus Route** (`type:'bus'`, forces `bus`)
+- **existing ambulance** (`ambulance`) + **fire** (`fire_truck`)
+- restore on `_completeMission`, `_cancelMission`, `_goHome`, `timeLeft`-up,
+  `mState.failed`, and cancel-on-new-mission (`_startMission` -> `_clearMissionMarker`
+  restores previous + clears, then re-snapshots for the new mission - chaining safe).
+- **Non-forcing missions** (cruise/taxi/Stunt/Vigilante/Cat Rescue/etc.) neither
+  snapshot nor change vehicle; nothing restored.
+- `setVehicleType` rebuilds meshes but does NOT touch `car.elevatedSurfaces`
+  (re-assigned once; unaffected).
+
+**Validation:** node --check; zero errors; bus->bus->restore; ambulance->restore;
+fire_truck->restore; cat-rescue no-op; snapshot shown/cleared; noop safe; pre-Step82
+regressions intact.
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell

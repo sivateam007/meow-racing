@@ -64,6 +64,7 @@ export class Game {
     this._autoQualityDone = false;
     this._qualityManual = false;
     this.paused = false;
+    this._missionVehicleRestore = null;
     // Step 78: validate mission registry once at startup (non-fatal)
     this._missionListIssues = this._validateMissionList();
     if (this._missionListIssues.length && typeof console !== 'undefined' && console.warn) {
@@ -1640,7 +1641,32 @@ _toast(msg, ms = 1800) {
     return 'DRIVE NEAR A PEDESTRIAN TO PICK UP';
   }
 
+  // restore-vehicle-on-mission-end -----------------------------------------
+  _snapshotMissionVehicle() {
+    // remember what the player was driving before a mission forces a vehicle
+    if (this._missionVehicleRestore) return;   // don't overwrite an active snapshot
+    const cur = this.currentVehicle || (this.car && (this.car.vehicleType || this.car.typeKey)) || 'hatchback';
+    this._missionVehicleRestore = { currentVehicle: cur };
+  }
+
+  _restoreMissionVehicle() {
+    const snap = this._missionVehicleRestore;
+    if (!snap) return;
+    this._missionVehicleRestore = null;
+    const want = snap.currentVehicle;
+    if (!want) return;
+    if (typeof VEHICLE_TYPES !== 'undefined' && !VEHICLE_TYPES[want]) return;  // unknown id, leave as-is
+    const curType = (this.car && (this.car.vehicleType || this.car.typeKey)) || this.currentVehicle;
+    if (this.car && typeof this.car.setVehicleType === 'function' && want !== curType) {
+      this.car.setVehicleType(want);
+    }
+    this.currentVehicle = want;
+    if (typeof this._updateHud === 'function') this._updateHud();
+  }
+
 _clearMissionMarker() {
+    // restore vehicle forced by a mission (bus / ambulance / fire) before clearing
+    this._restoreMissionVehicle();
     if (this.activeMission && this.activeMission.marker && this.world && this.world.scene) {
       this.world.scene.remove(this.activeMission.marker);
       this.activeMission.marker = null;
@@ -3606,6 +3632,7 @@ _updateEnemies(dt = 0) {
     if (def.type === 'ambulance' || def.type === 'fire') {
       const need = def.type === 'ambulance' ? 'ambulance' : 'fire_truck';
       if (typeof VEHICLE_TYPES !== 'undefined' && VEHICLE_TYPES[need] && this.car && typeof this.car.setVehicleType === 'function') {
+        this._snapshotMissionVehicle();
         this.currentVehicle = need;
         this.car.setVehicleType(need);
       }
@@ -3718,6 +3745,7 @@ _updateEnemies(dt = 0) {
     }
     if (def.type === 'bus') {
       if (typeof VEHICLE_TYPES !== 'undefined' && VEHICLE_TYPES.bus && this.car && typeof this.car.setVehicleType === 'function') {
+        this._snapshotMissionVehicle();
         this.currentVehicle = 'bus';
         this.car.setVehicleType('bus');
       }
