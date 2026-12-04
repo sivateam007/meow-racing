@@ -636,8 +636,8 @@ export class Game {
       btn.onclick = () => this._setQuality(btn.getAttribute('data-quality'));
     });
 
-    const petBtn = document.getElementById('touch-pet');
-    if (petBtn) petBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this._petCat(); });
+    const petBtn = document.getElementById('touch-gun');
+    if (petBtn) petBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (typeof this._shoot === 'function') this._shoot(); });
     const safeBtn = document.getElementById('touch-safe');
     if (safeBtn) safeBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this._useSafehouse(); });
     const safebuy = document.querySelector('[data-safehouse]');
@@ -4857,10 +4857,10 @@ _updateEnemies(dt = 0) {
       safeBtn2.classList.toggle('hidden', !(this.safehouseOwned && Math.hypot(p2.x - SAFEHOUSE.x, p2.z - SAFEHOUSE.z) < 12));
     }
 
-    const petBtn2 = document.getElementById('touch-pet');
+    const petBtn2 = document.getElementById('touch-gun');
     if (petBtn2) {
-      // Step 91: pet replaced by gun on foot; hide the pet button
-      petBtn2.classList.add('hidden');
+      // Step 93: gun button (replaces pet); on foot + armed only
+      petBtn2.classList.toggle('hidden', !(this.onFoot && this.weapon && this.weapon !== 'fists'));
     }
     if (typeof this._updateVehicleButtons === 'function') this._updateVehicleButtons();
     const nitroEl = document.getElementById('hud-nitro');
