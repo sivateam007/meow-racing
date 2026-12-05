@@ -2380,3 +2380,27 @@ existing safe types only.
 `_missionListIssues` = 0; JOB panel rendered 127 mission items; direct `_startMission` on LV1 and
 LV10 jar missions all set the correct active mission and cancelled cleanly (pre-existing: UI shows
 LV gating but `_startMission` does not enforce it).
+
+---
+
+## Gemini code generation — Phase 6: all level environments + richer coast (applied as generated)
+
+**Prompt sent:** asked Gemini for exactly 5 surgical patches with real snippets for the config
+import, `LEVEL_TITLES` (12 levels), `_updateHud` level block, `hud-top-right` HTML, and the current
+harbor scenery block in `_buildCoastalBeach`; real identifiers only.
+
+**Gemini output (valid; applied verbatim):**
+- PATCH 1 — `js/config.js`: new `LEVEL_AREAS` export, 12 entries mapping LV1..LV12 to
+  DOWNTOWN, SUBURBS, BEACH, HARBOR, HIGHWAY, NIGHT MARKET, ROOFTOPS, SUBWAY, COAST BOAT,
+  DOWNTOWN HEIST, FLYOVER, CITY KING with short desc.
+- PATCH 2 — `js/game.js`: added `LEVEL_AREAS` to the config import.
+- PATCH 3 — `js/game.js`: `_updateHud` fills `#hud-area` with `AREA - level name` and title/aria from desc.
+- PATCH 4 — `index.html`: added `#hud-area` AREA chip after the LEVEL chip.
+- PATCH 5 — `js/world.js`: added a lighthouse (tower + roof), two extra boat hulls and an `L` POI
+  to the coastal harbor, build-time only, no colliders.
+
+**Validation:** `node --check js/config.js`, `js/game.js`, `js/world.js` OK; fresh load `?v=g2phase6`
+zero console errors; mission registry 0 issues; HUD area chip changed correctly for LV1 DOWNTOWN,
+LV3 BEACH, LV4 HARBOR, LV9 COAST BOAT, LV12 CITY KING; lighthouse POI present at x=20,z=783;
+landscape screenshot showed the AREA chip clear of LEVEL and speedo; zero console errors after
+interaction.

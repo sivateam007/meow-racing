@@ -585,6 +585,22 @@ export const LEVEL_TITLES = [
   'Meow Legend'
 ];
 
+// Gemini Phase 6: level environments (city / beach / boat / harbor / night / rooftop / subway)
+export const LEVEL_AREAS = [
+  { level: 1, name: 'Rookie Wheel', area: 'DOWNTOWN', desc: 'City streets' },
+  { level: 2, name: 'Street Scout', area: 'SUBURBS', desc: 'Quiet blocks' },
+  { level: 3, name: 'Block Runner', area: 'BEACH', desc: 'Sand + boardwalk' },
+  { level: 4, name: 'Lane Drifter', area: 'HARBOR', desc: 'Docks + boat' },
+  { level: 5, name: 'District Driver', area: 'HIGHWAY', desc: 'Fast lanes' },
+  { level: 6, name: 'Traffic Ace', area: 'NIGHT MARKET', desc: 'Neon stalls' },
+  { level: 7, name: 'Night Cruiser', area: 'ROOFTOPS', desc: 'Flyover decks' },
+  { level: 8, name: 'Route Master', area: 'SUBWAY', desc: 'Underground' },
+  { level: 9, name: 'Apex Chaser', area: 'COAST BOAT', desc: 'Open water' },
+  { level: 10, name: 'City Outlaw', area: 'DOWNTOWN HEIST', desc: 'Bank run' },
+  { level: 11, name: 'Metro Ace', area: 'FLYOVER', desc: 'Sky lanes' },
+  { level: 12, name: 'Meow Legend', area: 'CITY KING', desc: 'Final turf' }
+];
+
 export const FLIGHT = {
   liftPerSec: 14,
   maxAltitude: 120,

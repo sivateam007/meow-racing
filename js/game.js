@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import anime from 'animejs';
-import { WORLD_CFG, CAR_CFG, SPEED_LEVELS, FLIGHT, COLORS, INPUT, SURVIVAL, FUEL, PIZZA, TRAIN, TAXI, SHOP, VEHICLE_TYPES, MISSION_LIST, LEVEL_TITLES, WEAPONS, ENEMIES, ACTS, STORY_NPCS, TERRITORIES, SAFEHOUSE, clamp, lerp } from './config.js';
+import { WORLD_CFG, CAR_CFG, SPEED_LEVELS, FLIGHT, COLORS, INPUT, SURVIVAL, FUEL, PIZZA, TRAIN, TAXI, SHOP, VEHICLE_TYPES, MISSION_LIST, LEVEL_TITLES, LEVEL_AREAS, WEAPONS, ENEMIES, ACTS, STORY_NPCS, TERRITORIES, SAFEHOUSE, clamp, lerp } from './config.js';
 import Car from './car.js';
 import World from './world.js';
 import Effects from './effects.js';
@@ -4909,6 +4909,14 @@ _updateEnemies(dt = 0) {
 
     const levelEl = document.getElementById('hud-level');
     if (levelEl) levelEl.textContent = `LV ${Math.max(1, Math.floor(this.level || 1))}`;
+    const lv = Math.max(1, Math.floor(this.level || 1));
+    const area = (typeof LEVEL_AREAS !== 'undefined' && LEVEL_AREAS[lv - 1]) ? LEVEL_AREAS[lv - 1] : null;
+    const areaEl = document.getElementById('hud-area');
+    if (areaEl) {
+      areaEl.textContent = area ? (area.area + ' - ' + area.name) : 'CITY';
+      areaEl.title = area ? area.desc : 'Free roam';
+      areaEl.setAttribute('aria-label', area ? area.desc : 'Free roam');
+    }
 
     const speedBtn = document.getElementById('touch-speed');
     if (speedBtn) {

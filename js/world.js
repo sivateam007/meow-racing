@@ -3150,6 +3150,17 @@ _addHelipads() {
     boatB.position.set(48, -0.25, 42);
     g.add(craneMast, craneBoom, boatA, boatB);
     if (this.extraPois) this.extraPois.push({ x: X + 40, z: Z + 34, letter: 'H', color: '#38bdf8' });
+    // Gemini Phase 6: lighthouse + extra boats (build-time only, no colliders)
+    const lhTower = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.8, 12, 10), craneMat);
+    lhTower.position.set(52, 5.8, 22);
+    const lhRoof = new THREE.Mesh(new THREE.ConeGeometry(2.1, 3.2, 10), craneMat);
+    lhRoof.position.set(52, 13.4, 22);
+    const boatC = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.95, 6.8), hullMat);
+    boatC.position.set(22, -0.25, 48);
+    const boatD = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.05, 7.5), hullMat);
+    boatD.position.set(56, -0.25, 52);
+    g.add(lhTower, lhRoof, boatC, boatD);
+    if (this.extraPois) this.extraPois.push({ x: X + 20, z: Z + 46, letter: 'L', color: '#fbbf24' });
     // sand berms at edges
     this.scene.add(g);
     // access road connector to ring road
