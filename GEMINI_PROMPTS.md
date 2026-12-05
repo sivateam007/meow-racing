@@ -2763,3 +2763,18 @@ console errors.
 mission registry 0 issues; `s_photo_1` started with 3 targets and HUD `PHOTOS 0/3 • 120s`;
 photographing all 3 completed it (+$350, scene cleared); a shot facing away made no progress;
 zero console errors.
+
+---
+
+## Phase 20: BUSTED choice countdown timer (direct-authored)
+
+**Change (`js/game.js`):** `_arrestPlayer()` now sets an 8 s `_arrestChoiceTimer` and renders a
+red `JAIL IN 8s` line in the BUSTED overlay. `_loop` counts it down while the prompt is open
+(updating the DOM only when the displayed second changes) and auto-calls
+`_closeArrestPrompt(false)` at zero, so the player is jailed if they don't choose. Choosing
+bribe or jail clears the timer.
+
+**Validation:** `node --check js/game.js` OK; fresh load `?v=arrest-timer` zero console errors;
+timer started at `JAIL IN 8s`, showed `JAIL IN 6s` after 3 s, prompt still open; after 9 s it
+auto-jailed (overlay hidden, weapon fists, wanted 0). With $5000, clicking BRIBE at 3 stars
+deducted $1500, kept the SMG and no jail happened after the timer window; zero console errors.

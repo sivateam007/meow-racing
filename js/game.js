@@ -1630,11 +1630,12 @@ _onCrash(worldPos) {
     if (this._arrestPromptOpen) return;
     this._arrestPromptOpen = true;
     this._arrestTimer = 0;
+    this._arrestChoiceTimer = 8;
     this._arrestCost = 500 * Math.max(1, Math.ceil(this.wanted || 1));
     if (this.car) this.car.speed = 0;
     let ov = document.getElementById('arrest-overlay');
     if (!ov) { ov = document.createElement('div'); ov.id = 'arrest-overlay'; ov.className = 'overlay'; document.body.appendChild(ov); }
-    ov.innerHTML = '<div class="overlay-card" style="max-width:min(92vw,420px);text-align:center">' + '<h2 class="pause-title">BUSTED</h2>' + '<div style="color:#cbd5e1;font-size:13px;margin:8px 0">YOU ARE UNDER ARREST</div>' + '<div style="color:#facc15;font-size:13px;margin:8px 0">BRIBE $' + this._arrestCost + ' TO KEEP YOUR WEAPONS?</div>' + '<div class="overlay-actions" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">' + '<button class="secondary-button" id="arrest-bribe" type="button">BRIBE $' + this._arrestCost + '</button>' + '<button class="secondary-button" id="arrest-jail" type="button">GO TO JAIL</button>' + '</div></div>';
+    ov.innerHTML = '<div class="overlay-card" style="max-width:min(92vw,420px);text-align:center">' + '<h2 class="pause-title">BUSTED</h2>' + '<div style="color:#cbd5e1;font-size:13px;margin:8px 0">YOU ARE UNDER ARREST</div>' + '<div style="color:#facc15;font-size:13px;margin:8px 0">BRIBE $' + this._arrestCost + ' TO KEEP YOUR WEAPONS?</div>' + '<div id="arrest-timer" style="color:#f87171;font-size:13px;margin:6px 0">JAIL IN 8s</div>' + '<div class="overlay-actions" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">' + '<button class="secondary-button" id="arrest-bribe" type="button">BRIBE $' + this._arrestCost + '</button>' + '<button class="secondary-button" id="arrest-jail" type="button">GO TO JAIL</button>' + '</div></div>';
     ov.classList.remove('hidden');
     const bribe = document.getElementById('arrest-bribe');
     if (bribe) { if ((this.coins || 0) < this._arrestCost) { bribe.disabled = true; bribe.textContent = 'BRIBE (NEED $' + this._arrestCost + ')'; } bribe.addEventListener('click', () => this._closeArrestPrompt(true)); }
@@ -1647,6 +1648,7 @@ _onCrash(worldPos) {
     if (ov) ov.classList.add('hidden');
     this._arrestPromptOpen = false;
     this._arrestTimer = 0;
+    this._arrestChoiceTimer = 0;
     const cost = this._arrestCost || 0;
     if (bribed && (this.coins || 0) >= cost) {
       this.coins -= cost;
@@ -6191,6 +6193,11 @@ _updateMinimap() {
       if ((this._arrestTimer || 0) > 1.2) this._arrestPlayer();
     } else if (this._arrestPromptOpen) {
       if (this.car) this.car.speed = 0;
+      this._arrestChoiceTimer = Math.max(0, (this._arrestChoiceTimer || 0) - dt);
+      const secs = Math.ceil(this._arrestChoiceTimer);
+      const timerEl = document.getElementById('arrest-timer');
+      if (timerEl && timerEl.textContent !== `JAIL IN ${secs}s`) timerEl.textContent = `JAIL IN ${secs}s`;
+      if (this._arrestChoiceTimer <= 0) this._closeArrestPrompt(false);
     }
 
     if (this.state === 'play') {
