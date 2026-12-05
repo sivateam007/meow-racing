@@ -4358,7 +4358,7 @@ if (typeKey.includes('helicopter') || typeKey === 'mini_chopper') {
     const axis = Math.random() < 0.5 ? 'z' : 'x';
     const dir = Math.random() < 0.5 ? 1 : -1;
     const street = this.streetCoords[Math.floor(Math.random() * this.streetCoords.length)] || 0;
-    const laneCoord = street + dir * WORLD_CFG.laneOffset;
+    const laneCoord = street + (axis === 'z' ? dir : -dir) * WORLD_CFG.laneOffset;
 
     const minD = initial ? 24 : TRAFFIC_CFG.spawnMinDist;
     const maxD = initial ? 120 : TRAFFIC_CFG.spawnMaxDist;
@@ -4884,7 +4884,7 @@ _respawnPedestrian(ped, playerPos, initial = false) {
             if (agent.axis === 'z') {
               agent.axis = 'x';
               agent.dir = turnDir;
-              agent.laneCoord = node.iz + turnDir * WORLD_CFG.laneOffset;
+              agent.laneCoord = node.iz - turnDir * WORLD_CFG.laneOffset;
               agent.turnTargetHeading = turnDir > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
             } else {
               agent.axis = 'z';
@@ -4922,7 +4922,7 @@ _respawnPedestrian(ped, playerPos, initial = false) {
       agent.group.rotation.y = agent.heading;
       const wheelRot = (step / 0.42);
       for (const w of agent.wheels) {
-        w.rotation.x -= wheelRot;
+        w.rotation.x -= wheelRot * agent.dir;
       }
     }
   }

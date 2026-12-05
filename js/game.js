@@ -5231,6 +5231,30 @@ _updateEnemies(dt = 0) {
       const fc = fm.getContext('2d');
       fc.clearRect(0, 0, fm.width, fm.height);
       fc.drawImage(this.minimapCanvas, 0, 0, fm.width, fm.height);
+      const span = (typeof WORLD_CFG !== 'undefined' && WORLD_CFG.gridSpan) ? WORLD_CFG.gridSpan : 1100;
+      const px = (wx) => ((wx / span) + 0.5) * fm.width;
+      const pz = (wz) => ((wz / span) + 0.5) * fm.height;
+      const labels = [
+        { text: 'DOWNTOWN', x: 0, z: 0 },
+        { text: 'SUBURBS', x: -430, z: -330 },
+        { text: 'BEVERLY HILLS', x: 430, z: -330 },
+        { text: 'HIGHWAY', x: 0, z: -460 },
+        { text: 'COAST', x: 0, z: 737 },
+        { text: 'HARBOR', x: 0, z: 830 }
+      ];
+      fc.font = 'bold 13px sans-serif';
+      fc.textAlign = 'center';
+      fc.textBaseline = 'middle';
+      for (const item of labels) {
+        const cx = Math.max(70, Math.min(fm.width - 70, px(item.x)));
+        const cz = Math.max(16, Math.min(fm.height - 16, pz(item.z)));
+        const tw = fc.measureText(item.text).width + 12;
+        const th = 20;
+        fc.fillStyle = 'rgba(15,23,42,0.72)';
+        fc.fillRect(cx - tw * 0.5, cz - th * 0.5, tw, th);
+        fc.fillStyle = '#ffffff';
+        fc.fillText(item.text, cx, cz);
+      }
     }
     const objEl = document.getElementById('fullmap-objective');
     if (objEl) {

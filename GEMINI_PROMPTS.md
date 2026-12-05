@@ -2404,3 +2404,27 @@ zero console errors; mission registry 0 issues; HUD area chip changed correctly 
 LV3 BEACH, LV4 HARBOR, LV9 COAST BOAT, LV12 CITY KING; lighthouse POI present at x=20,z=783;
 landscape screenshot showed the AREA chip clear of LEVEL and speedo; zero console errors after
 interaction.
+
+---
+
+## Gemini code generation — Phase 7: traffic reverse-lane fix + jar-style map labels
+
+**Prompt sent:** gave Gemini the exact `_respawnTrafficAgent` laneCoord line, the turning branch,
+wheel-spin loop and `_openFullMap` draw block; asked for 2 patches. Audit finding: z-axis lanes are
+on the consistent (left-hand) side, but x-axis lanes used `+dir` instead of `-dir`, so east-west
+traffic drove on the opposite side and looked like it was coming/reversing head-on; wheels also
+always spun one way.
+
+**Gemini output (valid; applied):**
+- PATCH 1 — `js/world.js`: (a) respawn lane `street + (axis === 'z' ? dir : -dir) * laneOffset`;
+  (b) turn-to-x lane `node.iz - turnDir * laneOffset`; (c) wheel spin
+  `w.rotation.x -= wheelRot * agent.dir`.
+- PATCH 2 — `js/game.js`: full-map canvas now draws jar-style AREA labels (DOWNTOWN, SUBURBS,
+  BEVERLY HILLS, HIGHWAY, COAST, HARBOR) as dark translucent boxes with white text.
+- FOLLOW-UP PATCH — `js/game.js`: clamped projected label centres into the canvas so COAST/HARBOR
+  (outside the city grid) remain visible at the bottom edge.
+
+**Validation:** `node --check js/world.js` and `js/game.js` OK; fresh loads `?v=g2phase7` and
+`?v=g2phase7b` zero console errors; checked 40 traffic agents — lane side now matches
+`axis==='z' ? dir : -dir` for all 40 (0 mismatches); full-map screenshot shows DOWNTOWN, SUBURBS,
+BEVERLY HILLS, HIGHWAY and HARBOR labels; zero console errors after opening the map.
