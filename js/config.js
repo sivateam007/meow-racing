@@ -563,12 +563,26 @@ export const ENEMIES = {
 // { id: 'w3_city_war', name: 'City War', type: 'combat', target: 20, minLevel: 8, reward: 1600, xp: 700, description: 'Defeat 20 hostile targets in high-heat zones.' }
 
 
+export const STORY = {
+  title: 'MEOW CITY',
+  protagonist: 'you, a stranger just off the bus',
+  theme: 'a city that welcomes anyone willing to work - until it makes you choose',
+  intro: 'MEERA finds you on a bench in Central Park. The city never sleeps, and everyone here is trying to eat. Start small. Earn it.',
+  outro: 'With your name known and the streets cleared, MEERA has one last job - THE BIG SCORE. Meow City is yours now.'
+};
+
+// GTA-style 5-act story campaign (reuses existing missions + story NPCs; no new engine)
 export const ACTS = [
-  { id: 1, name: 'WELCOME TO MEOW CITY', mission: 'm1_first_cruise', reward: 0 },
-  { id: 2, name: 'EARN YOUR STRIPES', mission: 'm3_parcel_drop', reward: 100 },
-  { id: 3, name: 'STREET JUSTICE', mission: 'w1_street_clear', reward: 200 },
-  { id: 4, name: 'FULL THROTTLE', mission: 'r1_street_duel', reward: 300 },
-  { id: 5, name: 'THE BIG SCORE', mission: 'h1_first_score', reward: 500 }
+  { id: 1, name: 'WELCOME TO MEOW CITY', mission: 'm1_first_cruise', reward: 0,
+    beat: 'MEERA gives you the keys. Learn the roads.' },
+  { id: 2, name: 'EARN YOUR STRIPES', mission: 'm3_parcel_drop', reward: 100,
+    beat: 'First paid job - a parcel across town. ARJUN wants a quick driver.' },
+  { id: 3, name: 'STREET JUSTICE', mission: 'w1_street_clear', reward: 200,
+    beat: 'City streets get dangerous. Clear the hostiles; PRIYA warns you.' },
+  { id: 4, name: 'FULL THROTTLE', mission: 'r1_street_duel', reward: 300,
+    beat: 'RIVALS. Race a duel to prove you belong.' },
+  { id: 5, name: 'THE BIG SCORE', mission: 'h1_first_score', reward: 500,
+    beat: 'Pull the first heist, lose the heat, cash out. INSPECTOR RAO is watching.' }
 ];
 
 export const TERRITORIES = [
@@ -580,10 +594,10 @@ export const TERRITORIES = [
 ];
 
 export const STORY_NPCS = [
-  { name: 'MEERA', x: -29, z: -29, reward: 120, lines: ['Welcome to Meow City!', 'The roads are yours - stay sharp.', 'Take this for a good start.'] },
-  { name: 'ARJUN', x: 87, z: 29, reward: 160, lines: ['Nice wheels, friend.', 'The garage has parts for sale.', 'Drive safe out there.'] },
-  { name: 'PRIYA', x: -87, z: 87, reward: 180, lines: ['Have you seen the harbour?', 'Cargo ships dock down south.', 'A real city explorer checks it out.'] },
-  { name: 'INSPECTOR RAO', x: 29, z: -87, reward: 220, lines: ['Keep your hands clean.', 'Red lights and bus lanes cost money.', 'Respect the rules and stay free.'] }
+  { name: 'MEERA', x: -29, z: -29, reward: 120, lines: ['Welcome to Meow City. I am MEERA.', 'Everyone here is trying to eat - earn yours.', 'Central Park is my corner. Drive one cruise, then call me.'] },
+  { name: 'ARJUN', x: 87, z: 29, reward: 160, lines: ['ARJUN. Garage, parts, and a quiet word.', 'I need a quick driver - one parcel across town.', 'Do it clean, and the garage will remember you.'] },
+  { name: 'PRIYA', x: -87, z: 87, reward: 180, lines: ['PRIYA. The streets turn dangerous after dark.', 'I hear hostiles clearing blocks. Watch your back.', 'Harbour, too - cargo ships dock down south.'] },
+  { name: 'INSPECTOR RAO', x: 29, z: -87, reward: 220, lines: ['INSPECTOR RAO. Red lights and bus lanes cost money.', 'You have a reputation now. One last heist.', 'Lose the heat, cash out. Meow City remembers.'] }
 ];
 
 
