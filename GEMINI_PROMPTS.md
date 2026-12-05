@@ -2629,3 +2629,22 @@ manual frames with a police unit at the player and wanted 3 → BUSTED overlay s
 coins 5000 → 3500, wanted → 0, weapons kept. JAIL (coins 0, bribe disabled): weapon → fists,
 ammo/reserve → 0, health → max, wanted → 0, car teleported to the hospital (distance 0).
 Test profile restored; zero console errors throughout.
+
+---
+
+## Gemini code generation — Phase 13: drive-by shooting (applied as generated)
+
+**Prompt sent:** roadmap context + exact `_shoot` snippets (guard, cone, facing, enemy loop,
+shoot_vehicle loop, range-challenge loop) + real conventions (car forward is
+`(-sin(heading), -cos(heading))`), asking for 2 patches.
+
+**Gemini output (applied verbatim):**
+- PATCH 1 — `js/game.js`: drive-by-aware guard (`inVehicle = !onFoot && car && !flightMode &&
+  !rideMode`), wider vehicle cone (0.5 vs on-foot 0.65 + recoil), and `origin`/`heading`/`fx`/`fz`
+  chosen from player or car.
+- PATCH 2 — `js/game.js`: target loops use `origin.x/origin.z`; head-mesh headshot volume check is
+  gated to on-foot only.
+
+**Validation:** `node --check js/game.js` OK; fresh load `?v=driveby` zero console errors;
+in the car with a pistol and an enemy placed 12 m ahead: enemy HP 60 → 36, ammo 12 → 11;
+on-foot regression with an enemy 10 m ahead: HP 60 → 36, ammo 12 → 11; zero console errors.

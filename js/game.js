@@ -3317,7 +3317,8 @@ _updateFoot(dt = 0, input = {}) {
   }
 
 _shoot() {
-  if (!this.onFoot || this.state !== 'play' || this.paused) return;
+  const inVehicle = !this.onFoot && this.car && !this.flightMode && !this.rideMode;
+  if ((!this.onFoot && !inVehicle) || this.state !== 'play' || this.paused) return;
   if (this._reloadTimer > 0) return;
   if (typeof SURVIVAL !== 'undefined') {
     this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.04);
@@ -3340,14 +3341,16 @@ _shoot() {
   // Part B+: recoil kick + accuracy penalty (decays in _loop; no physics change)
   const recoilKick = (wKey === 'fists') ? 0.04 : (wKey === 'rifle' ? 0.16 : wKey === 'smg' ? 0.08 : 0.12);
   this._recoil = Math.min(1, (this._recoil || 0) + recoilKick);
-  const cone = 0.65 + (this._recoil || 0) * 0.15;   // slightly harder aim after shots; aiming helps
+  const cone = this.onFoot ? (0.65 + (this._recoil || 0) * 0.15) : 0.5;
   this.audio.gunshot();
   if (wKey !== 'fists' && this.ammo && !inRangeMission) {
     this.ammo[wKey] = Math.max(0, curAmmo - 1);
   }
 
-  const fx = Math.sin(this.player.heading || 0);
-  const fz = Math.cos(this.player.heading || 0);
+  const origin = this.onFoot && this.player ? this.player : this.car.getPosition();
+  const heading = this.onFoot && this.player ? (this.player.heading || 0) : (this.car.heading || 0);
+  const fx = this.onFoot ? Math.sin(heading) : -Math.sin(heading);
+  const fz = this.onFoot ? Math.cos(heading) : -Math.cos(heading);
   // Step 102: additive vertical aim (default 0; horizontal cone checks unchanged)
   const pitch = clamp((this._aimPitch || 0), -1.2, 1.2);
   const range = cfg.range || 10;
@@ -3356,23 +3359,25 @@ _shoot() {
     for (let i = 0; i < this.enemies.length; i++) {
       const en = this.enemies[i];
       if (!en || !en.alive) continue;
-      const dx = en.x - this.player.x;
-      const dz = en.z - this.player.z;
+      const dx = en.x - origin.x;
+      const dz = en.z - origin.z;
       const dist = Math.hypot(dx, dz);
       if (dist <= range && dist > 0.001) {
         const dot = (dx / dist) * fx + (dz / dist) * fz;
         if (dot > cone || wKey === 'fists') {
           let headshot = pitch < -0.2;
           // actual head-mesh hit-volume: named `head`, aiming down + in range + head-height
-          try {
-            const headMesh = en.mesh && typeof en.mesh.getObjectByName === 'function' ? en.mesh.getObjectByName('head') : null;
-            if (headMesh) {
-              const hp = new THREE.Vector3(); headMesh.getWorldPosition(hp);
-              const headAbove = (hp.y - (this.player.y || 0)) > 1.2;
-              const hdist = Math.hypot(hp.x - this.player.x, hp.z - this.player.z);
-              if (pitch < -0.15 && headAbove && hdist <= range) headshot = true;
-            }
-          } catch (_e) {}
+          if (this.onFoot) {
+            try {
+              const headMesh = en.mesh && typeof en.mesh.getObjectByName === 'function' ? en.mesh.getObjectByName('head') : null;
+              if (headMesh) {
+                const hp = new THREE.Vector3(); headMesh.getWorldPosition(hp);
+                const headAbove = (hp.y - (this.player.y || 0)) > 1.2;
+                const hdist = Math.hypot(hp.x - this.player.x, hp.z - this.player.z);
+                if (pitch < -0.15 && headAbove && hdist <= range) headshot = true;
+              }
+            } catch (_e) {}
+          }
           this._damageEnemy(i, cfg.damage || 10, { headshot });
           if (typeof this._hitMarker === 'function') this._hitMarker();
           break;
@@ -3387,8 +3392,8 @@ _shoot() {
     for (const agent of this.world.trafficPool) {
       if (!agent || !agent.group || agent._destroyed) continue;
       if (vehicleTarget && agent !== vehicleTarget) continue;
-      const dx = agent.group.position.x - this.player.x;
-      const dz = agent.group.position.z - this.player.z;
+      const dx = agent.group.position.x - origin.x;
+      const dz = agent.group.position.z - origin.z;
       const dist = Math.hypot(dx, dz);
       if (dist <= range && dist > 0.001) {
         const dot = (dx / dist) * fx + (dz / dist) * fz;
@@ -3400,8 +3405,8 @@ _shoot() {
   if (inRangeMission && Array.isArray(this._miniTargets)) {
     for (const t of this._miniTargets) {
       if (!t || !t.mesh) continue;
-      const dx = t.mesh.position.x - this.player.x;
-      const dz = t.mesh.position.z - this.player.z;
+      const dx = t.mesh.position.x - origin.x;
+      const dz = t.mesh.position.z - origin.z;
       const dist = Math.hypot(dx, dz);
       if (dist > range || dist < 0.001) continue;
       const dot = (dx / dist) * fx + (dz / dist) * fz;
