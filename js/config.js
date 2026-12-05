@@ -601,6 +601,15 @@ export const LEVEL_AREAS = [
   { level: 12, name: 'Meow Legend', area: 'CITY KING', desc: 'Final turf' }
 ];
 
+// In-car radio stations (procedural jingle only; no external audio).
+export const RADIO_STATIONS = [
+  { name: 'MEOW FM', freq: '98.7', tone: 330, color: '#22d3ee' },
+  { name: 'CAT ROCK', freq: '101.3', tone: 392, color: '#f472b6' },
+  { name: 'LATIN HEAT', freq: '104.5', tone: 440, color: '#fb923c' },
+  { name: 'G-FUNK', freq: '106.1', tone: 294, color: '#a78bfa' },
+  { name: 'EL TORO RADIO', freq: '107.9', tone: 247, color: '#f87171' }
+];
+
 export const FLIGHT = {
   liftPerSec: 14,
   maxAltitude: 120,

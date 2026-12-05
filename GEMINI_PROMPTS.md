@@ -2692,3 +2692,19 @@ round produced no code.
 **Validation:** `node --check` world+game OK; fresh load `?v=phonebooth` zero console errors;
 4 booths and 4 phone POIs; TALK visible at a booth; contacts overlay opened with 5 contact buttons;
 TAXI contact toggled taxi mode and closed the overlay; zero console errors.
+
+---
+
+## Phase 16: radio stations (direct-authored; Gemini chat was unreliable)
+
+**Change:**
+- `js/config.js`: `RADIO_STATIONS` (MEOW FM 98.7, CAT ROCK 101.3, LATIN HEAT 104.5, G-FUNK
+  106.1, EL TORO RADIO 107.9) with tone/colour per station.
+- `js/audio.js`: `radioJingle(baseFreq)` - short two-note procedural jingle, no external audio.
+- `js/game.js`: imported the stations, `radioStation` state, `_cycleRadio()` (station → jingle
+  → toast `NAME freq FM` → HUD), `#` / Digit3 key, RADIO HUD button (car only, hidden on foot).
+- `index.html`: RADIO button in the HUD action row.
+
+**Validation:** `node --check` config/game/audio OK; fresh load `?v=radio` zero console errors;
+RADIO visible in car and hidden on foot; button click cycled station 0 → 1 (`RADIO 2`) and the
+`#` key 1 → 2 (`RADIO 3`); zero console errors.

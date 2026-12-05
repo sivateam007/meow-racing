@@ -155,6 +155,26 @@ export class AudioManager {
     this._burst(0.16, 1400, 'highpass', 0.22);
   }
 
+  // Short procedural radio station jingle (no external audio assets).
+  radioJingle(baseFreq = 330) {
+    if (!this.ctx || !this.enabled) return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    [baseFreq, baseFreq * 1.25].forEach((f, i) => {
+      const o = ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.value = f;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t + i * 0.12);
+      g.gain.exponentialRampToValueAtTime(0.08, t + i * 0.12 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.12 + 0.18);
+      o.connect(g);
+      g.connect(this.master);
+      o.start(t + i * 0.12);
+      o.stop(t + i * 0.12 + 0.2);
+    });
+  }
+
   footstep() {
     this._burst(0.09, 220, 'lowpass', 0.1);
   }

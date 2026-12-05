@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import anime from 'animejs';
-import { WORLD_CFG, CAR_CFG, SPEED_LEVELS, FLIGHT, COLORS, INPUT, SURVIVAL, FUEL, PIZZA, TRAIN, TAXI, SHOP, VEHICLE_TYPES, MISSION_LIST, LEVEL_TITLES, LEVEL_AREAS, WEAPONS, ENEMIES, ACTS, STORY_NPCS, TERRITORIES, SAFEHOUSE, clamp, lerp } from './config.js';
+import { WORLD_CFG, CAR_CFG, SPEED_LEVELS, FLIGHT, COLORS, INPUT, SURVIVAL, FUEL, PIZZA, TRAIN, TAXI, SHOP, VEHICLE_TYPES, MISSION_LIST, LEVEL_TITLES, LEVEL_AREAS, RADIO_STATIONS, WEAPONS, ENEMIES, ACTS, STORY_NPCS, TERRITORIES, SAFEHOUSE, clamp, lerp } from './config.js';
 import Car from './car.js';
 import World from './world.js';
 import Effects from './effects.js';
@@ -38,6 +38,7 @@ export class Game {
     this.taxiDrivers = this.profile.taxiDrivers || 0;
     this.activeMission = null;
     this._missionFilter = 'story';   // JOB panel starts with story only
+    this.radioStation = 0;           // in-car radio station index
     this.throttleLevel = 0;
     this.onFoot = false;
     this.player = { x: 0, y: 0, z: 0, heading: 0, health: 100, mesh: null };
@@ -703,6 +704,8 @@ export class Game {
     if (fullmapBtn) fullmapBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (typeof this._openFullMap === 'function') this._openFullMap(); });
     const bribeBtn = document.getElementById('touch-bribe');
     if (bribeBtn) bribeBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (typeof this._bribeCops === 'function') this._bribeCops(); });
+    const radioBtn = document.getElementById('touch-radio');
+    if (radioBtn) radioBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (typeof this._cycleRadio === 'function') this._cycleRadio(); });
     if (gunBtn) {
       gunBtn.addEventListener('click', (e) => {
         e.preventDefault();
@@ -1019,6 +1022,9 @@ export class Game {
       }
       if (e.code === 'KeyE') {
         this._tryRide();
+      }
+      if (e.code === 'Digit3') {
+        this._cycleRadio();
       }
     });
   }
@@ -5232,6 +5238,14 @@ _updateEnemies(dt = 0) {
       bribeBtn.textContent = 'BRIBE $' + (500 * Math.max(1, Math.ceil(this.wanted || 0)));
     }
 
+    const radioHudBtn = document.getElementById('touch-radio');
+    if (radioHudBtn) {
+      radioHudBtn.classList.toggle('hidden', this.onFoot);
+      const rs = (typeof RADIO_STATIONS !== 'undefined' && RADIO_STATIONS[this.radioStation || 0]) || null;
+      radioHudBtn.textContent = rs ? `RADIO ${(this.radioStation || 0) + 1}` : 'RADIO';
+      if (rs && rs.color) radioHudBtn.style.borderColor = rs.color;
+    }
+
     const fuelEl = document.getElementById('hud-fuel');
     if (fuelEl) {
       const maxFuel = (typeof FUEL !== 'undefined' && FUEL.max) || 100;
@@ -5313,6 +5327,17 @@ _updateEnemies(dt = 0) {
   }
 
   // Part C+: full-map view (scaled copy of the minimap render; no refactor)
+  _cycleRadio() {
+    if (typeof RADIO_STATIONS === 'undefined' || !Array.isArray(RADIO_STATIONS) || !RADIO_STATIONS.length) return;
+    this.radioStation = ((this.radioStation || 0) + 1) % RADIO_STATIONS.length;
+    const st = RADIO_STATIONS[this.radioStation];
+    if (this.audio && typeof this.audio.radioJingle === 'function') this.audio.radioJingle(st.tone || 330);
+    if (typeof this._toast === 'function') this._toast(`${st.name} ${st.freq} FM`, 1600);
+    const btn = document.getElementById('touch-radio');
+    if (btn && st.color) btn.style.borderColor = st.color;
+    if (typeof this._updateHud === 'function') this._updateHud();
+  }
+
   _openContacts() {
     let ov = document.getElementById('contacts-overlay');
     if (!ov) {
