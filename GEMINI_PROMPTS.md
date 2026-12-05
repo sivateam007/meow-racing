@@ -2473,3 +2473,18 @@ POI draw block. User asked for auto-processing without further confirmation.
 filter buttons present with active yellow outline; canvas colored-pin pixels changed
 ALL 18787 → SERVICES 14197 → TRAVEL 13506 → PLACES 13377, confirming categories actually toggle;
 map stays open and redraws; zero console errors after all clicks.
+
+---
+
+## Gemini code generation — Phase 10: POI legend on the full map
+
+**Prompt sent:** asked Gemini for 1 patch inserting a legend line under the Phase-9 filter row,
+listing every map letter (G ammu, F fuel, B bus/beach, P pizza/park, H hospital/harbor, M metro,
+K park, C civic, X site, N market, U subway, L lighthouse), inline styles only.
+
+**Gemini output (valid; applied verbatim):** `js/game.js` innerHTML legend div with spans between
+the filter row and the CLOSE action; no logic, IDs, imports or CSS changes.
+
+**Validation:** `node --check js/game.js` OK; fresh load `?v=g2phase10` zero console errors; full
+map overlay contains the legend (G AMMU … L LIGHTHOUSE), still 4 filter buttons and 5 service
+buttons; zero console errors after opening the map.

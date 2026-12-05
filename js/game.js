@@ -5209,6 +5209,20 @@ _updateEnemies(dt = 0) {
         '<button class="secondary-button" type="button" data-mapfilter="travel">TRAVEL</button>' +
         '<button class="secondary-button" type="button" data-mapfilter="places">PLACES</button>' +
         '</div>' +
+        '<div style="color:#cbd5e1;font-size:11px;line-height:1.6;text-align:center;margin:4px 0 8px">' +
+        '<span>G AMMU</span> · ' +
+        '<span>F FUEL</span> · ' +
+        '<span>B BUS/BEACH</span> · ' +
+        '<span>P PIZZA/PARK</span> · ' +
+        '<span>H HOSPITAL/HARBOR</span> · ' +
+        '<span>M METRO</span> · ' +
+        '<span>K PARK</span> · ' +
+        '<span>C CIVIC</span> · ' +
+        '<span>X SITE</span> · ' +
+        '<span>N MARKET</span> · ' +
+        '<span>U SUBWAY</span> · ' +
+        '<span>L LIGHTHOUSE</span>' +
+        '</div>' +
         '<div class="overlay-actions"><button class="secondary-button" id="fullmap-close" type="button">CLOSE</button></div></div>';
       document.body.appendChild(ov);
       const close = ov.querySelector('#fullmap-close'); if (close) close.addEventListener('click', () => ov.classList.add('hidden'));
