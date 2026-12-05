@@ -2514,3 +2514,21 @@ if (curLv < minLv) {
 profile LV1 `s_g2_lv10_master_of_chaos` is refused (no active mission) and `s_g2_lv1_old_cousin`
 starts; with profile LV12 the LV10 mission starts; profile level restored to 1 afterwards; zero
 console errors.
+
+---
+
+## Step 12 (direct-authored) — boat access from the vehicle shop
+
+**Finding:** `VEHICLE_TYPES.boat`, the coastal beach, ocean and boat float physics all exist, but
+there was no way for a free-roam player to obtain a boat: `index.html` had no `data-vehicle="boat"`
+button, so the beach/boat content was unreachable.
+
+**Change (`index.html` only):** added
+`<button type="button" data-vehicle="boat" data-category="utility">BOAT - FREE (DOCK)</button>`
+next to DELIVERY VAN. The existing shop handler already accepts any `VEHICLE_TYPES` key
+(`boat` included) and calls `car.setVehicleType(vType)`.
+
+**Validation:** fresh load `?v=boat-access` zero console errors; clicking the new button set
+`meowGame.currentVehicle = 'boat'`, `car.vehicleType = 'boat'` with 0 wheels, and `ownedVehicles`
+now includes boat; `car._isWater(0,1040)` true on the ocean and false on a street; zero console
+errors after the click.
