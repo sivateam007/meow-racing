@@ -730,6 +730,11 @@ export class Game {
     });
 
     const fireBtn = document.getElementById('touch-fire');
+    // mobile pitch controls feed _aimPitch (clamped; default 0 = old behavior)
+    const pitchDownBtn = document.getElementById('touch-pitch-down');
+    const pitchUpBtn = document.getElementById('touch-pitch-up');
+    if (pitchDownBtn) pitchDownBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this._aimPitch = clamp((this._aimPitch || 0) - 0.2, -1.2, 1.2); });
+    if (pitchUpBtn) pitchUpBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this._aimPitch = clamp((this._aimPitch || 0) + 0.2, -1.2, 1.2); });
     // Step 94 (mobile fix): touch AIM toggle, same behavior as KeyZ
     const aimBtn = document.getElementById('touch-aim');
     if (aimBtn) {
@@ -3279,8 +3284,17 @@ _shoot() {
       if (dist <= range && dist > 0.001) {
         const dot = (dx / dist) * fx + (dz / dist) * fz;
         if (dot > cone || wKey === 'fists') {
-          // headshot metadata only (no damage rebalance); vertical aim + named head
-          const headshot = Boolean(pitch < -0.2);
+          let headshot = pitch < -0.2;
+          // actual head-mesh hit-volume: named `head`, aiming down + in range + head-height
+          try {
+            const headMesh = en.mesh && typeof en.mesh.getObjectByName === 'function' ? en.mesh.getObjectByName('head') : null;
+            if (headMesh) {
+              const hp = new THREE.Vector3(); headMesh.getWorldPosition(hp);
+              const headAbove = (hp.y - (this.player.y || 0)) > 1.2;
+              const hdist = Math.hypot(hp.x - this.player.x, hp.z - this.player.z);
+              if (pitch < -0.15 && headAbove && hdist <= range) headshot = true;
+            }
+          } catch (_e) {}
           this._damageEnemy(i, cfg.damage || 10, { headshot });
           if (typeof this._hitMarker === 'function') this._hitMarker();
           break;
@@ -4690,6 +4704,9 @@ _updateEnemies(dt = 0) {
     // Step 94: show touch AIM on foot + armed (mobile)
     const ab = document.getElementById('touch-aim');
     if (ab) { ab.classList.toggle('hidden', !armed); ab.classList.toggle('aiming', Boolean(this.aiming)); }
+    // mobile pitch controls feed _aimPitch (default 0 keeps old behavior)
+    const pu = document.getElementById('touch-pitch-up'); const pd = document.getElementById('touch-pitch-down');
+    if (pu) pu.classList.toggle('hidden', !armed); if (pd) pd.classList.toggle('hidden', !armed);
     // crosshair handled by _updateHud (aiming && onFoot); do not fight it
   }
 

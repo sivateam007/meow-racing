@@ -1562,3 +1562,8 @@ body.on-foot .touch-foot-btn { right: 18px; bottom: max(18px, env(safe-area-inse
 body.on-foot .touch-fire-btn { right: 84px; bottom: max(18px, env(safe-area-inset-bottom)); }
 .touch-fly-up, .touch-fly-down { border-color:#38bdf8; background:rgba(14,116,144,.75); font-size:10px; }
 .crosshair.hit { color: #ef4444; transform: translate(-50%,-50%) scale(1.35); }
+
+.touch-pitch-btn { position: fixed; right: 152px; width: 44px; height: 44px; font-size: 11px; z-index: 26; border-color: #38bdf8; background: rgba(14,116,144,.72); color:#bae6fd; }
+#touch-pitch-up { bottom: max(18px, env(safe-area-inset-bottom)); right: 152px; }
+#touch-pitch-down { bottom: max(66px, calc(18px + 48px + env(safe-area-inset-bottom))); right: 152px; }
+.touch-pitch-btn.hidden { display: none !important; }
