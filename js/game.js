@@ -37,6 +37,7 @@ export class Game {
     this.taxiGarage = this.profile.taxiGarage || 0;
     this.taxiDrivers = this.profile.taxiDrivers || 0;
     this.activeMission = null;
+    this._missionFilter = 'story';   // JOB panel starts with story only
     this.throttleLevel = 0;
     this.onFoot = false;
     this.player = { x: 0, y: 0, z: 0, heading: 0, health: 100, mesh: null };
@@ -2098,8 +2099,21 @@ _clearMissionMarker() {
     const missions = typeof MISSION_LIST !== 'undefined' ? MISSION_LIST : [];
     listEl.innerHTML = '';
 
+    const filter = this._missionFilter || 'story';
+    const storyBtn = document.getElementById('mission-filter-story');
+    const allBtn = document.getElementById('mission-filter-all');
+    if (storyBtn) {
+      storyBtn.style.outline = filter === 'story' ? '2px solid #facc15' : '';
+      storyBtn.onclick = () => { this._missionFilter = 'story'; this._openMissions(); };
+    }
+    if (allBtn) {
+      allBtn.style.outline = filter === 'all' ? '2px solid #facc15' : '';
+      allBtn.onclick = () => { this._missionFilter = 'all'; this._openMissions(); };
+    }
+
     for (let i = 0; i < missions.length; i++) {
       const m = missions[i];
+      if (filter === 'story' && !this._isStoryMission(m)) continue;
       const unlocked = curLevel >= (m.minLevel || 1) && this._isStoryUnlocked(m);
       const isDone = completedIds.includes(m.id);
       const payout = isDone ? Math.max(40, Math.round((m.reward || 100) * 0.45)) : (m.reward || 100);

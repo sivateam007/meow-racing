@@ -2556,3 +2556,20 @@ with no duplicates; fresh load `?v=story17` zero console errors; mission registr
 JOB panel shows 127 items with 17 STORY tags; gating checked by swapping `missionsCompleted` in
 localStorage: act 2 locked with no progress, unlocked after `s_story_1`, act 3 still locked until
 act 2 is done (profile restored afterwards).
+
+---
+
+## Step 14 (direct-authored) — JOB panel starts with STORY only
+
+**Request:** "make start by story only".
+
+**Change:**
+- `index.html`: added a `#mission-filter` row with `STORY` and `ALL` buttons above the mission list.
+- `js/game.js`: constructor sets `this._missionFilter = 'story'`; `_openMissions()` filters the list
+  to `_isStoryMission(m)` missions when the filter is STORY (default), highlights the active button
+  with a yellow outline, and rebinds both buttons on each open (STORY → ALL → STORY).
+  Nothing else changed; the full 127-mission list is one tap away under ALL.
+
+**Validation:** `node --check js/game.js` OK; fresh load `?v=storyfirst` zero console errors; JOB
+panel opens with **17 story missions only**, ALL shows **127**, switching back shows 17 again;
+active outline follows the selection; zero console errors after all clicks.
