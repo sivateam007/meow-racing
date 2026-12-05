@@ -5580,6 +5580,15 @@ _updateMinimap() {
       this._updateRide(dt, input);
     } else if (this.onFoot) {
       this._updateFoot(dt, input);
+      // Gangstar-style hospital: heal when near hospital
+      if (this.world && this.world.hospitalPos) {
+        const hp = this.world.hospitalPos;
+        const p = this.player || { x: 0, z: 0 };
+        if (Math.hypot(p.x - hp.x, p.z - hp.z) < 18) {
+          const maxHp = (typeof SURVIVAL !== 'undefined' && SURVIVAL.maxHealth) || 100;
+          this.health = Math.min(maxHp, (this.health || 0) + 20 * dt);
+        }
+      }
       if (typeof this._updateEnemies === 'function') this._updateEnemies(dt);
     } else if (!this.flightMode) {
       this.car.update(dt, input);

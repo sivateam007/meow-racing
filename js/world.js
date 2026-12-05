@@ -448,6 +448,7 @@ const palettes = [
     this._buildVerticalCity();
     this._buildMonorail();
     this._buildDistricts();
+    this._buildHospital();   // Gangstar-style hospital (heal + map)
     this._buildCoastalBeach();   // outside-city beach + ocean (Gangstar-style coast)
     this._buildCityLife();
     this._buildPropertyMarkers();
@@ -456,6 +457,8 @@ const palettes = [
     this._buildIsland();
     this._buildHarbour();
     this._buildCulDeSacs();
+    // Gangstar-style hospital: building + heal/respawn + map marker
+    this._buildHospital();
     this._buildMetro();
     this._buildRefinery();
     this._buildShopInteriors();
@@ -1267,6 +1270,24 @@ const palettes = [
     this.harbourCrane = { group: crane, arm };
     this.harbour = { x: -20, z: 930 };
     this.scene.add(g);
+  }
+
+  // Gangstar-style hospital: building + heal/respawn area + map marker. No new engine.
+  _buildHospital() {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    const hs = WORLD_CFG.halfSpan || 587;
+    const X = hs + 90, Z = -120;   // near HOSPITAL district
+    const g = new THREE.Group(); g.position.set(X, 0, Z);
+    const wall = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.75 });
+    const accent = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(24, 14, 20), wall); body.position.y = 7; body.castShadow = true; g.add(body);
+    const crossV = new THREE.Mesh(new THREE.BoxGeometry(3, 5, 0.3), accent); crossV.position.set(0, 9, 10.2); g.add(crossV);
+    const crossH = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 0.3), accent); crossH.position.set(0, 9, 10.2); g.add(crossH);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(26, 0.6, 22), accent); roof.position.y = 14.3; g.add(roof);
+    this.scene.add(g);
+    this.hospitalPos = { x: X, z: Z };
+    this.colliders.push({ minX: X - 12, maxX: X + 12, minZ: Z - 10, maxZ: Z + 10, height: 14 });
+    if (this.extraPois) this.extraPois.push({ x: X, z: Z, letter: 'H', color: '#f87171' });
   }
 
   _buildCulDeSacs() {
