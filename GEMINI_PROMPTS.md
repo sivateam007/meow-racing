@@ -2250,3 +2250,41 @@ git push origin main
 - Never accept a patch that invents classes such as `GameEngine`, `PlayerController`, or methods
   that do not exist in the structure shown above.
 - Always keep patches small and verify one step at a time.
+
+---
+
+## Jar-analysis + Gemini Phase 1 — Gangstar 2: Kings of L.A. flavour (direct-authored from Gemini plan)
+
+**Jar analysis (completed):** extracted `gangstar2k_ZieM2Rze.jar` (630 KB, Gameloft 2008,
+J2ME MIDP-2.0/CLDC-1.1, MIDlet 1.1.5) and decoded its resource/string tables. Captured:
+- Story/cast: Juan, L.C./Luis, Tia Carla, Little T., El Toro, T-Diller, Abuelita, B-Boy, Tiny Pin,
+  Angelita, Vince Foxx/The Prince, Tim Boat, Alexis Parcell, El Cerrajod; prologue at the Mexican
+  border, ending "king of L.A.".
+- Mission/beats: FIND A PHONE BOOTH, GET LITTLE T. AT THE BEACH, STEAL A CAR, ROB THE BANK,
+  AVENGE JUAN, DRIVE TO THE SECRET HOSPITAL, CLEAR THE DOCKS, BLOW UP DA BOAT, plus ~100 more
+  titles (Beach Boyz, LA Drag, bank heist, movie studio, harbor war, morgue van, prisoner on boat).
+- Sea/beach/boating: COAST, HARBOR, Ocean Road, South Bay, Pacific County, pier, docks, crane,
+  MS Virginia, MS Prairie Dog; boats are playable vehicles, not scenery.
+- Ammu/hospital/map/services: WEAPON SHOP + AMMO (double uzis, sniper, bazooka, grenade, RPG),
+  SECRET HOSPITAL, SERVICES = MAP/OBJECTIVE/TAXI/WEAPONS E-SHOP/CAR RENTAL/CORRUPTION/MOVIE
+  REPORT/CALL CONTACT; wanted level, bribe, radar filter, area change COAST/SUBURBS/BEVERLY
+  HILLS/DOWNTOWN/HIGHWAY.
+
+**Told Gemini** (logged-in browser chat, not API): full jar findings above + our current game state
++ real-identifier whitelist; asked for (A) phased plan and (B) Phase-1 surgical patches.
+
+**Gemini reply:** gave a 3-phase plan and one patch that added 8 missions, but used invalid fields
+(`title`, `objectiveText`) missing `name`/`description`, omitted `xp`/`target`, and would have
+produced 16 registry issues. Not applied as-is.
+
+**Direct-authored correction (Phase 1):** appended 8 jar-flavoured missions to `MISSION_LIST` in
+`js/config.js` using the real schema (`id`, `name`, `type`, `act`, `minLevel`, `reward`, `xp`,
+`target`, `timeLimit`, `description`) and safe existing types only: `s_story_g2_phone` (delivery),
+`s_story_g2_beach` (cat_rescue), `s_story_g2_wheels` (shoot_vehicle), `s_story_g2_bank` (heist),
+`s_story_g2_avenge` (combat), `s_story_g2_hospital` (delivery), `s_story_g2_docks` (vigilante),
+`s_story_g2_boat` (shoot_vehicle).
+
+**Validation:** `node --check js/config.js` OK; fresh load `?v=g2phase1` zero console errors;
+`_missionListIssues` = 0; `_startMission('s_story_g2_beach')` starts and shows
+"GET LITTLE T. AT THE BEACH"; zero console errors after start. No browser files or other modules
+changed.

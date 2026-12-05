@@ -522,6 +522,15 @@ export const MISSION_LIST = [
   { id: 's_boat_2', name: 'Clear The Docks', type: 'combat', minLevel: 3, reward: 450, xp: 220, target: 6, description: 'Rival gang in the harbor. Clear the docks.' },
   { id: 's_boat_3', name: 'Off The Boat', type: 'shoot_vehicle', minLevel: 4, reward: 550, xp: 260, target: 1, description: 'Shoot the marked boat/target.' },
   { id: 's_boat_4', name: 'Smuggle Run', type: 'delivery', minLevel: 4, reward: 450, xp: 220, timeLimit: 80, description: 'Boat/beach smuggle to the pier.' },
+  // Gangstar 2: Kings of L.A. story-flavoured pack (jar-derived titles/beats; reuse safe types)
+  { id: 's_story_g2_phone', name: 'FIND A PHONE BOOTH', type: 'delivery', act: 1, minLevel: 1, reward: 250, xp: 120, target: 1, timeLimit: 90, description: 'Find a phone booth and call L.C. to start the Meow City story.' },
+  { id: 's_story_g2_beach', name: 'GET LITTLE T. AT THE BEACH', type: 'cat_rescue', act: 1, minLevel: 1, reward: 400, xp: 180, target: 1, timeLimit: 120, description: 'Little T. is blocked at the beach by Los Locos Muertos. Bring him back.' },
+  { id: 's_story_g2_wheels', name: "GET EL TORO'S WHEELS", type: 'shoot_vehicle', act: 2, minLevel: 2, reward: 650, xp: 280, target: 1, timeLimit: 90, description: 'Take El Toro\'s ride and teach the rival crew a lesson.' },
+  { id: 's_story_g2_bank', name: 'ROB THE BANK', type: 'heist', act: 3, minLevel: 3, reward: 1100, xp: 480, target: 1, description: 'Digger job: rob the bank, grab the money bags and escape the heist.' },
+  { id: 's_story_g2_avenge', name: 'AVENGE JUAN', type: 'combat', act: 4, minLevel: 4, reward: 1500, xp: 620, target: 8, description: 'Juan is gone. Finish all the thugs responsible.' },
+  { id: 's_story_g2_hospital', name: 'DRIVE TO THE SECRET HOSPITAL', type: 'delivery', act: 4, minLevel: 4, reward: 1700, xp: 700, target: 1, timeLimit: 110, description: 'Drive to the secret hospital on the edge of the city before it is too late.' },
+  { id: 's_story_g2_docks', name: 'GANG WAR IN THE HARBOR', type: 'vigilante', act: 5, minLevel: 5, reward: 2200, xp: 900, target: 10, description: 'Clear the docks and take the harbor back from the rival gang.' },
+  { id: 's_story_g2_boat', name: 'BLOW UP DA BOAT', type: 'shoot_vehicle', act: 5, minLevel: 5, reward: 2500, xp: 1000, target: 1, timeLimit: 90, description: 'Take out the marked boat out on the water and finish the harbor war.' },
 ];
 
 export const SAFEHOUSE = {
