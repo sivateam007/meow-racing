@@ -2672,3 +2672,23 @@ HTML; asked for 6 patches.
 visible on foot, hidden in a car; one dodge frame moved the player 0.8 m at 16 m/s, second dodge
 blocked by cooldown; enemy hit dealt 0 damage during dodge and 4 after it; a target at cone dot 0.5
 was hit during the dodge (HP 60 → 36) and missed normally (HP 60); zero console errors.
+
+---
+
+## Phase 15: phone-booth contact menu (Gemini round stalled; implemented directly)
+
+**Gemini attempt:** sent a detailed 4-patch prompt (world booth builder + POI, `_openContacts`
+overlay, `_talkNearestNpc` fallback, HUD TALK visibility) with exact snippets. The message
+submitted but no answer arrived; after a reload the message was gone from the chat history, so the
+round produced no code.
+
+**Direct implementation (same design):**
+- `js/world.js`: `_buildPhoneBooths()` builds 4 booths (safehouse + downtown + 2 boardwalk),
+  pushes `this.phoneBooths` and `☎` POIs; called after `_buildHospital()`.
+- `js/game.js`: `_openContacts()` overlay (TAXI / JOBS / WEAPONS / CAR RENTAL / BRIBE / HANG UP)
+  dispatching to the real HUD buttons; `_talkNearestNpc()` opens it when near a booth; the TALK
+  button now appears near booths as well as story NPCs.
+
+**Validation:** `node --check` world+game OK; fresh load `?v=phonebooth` zero console errors;
+4 booths and 4 phone POIs; TALK visible at a booth; contacts overlay opened with 5 contact buttons;
+TAXI contact toggled taxi mode and closed the overlay; zero console errors.

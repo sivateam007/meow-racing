@@ -449,6 +449,7 @@ const palettes = [
     this._buildMonorail();
     this._buildDistricts();
     this._buildHospital();   // Gangstar-style hospital (heal + map)
+    this._buildPhoneBooths();   // phone booths (contact menu + map)
     this._buildCoastalBeach();   // outside-city beach + ocean (Gangstar-style coast)
     this._buildCityLife();
     this._buildPropertyMarkers();
@@ -1288,6 +1289,33 @@ const palettes = [
     this.hospitalPos = { x: X, z: Z };
     this.colliders.push({ minX: X - 12, maxX: X + 12, minZ: Z - 10, maxZ: Z + 10, height: 14 });
     if (this.extraPois) this.extraPois.push({ x: X, z: Z, letter: 'H', color: '#f87171' });
+  }
+
+  // Phone booths: contact menu on foot + map markers (jar-style CALL CONTACT).
+  _buildPhoneBooths() {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    this.phoneBooths = [];
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.25, metalness: 0.4, transparent: true, opacity: 0.7 });
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+    const signMat = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0891b2, emissiveIntensity: 0.6 });
+    const hs = WORLD_CFG.halfSpan || 587;
+    const spots = [
+      { x: SAFEHOUSE.x + 8, z: SAFEHOUSE.z + 8 },
+      { x: 14, z: -14 },
+      { x: -24, z: hs - 46 },
+      { x: 44, z: hs - 46 }
+    ];
+    for (const spot of spots) {
+      const g = new THREE.Group();
+      g.position.set(spot.x, 0, spot.z);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.2, 1.6), frameMat); base.position.y = 0.1; g.add(base);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.3, 1.3), glassMat); body.position.y = 1.35; g.add(body);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.18, 1.7), frameMat); roof.position.y = 2.6; g.add(roof);
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.4, 0.12), signMat); sign.position.set(0, 2.95, 0); g.add(sign);
+      this.scene.add(g);
+      this.phoneBooths.push({ x: spot.x, z: spot.z });
+      if (typeof this._addPoi === 'function') this._addPoi(spot.x, spot.z, '☎', '#22d3ee');
+    }
   }
 
   _buildCulDeSacs() {

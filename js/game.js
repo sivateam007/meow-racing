@@ -4516,6 +4516,13 @@ _updateEnemies(dt = 0) {
       if (d < best) { best = d; near = npc; }
     }
     if (!near) {
+      const booths = (w && Array.isArray(w.phoneBooths)) ? w.phoneBooths : [];
+      for (const booth of booths) {
+        if (booth && Math.hypot(booth.x - p.x, booth.z - p.z) < 8) {
+          if (typeof this._openContacts === 'function') this._openContacts();
+          return;
+        }
+      }
       if (typeof this._toast === 'function') this._toast('NO ONE TO TALK TO NEARBY', 1500);
       return;
     }
@@ -5091,6 +5098,11 @@ _updateEnemies(dt = 0) {
         if (!npc || npc.done) continue;
         if (Math.hypot(npc.x - hp.x, npc.z - hp.z) < 8) { showTalk = true; break; }
       }
+      if (!showTalk && Array.isArray(this.world.phoneBooths)) {
+        for (const booth of this.world.phoneBooths) {
+          if (booth && Math.hypot(booth.x - hp.x, booth.z - hp.z) < 8) { showTalk = true; break; }
+        }
+      }
       talkBtn2.classList.toggle('hidden', !showTalk);
     }
     const monoBtn2 = document.getElementById('touch-monorail');
@@ -5301,6 +5313,36 @@ _updateEnemies(dt = 0) {
   }
 
   // Part C+: full-map view (scaled copy of the minimap render; no refactor)
+  _openContacts() {
+    let ov = document.getElementById('contacts-overlay');
+    if (!ov) {
+      ov = document.createElement('div'); ov.id = 'contacts-overlay'; ov.className = 'overlay';
+      ov.innerHTML = '<div class="overlay-card" style="max-width:min(92vw,420px);text-align:center">' +
+        '<h2 class="pause-title">CONTACTS</h2>' +
+        '<div style="color:#cbd5e1;font-size:13px;margin:6px 0">CALL L.C. - WHO DO YOU NEED?</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:8px 0">' +
+        '<button class="secondary-button" type="button" data-contact="taxi">TAXI</button>' +
+        '<button class="secondary-button" type="button" data-contact="missions">JOBS</button>' +
+        '<button class="secondary-button" type="button" data-contact="weapon">WEAPONS</button>' +
+        '<button class="secondary-button" type="button" data-contact="shop">CAR RENTAL</button>' +
+        '<button class="secondary-button" type="button" data-contact="bribe">BRIBE</button>' +
+        '</div>' +
+        '<div class="overlay-actions"><button class="secondary-button" id="contacts-close" type="button">HANG UP</button></div></div>';
+      document.body.appendChild(ov);
+      const close = ov.querySelector('#contacts-close');
+      if (close) close.addEventListener('click', () => ov.classList.add('hidden'));
+      const contactMap = { taxi: 'touch-taxi', missions: 'touch-missions', weapon: 'touch-weapon', shop: 'touch-shop', bribe: 'touch-bribe' };
+      for (const btn of ov.querySelectorAll('[data-contact]')) {
+        btn.addEventListener('click', () => {
+          const target = document.getElementById(contactMap[btn.getAttribute('data-contact')] || '');
+          if (target) target.click();
+          ov.classList.add('hidden');
+        });
+      }
+    }
+    ov.classList.remove('hidden');
+  }
+
   _openFullMap() {
     let ov = document.getElementById('fullmap-overlay');
     if (!ov) {
