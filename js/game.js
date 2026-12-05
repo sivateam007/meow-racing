@@ -2075,7 +2075,7 @@ _clearMissionMarker() {
 
     for (let i = 0; i < missions.length; i++) {
       const m = missions[i];
-      const unlocked = curLevel >= (m.minLevel || 1);
+      const unlocked = curLevel >= (m.minLevel || 1) && this._isStoryUnlocked(m);
       const isDone = completedIds.includes(m.id);
       const payout = isDone ? Math.max(40, Math.round((m.reward || 100) * 0.45)) : (m.reward || 100);
       const rank = (prof.missionRanks && prof.missionRanks[m.id]) || 0;
@@ -2085,7 +2085,7 @@ _clearMissionMarker() {
       row.className = `mission-item${unlocked ? '' : ' locked'}`;
 
       const info = document.createElement('div');
-      info.innerHTML = `<strong>${m.name}${rankStars}</strong> <small>(LV ${m.minLevel || 1})</small><div>${m.description} +${payout} / +${m.xp || 50}XP</div>`;
+      info.innerHTML = `<strong>${m.name}${rankStars}</strong> <small>(LV ${m.minLevel || 1})</small>${this._isStoryMission(m) ? ' <small class="story-tag">STORY</small>' : ''}<div>${m.description} +${payout} / +${m.xp || 50}XP</div>`;
 
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -3542,11 +3542,31 @@ _updateEnemies(dt = 0) {
     return true;
   }
 
+  // Story-based missions: story-typed acts reuse ACTS; act N+1 needs act N done
+  _isStoryMission(mission) {
+    const id = mission && mission.id ? mission.id : mission;
+    const acts = typeof ACTS !== 'undefined' ? ACTS : [];
+    return acts.some((a) => a.mission === id);
+  }
+
+  _isStoryUnlocked(mission) {
+    if (!this._isStoryMission(mission)) return true;
+    const id = mission && mission.id ? mission.id : mission;
+    const acts = typeof ACTS !== 'undefined' ? ACTS : [];
+    const act = acts.find((a) => a.mission === id);
+    if (!act || act.id <= 1) return true;
+    const prof = (typeof CityStorage !== 'undefined' && CityStorage.get) ? CityStorage.get() : (this.profile || {});
+    const done = Array.isArray(prof.missionsCompleted) ? prof.missionsCompleted : [];
+    const prev = acts.find((a) => a.id === act.id - 1);
+    return !prev || done.includes(prev.mission);
+  }
+
   _startMission(id) {
     this._clearMissionMarker();
     const missions = typeof MISSION_LIST !== 'undefined' ? MISSION_LIST : [];
     const def = missions.find((m) => m.id === id);
     if (!def) return;
+    if (!this._isStoryUnlocked(def)) return;   // story act order gate
 
     const prof = typeof CityStorage !== 'undefined' && CityStorage.get ? CityStorage.get() : (this.profile || {});
     const isReplay = Array.isArray(prof.missionsCompleted) && prof.missionsCompleted.includes(def.id);
