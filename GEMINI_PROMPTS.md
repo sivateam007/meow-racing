@@ -2601,3 +2601,31 @@ files/functions to send snippets from.
   an overlay container is needed.
 
 **Status:** no game code changed; next code-generation step queued.
+
+---
+
+## Gemini code generation — Phase 12: arrest / BUSTED flow with bribe choice (applied + corrected)
+
+**Prompt sent:** the full jar roadmap as context, then this step only, with exact snippets of
+`_bribeCops`, `_readInput`, the wanted-decay block, the `carPos`/`activePos`/`world.update` lines,
+the police unit shape and the real player/weapon fields. Asked for 3 surgical patches.
+
+**Gemini output (applied):**
+- PATCH 1 — `js/game.js`: new `_arrestPlayer()` (BUSTED overlay with BRIBE $cost or GO TO JAIL)
+  and `_closeArrestPrompt(bribed)` (bribe clears wanted and keeps weapons; jail clears wanted,
+  resets weapon to fists and ammo/reserve to 0, restores health and teleports to the hospital).
+- PATCH 2 — `js/game.js`: `_readInput` returns neutral input while paused or the arrest prompt
+  is open.
+- PATCH 3 — `js/game.js`: arrest trigger (wanted 3+, police within 9 m, slow/on foot for 1.2 s).
+
+**Corrections needed after testing (direct-authored):**
+- The wanted check used `wanted >= 3` but wanted decays 0.12/s, so it dropped below 3 before the
+  1.2 s timer could fill; changed to `Math.round(wanted) >= 3` (matches the HUD stars).
+- Gemini placed the trigger in the early play block before `activePos` is declared (TDZ), which
+  would have thrown on the first played frame; moved the block after `world.update`/`_checkToll`.
+
+**Validation:** `node --check js/game.js` OK; fresh load `?v=arrest3` zero console errors; drove 30
+manual frames with a police unit at the player and wanted 3 → BUSTED overlay shown. BRIBE:
+coins 5000 → 3500, wanted → 0, weapons kept. JAIL (coins 0, bribe disabled): weapon → fists,
+ammo/reserve → 0, health → max, wanted → 0, car teleported to the hospital (distance 0).
+Test profile restored; zero console errors throughout.

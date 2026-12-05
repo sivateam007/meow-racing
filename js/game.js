@@ -1282,7 +1282,7 @@ export class Game {
 
   _readInput() {
     // Step 81: no gameplay input while paused
-    if (this.paused) return { forward: false, backward: false, left: false, right: false, nos: false, steer: 0 };
+    if (this.paused || this._arrestPromptOpen) return { forward: false, backward: false, left: false, right: false, nos: false, steer: 0 };
     const hasCode = (list) => Array.isArray(list) && list.some((code) => this.keys.has(code));
 
     const pad = this.padInput || {};
@@ -1571,6 +1571,51 @@ _onCrash(worldPos) {
     if (typeof this._toast === 'function') this._toast('BRIBED - WANTED DOWN', 1600);
     if (typeof this._updateHud === 'function') this._updateHud();
     return true;
+  }
+
+  _arrestPlayer() {
+    if (this._arrestPromptOpen) return;
+    this._arrestPromptOpen = true;
+    this._arrestTimer = 0;
+    this._arrestCost = 500 * Math.max(1, Math.ceil(this.wanted || 1));
+    if (this.car) this.car.speed = 0;
+    let ov = document.getElementById('arrest-overlay');
+    if (!ov) { ov = document.createElement('div'); ov.id = 'arrest-overlay'; ov.className = 'overlay'; document.body.appendChild(ov); }
+    ov.innerHTML = '<div class="overlay-card" style="max-width:min(92vw,420px);text-align:center">' + '<h2 class="pause-title">BUSTED</h2>' + '<div style="color:#cbd5e1;font-size:13px;margin:8px 0">YOU ARE UNDER ARREST</div>' + '<div style="color:#facc15;font-size:13px;margin:8px 0">BRIBE $' + this._arrestCost + ' TO KEEP YOUR WEAPONS?</div>' + '<div class="overlay-actions" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">' + '<button class="secondary-button" id="arrest-bribe" type="button">BRIBE $' + this._arrestCost + '</button>' + '<button class="secondary-button" id="arrest-jail" type="button">GO TO JAIL</button>' + '</div></div>';
+    ov.classList.remove('hidden');
+    const bribe = document.getElementById('arrest-bribe');
+    if (bribe) { if ((this.coins || 0) < this._arrestCost) { bribe.disabled = true; bribe.textContent = 'BRIBE (NEED $' + this._arrestCost + ')'; } bribe.addEventListener('click', () => this._closeArrestPrompt(true)); }
+    const jail = document.getElementById('arrest-jail');
+    if (jail) jail.addEventListener('click', () => this._closeArrestPrompt(false));
+    if (typeof this._toast === 'function') this._toast('BUSTED - BRIBE OR JAIL', 1800);
+  }
+  _closeArrestPrompt(bribed) {
+    const ov = document.getElementById('arrest-overlay');
+    if (ov) ov.classList.add('hidden');
+    this._arrestPromptOpen = false;
+    this._arrestTimer = 0;
+    const cost = this._arrestCost || 0;
+    if (bribed && (this.coins || 0) >= cost) {
+      this.coins -= cost;
+      this.wanted = 0;
+      if (typeof this._toast === 'function') this._toast('BRIBED - WEAPONS KEPT', 1700);
+    } else {
+      this.weapon = 'fists';
+      this.ammo = { fists: Infinity, pistol: 0, smg: 0, rifle: 0 };
+      this.reserveAmmo = { pistol: 0, smg: 0, rifle: 0 };
+      this.wanted = 0;
+      this.health = (typeof SURVIVAL !== 'undefined' && SURVIVAL.maxHealth) || 100;
+      if (this.player) this.player.health = this.health;
+      const hp = (this.world && this.world.hospitalPos) ? this.world.hospitalPos : (this.spawnPoint || { x: 0, z: 0 });
+      if (this.onFoot && this.player) {
+        this.player.x = hp.x; this.player.z = hp.z;
+        if (this.player.mesh && this.player.mesh.position) this.player.mesh.position.set(hp.x, this.player.y || 0, hp.z);
+      } else if (this.car && typeof this.car.reset === 'function') {
+        this.car.reset(hp.x, hp.z, 0);
+      }
+      if (typeof this._toast === 'function') this._toast('JAILED - WEAPONS LOST', 1900);
+    }
+    if (typeof this._updateHud === 'function') this._updateHud();
   }
 
 _toast(msg, ms = 1800) {
@@ -5801,6 +5846,20 @@ _updateMinimap() {
     this.world.emergencyPos = activePos;
     this.world.update(dt, activePos, this.wanted || 0, Boolean(this.onFoot));
     this._checkToll(dt);
+    if (!this._arrestPromptOpen && Math.round(this.wanted || 0) >= 3 && this.world && Array.isArray(this.world.policePool)) {
+      let nearCop = false;
+      for (const cop of this.world.policePool) {
+        if (!cop || !cop.mesh) continue;
+        const cp = cop.mesh.position;
+        if (Math.hypot(cp.x - activePos.x, cp.z - activePos.z) < 9) { nearCop = true; break; }
+      }
+      const slow = this.onFoot || !this.car || Math.abs(this.car.speed || 0) < 3;
+      if (nearCop && slow) this._arrestTimer = (this._arrestTimer || 0) + dt;
+      else this._arrestTimer = 0;
+      if ((this._arrestTimer || 0) > 1.2) this._arrestPlayer();
+    } else if (this._arrestPromptOpen) {
+      if (this.car) this.car.speed = 0;
+    }
 
     if (this.state === 'play') {
       if (this._lastCarPos) {
