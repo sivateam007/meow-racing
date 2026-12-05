@@ -2573,3 +2573,31 @@ act 2 is done (profile restored afterwards).
 **Validation:** `node --check js/game.js` OK; fresh load `?v=storyfirst` zero console errors; JOB
 panel opens with **17 story missions only**, ALL shows **127**, switching back shows 17 again;
 active outline follows the selection; zero console errors after all clicks.
+
+---
+
+## Analysis: our game vs Gangstar 2 (JAR) + Gemini plan (no code change)
+
+**Prompt sent to Gemini:** full jar feature inventory, our current feature list, my 9-item gap
+list (arrest/jail + bribe-to-keep-weapons, combat depth cover/crouch/dodge/drive-by, radio, photo
+& movie studio, shop economy, stealth/climb, phone-booth contacts, dual weapons, morgue/laundry/
+escort/studio), real-identifier whitelist, and a request for (A) gap validation, (B) P0/P1/P2
+priority, (C) 3-5 line sketches using real systems, (D) the single next code-generation item with
+files/functions to send snippets from.
+
+**Gemini reply (summary):**
+- Validated all 9 gaps. Corrections: the jar story is a linear sequence of ~50-60 beats (not
+  ~100), and its map "area change" is a radar/area view, not teleportation; our 127-mission
+  17-act structure already exceeds the jar's breadth.
+- Added: (10) vehicle sell/repair quick actions, (11) named jar vessels/landmarks as POIs
+  (MS Virginia, MS Prairie Dog, crane docks, West Block, Beverly Hills, Movie Studios, Secret
+  Hospital), (12) map remaining jar beats (STEALTH, FOLLOW THE GIRL, TAKE PICTURES, ESCORT MODE)
+  onto existing mission types before inventing engines.
+- Priority: P0 arrest/jail+bribe, drive-by+dodge/crouch, phone booth contacts; P1 radio, dual
+  weapons, repair/sell + candy/movie trading, photo/studio/escort beats; P2 stealth cones +
+  climb/jump, cover system + named props.
+- Recommended next: **#1 arrest/jail + bribe-to-keep-weapons**, snippets needed from `js/game.js`
+  wanted/health update loop, `_updateHud`, `_toast`, respawn/weapon reset, and `index.html` only if
+  an overlay container is needed.
+
+**Status:** no game code changed; next code-generation step queued.
