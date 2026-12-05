@@ -700,6 +700,8 @@ export class Game {
     // Part C+: full-map button
     const fullmapBtn = document.getElementById('touch-fullmap');
     if (fullmapBtn) fullmapBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (typeof this._openFullMap === 'function') this._openFullMap(); });
+    const bribeBtn = document.getElementById('touch-bribe');
+    if (bribeBtn) bribeBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (typeof this._bribeCops === 'function') this._bribeCops(); });
     if (gunBtn) {
       gunBtn.addEventListener('click', (e) => {
         e.preventDefault();
@@ -1551,6 +1553,23 @@ _onCrash(worldPos) {
     this.sunLight.position.set(x + 45, 75, z + 40);
     this.sunLight.target.position.set(x, 0, z);
     this.sunLight.target.updateMatrixWorld();
+  }
+
+  _bribeCops() {
+    if (!this.wanted || this.wanted <= 0) {
+      if (typeof this._toast === 'function') this._toast('NO WANTED LEVEL', 1400);
+      return false;
+    }
+    const cost = 500 * Math.max(1, Math.ceil(this.wanted));
+    if ((this.coins || 0) < cost) {
+      if (typeof this._toast === 'function') this._toast('NEED $' + cost, 1500);
+      return false;
+    }
+    this.coins -= cost;
+    this.wanted = Math.max(0, this.wanted - 1);
+    if (typeof this._toast === 'function') this._toast('BRIBED - WANTED DOWN', 1600);
+    if (typeof this._updateHud === 'function') this._updateHud();
+    return true;
   }
 
 _toast(msg, ms = 1800) {
@@ -5074,6 +5093,13 @@ _updateEnemies(dt = 0) {
       wantedEl.textContent = '★'.repeat(stars) + '☆'.repeat(maxStars - stars);
     }
 
+    const bribeBtn = document.getElementById('touch-bribe');
+    if (bribeBtn) {
+      const hasWanted = Boolean(this.wanted && this.wanted > 0);
+      bribeBtn.classList.toggle('hidden', !hasWanted);
+      bribeBtn.textContent = 'BRIBE $' + (500 * Math.max(1, Math.ceil(this.wanted || 0)));
+    }
+
     const fuelEl = document.getElementById('hud-fuel');
     if (fuelEl) {
       const maxFuel = (typeof FUEL !== 'undefined' && FUEL.max) || 100;
@@ -5161,6 +5187,7 @@ _updateEnemies(dt = 0) {
       ov = document.createElement('div'); ov.id = 'fullmap-overlay'; ov.className = 'overlay';
       ov.innerHTML = '<div class="overlay-card" style="max-width:min(92vw,640px)"><h2 class="pause-title">CITY MAP</h2>' +
         '<canvas id="fullmap" width="560" height="560" style="width:100%;height:auto;border-radius:8px"></canvas>' +
+        '<div id="fullmap-objective" style="color:#cbd5e1;font-size:13px;margin:8px 0"></div>' +
         '<div class="overlay-actions"><button class="secondary-button" id="fullmap-close" type="button">CLOSE</button></div></div>';
       document.body.appendChild(ov);
       const close = ov.querySelector('#fullmap-close'); if (close) close.addEventListener('click', () => ov.classList.add('hidden'));
@@ -5172,6 +5199,12 @@ _updateEnemies(dt = 0) {
       const fc = fm.getContext('2d');
       fc.clearRect(0, 0, fm.width, fm.height);
       fc.drawImage(this.minimapCanvas, 0, 0, fm.width, fm.height);
+    }
+    const objEl = document.getElementById('fullmap-objective');
+    if (objEl) {
+      objEl.textContent = this.activeMission && this.activeMission.def
+        ? (this.activeMission.def.name + ' - ' + (this.activeMission.def.description || ''))
+        : 'FREE ROAM';
     }
   }
 

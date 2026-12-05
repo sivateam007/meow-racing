@@ -2313,3 +2313,28 @@ identifiers allowed.
 errors; `_missionListIssues` = 0; harbor POI present at x=40,z=771 with color #38bdf8;
 waterAreas = 2; `_startMission('s_g2_prisoner')` starts and shows
 `FIND THE PRISONER ON THE BOAT`; zero console errors after start.
+
+---
+
+## Gemini code generation — Phase 3 services / bribe / map objective (applied as generated)
+
+**Prompt sent:** asked Gemini for exactly 5 surgical patches, giving real snippets for the
+fullmap button binding, `_toast`, `_updateHud` wanted block, `_openFullMap` innerHTML, and the
+`hud-action-row` in `index.html`; real identifiers only.
+
+**Gemini output (valid; applied verbatim):**
+- PATCH 1 — `js/game.js`: new `_bribeCops()` before `_toast()` — no wanted → toast and false;
+  cost = 500 * ceil(wanted); insufficient coins → toast and false; otherwise deduct coins,
+  reduce wanted by 1, toast `BRIBED - WANTED DOWN`, `_updateHud()`, return true.
+- PATCH 2 — `index.html`: added `#touch-bribe` button after `#touch-fullmap`.
+- PATCH 3 — `js/game.js`: bound `#touch-bribe` click to `_bribeCops()` after the fullmap binding.
+- PATCH 4 — `js/game.js`: `_updateHud` shows/hides `#touch-bribe` from wanted level and labels
+  it `BRIBE $<cost>`.
+- PATCH 5 — `js/game.js`: full-map overlay gained `#fullmap-objective` showing the active
+  mission name + description, or `FREE ROAM`.
+
+**Validation:** `node --check js/game.js` OK; fresh load `?v=g2phase3` zero console errors;
+`_missionListIssues` = 0; bribe button hidden at wanted 0, visible with `BRIBE $1500` at wanted 3;
+`_bribeCops()` changed wanted 3→2 and coins 5000→3500; full-map objective showed
+`BLOW THE DOCKS - Blast the marked dockside target before rivals regroup.` with an active mission
+and `FREE ROAM` without; zero console errors after all interactions.
