@@ -3698,6 +3698,12 @@ _killEnemy(index, meta = {}) {
       this._completeMission();
     }
   }
+  if (this.activeMission && this.activeMission.def && this.activeMission.def.type === 'stealth') {
+    this.activeMission.progress = (this.activeMission.progress || 0) + 1;
+    if (this.activeMission.progress >= (this.activeMission.target || 4)) {
+      this._completeMission();
+    }
+  }
   if (typeof CityStorage !== 'undefined' && typeof CityStorage.addCoins === 'function') {
     CityStorage.addCoins(35);
   }
@@ -3726,6 +3732,23 @@ _updateEnemies(dt = 0) {
     const dx = (this.player ? this.player.x : 0) - en.x;
     const dz = (this.player ? this.player.z : 0) - en.z;
     const dist = Math.hypot(dx, dz);
+
+    if (en.stealthGuard && !en.alerted) {
+      en.patrolAngle = (en.patrolAngle || 0) + safeDt * 0.5;
+      if (en.mesh && en.mesh.rotation) en.mesh.rotation.y = en.patrolAngle;
+      const fxg = Math.sin(en.patrolAngle);
+      const fzg = Math.cos(en.patrolAngle);
+      const dot = dist > 0.01 ? (dx / dist) * fxg + (dz / dist) * fzg : 1;
+      const seen = dist < 16 && dot > 0.45;
+      if (seen) en.seeTimer = (en.seeTimer || 0) + safeDt;
+      else en.seeTimer = Math.max(0, (en.seeTimer || 0) - safeDt);
+      if (en.seeTimer > 0.8) {
+        en.alerted = true;
+        if (en.coneMesh && en.coneMesh.material) en.coneMesh.material.color.setHex(0xef4444);
+        if (typeof this._toast === 'function') this._toast('DETECTED - GUARDS ALERTED', 1600);
+      }
+      continue;
+    }
 
     if (dist > 0.01) {
       const yaw = Math.atan2(dx, dz);
@@ -3828,6 +3851,25 @@ _updateEnemies(dt = 0) {
     return !prev || done.includes(prev.mission);
   }
 
+  _makeStealthGuard(en) {
+    if (!en || typeof THREE === 'undefined') return;
+    en.stealthGuard = true;
+    en.alerted = false;
+    en.patrolAngle = Math.random() * Math.PI * 2;
+    en.seeTimer = 0;
+    en.hp = Math.max(en.hp || 60, 60);
+    if (en.mesh) {
+      const cone = new THREE.Mesh(
+        new THREE.ConeGeometry(5, 14, 8, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
+      );
+      cone.rotation.x = Math.PI / 2;
+      cone.position.set(0, 1.2, 7);
+      en.mesh.add(cone);
+      en.coneMesh = cone;
+    }
+  }
+
   _createPhotoTarget(x, z) {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
@@ -3892,6 +3934,17 @@ _updateEnemies(dt = 0) {
       return;
     }
 
+    if (def.type === 'stealth') {
+      if (!this.onFoot && typeof this._enterFoot === 'function') this._enterFoot();
+      const n = Math.max(3, def.target || 4);
+      const before = Array.isArray(this.enemies) ? this.enemies.length : 0;
+      if (typeof this._spawnEnemies === 'function') this._spawnEnemies(n);
+      for (let i = before; i < this.enemies.length; i++) this._makeStealthGuard(this.enemies[i]);
+      this.activeMission = { id: def.id, def, isReplay, progress: 0, target: n, timeLeft: def.timeLimit || null, stealth: true };
+      if (typeof this._toast === 'function') this._toast('INFILTRATION - STAY OUT OF THE CONES', 2200);
+      this._updateHud();
+      return;
+    }
     if (def.type === 'combat') {
       if (!this.onFoot && typeof this._enterFoot === 'function') this._enterFoot();
       if (typeof this._spawnEnemies === 'function') this._spawnEnemies(Math.max(5, def.target || 5));
@@ -5180,6 +5233,9 @@ _updateEnemies(dt = 0) {
     }
     if (def.type === 'photo') {
       return `PHOTOS ${cur}/${tgt}${timerPart}`;
+    }
+    if (def.type === 'stealth') {
+      return `STEALTH ${cur}/${tgt}${timerPart}`;
     }
     if (def.type === 'cruise') {
       return `JOB: ${dailyTag}${def.name.toUpperCase()} (${cur}/${tgt}m)${timerPart}`;

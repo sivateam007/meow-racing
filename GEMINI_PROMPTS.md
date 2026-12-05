@@ -2810,3 +2810,23 @@ retrigger while jailed.
 choosing JAIL showed `RELEASED IN 5s`, still jailed at 2 s (`RELEASED IN 4s`), released after
 5 s with the overlay hidden and the car at the hospital (distance 0); profile restored; zero
 console errors.
+
+---
+
+## Phase 23: stealth guard vision cones (direct-authored)
+
+**Change:**
+- `js/config.js`: `s_stealth_1` INFILTRATION (LV3, 4 guards, 150 s) and `s_stealth_2` QUIET NIGHT
+  (LV6, 6 guards, 180 s), type `stealth`.
+- `js/game.js`: `_startMission` stealth branch enters foot and spawns guards via `_spawnEnemies`,
+  then `_makeStealthGuard` marks each with a patrol angle and a translucent yellow cone mesh
+  (built once, child of the guard). `_updateEnemies` makes unalerted guards slowly patrol and
+  checks the player against their cone (16 m, dot > 0.45): 0.8 s of exposure sets `alerted`,
+  turns the cone red and toasts DETECTED; alerted guards chase normally. `_killEnemy` advances
+  stealth progress and completes the mission; `_missionText` shows `STEALTH x/N`.
+
+**Validation:** `node --check` config + game OK; fresh load `?v=stealth` zero console errors;
+`s_stealth_1` spawned 4 guards each with a cone, HUD `STEALTH 0/4 • 150s`; a guard facing the
+player alerted after 0.8 s with its cone turned red (0xef4444), while a guard facing away stayed
+unalerted (seeTimer 0); killing all 4 completed the mission (+$705) with the registry at 0 issues;
+profile restored; zero console errors.
