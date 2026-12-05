@@ -3411,6 +3411,10 @@ _shoot() {
   const inVehicle = !this.onFoot && this.car && !this.flightMode && !this.rideMode;
   if ((!this.onFoot && !inVehicle) || this.state !== 'play' || this.paused) return;
   if (this._reloadTimer > 0) return;
+  if (this.activeMission && this.activeMission.def && this.activeMission.def.type === 'photo') {
+    this._takePhoto();
+    return;
+  }
   if (typeof SURVIVAL !== 'undefined') {
     this.wanted = Math.min(SURVIVAL.wantedMax || 5, (this.wanted || 0) + 0.04);
   }
@@ -3519,6 +3523,39 @@ _shoot() {
   if (inRangeMission && !hitTarget && this.activeMission) this.activeMission.combo = 0;
   if (typeof this._updateHud === 'function') this._updateHud();
 }
+
+  _takePhoto() {
+    const m = this.activeMission;
+    if (!m || !Array.isArray(m.photoTargets)) return;
+    if ((this._fireCooldown || 0) > 0) return;
+    this._fireCooldown = 0.5;
+    if (this.audio && typeof this.audio.shutter === 'function') this.audio.shutter();
+    const p = this.onFoot && this.player ? this.player : this.car.getPosition();
+    const h = this.onFoot && this.player ? (this.player.heading || 0) : (this.car.heading || 0);
+    const fx = this.onFoot ? Math.sin(h) : -Math.sin(h);
+    const fz = this.onFoot ? Math.cos(h) : -Math.cos(h);
+    let best = null;
+    let bestDot = 0.7;
+    for (const t of m.photoTargets) {
+      if (!t || t.taken) continue;
+      const dx = t.x - p.x;
+      const dz = t.z - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 45 || d < 2) continue;
+      const dot = (dx / d) * fx + (dz / d) * fz;
+      if (dot > bestDot) { bestDot = dot; best = t; }
+    }
+    if (!best) {
+      if (typeof this._toast === 'function') this._toast('NO SUBJECT IN FRAME', 1200);
+      return;
+    }
+    best.taken = true;
+    if (best.mesh) best.mesh.visible = false;
+    m.progress = (m.progress || 0) + 1;
+    if (typeof this._toast === 'function') this._toast(`PHOTO ${m.progress}/${m.target}`, 1200);
+    if (m.progress >= m.target && typeof this._completeMission === 'function') this._completeMission();
+    else if (typeof this._updateHud === 'function') this._updateHud();
+  }
 
   _spawnWave(count = 4) {
     this.enemies = [];
@@ -3752,6 +3789,24 @@ _updateEnemies(dt = 0) {
     return !prev || done.includes(prev.mission);
   }
 
+  _createPhotoTarget(x, z) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.5, 0.7, 1.6, 8),
+      new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.7 })
+    );
+    body.position.y = 0.9;
+    g.add(body);
+    const head = new THREE.Mesh(
+      new THREE.SphereGeometry(0.38, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.6 })
+    );
+    head.position.y = 2.0;
+    g.add(head);
+    return g;
+  }
+
   _startMission(id) {
     this._clearMissionMarker();
     const missions = typeof MISSION_LIST !== 'undefined' ? MISSION_LIST : [];
@@ -3775,6 +3830,28 @@ _updateEnemies(dt = 0) {
       }
     }
     const pPos = this.car && typeof this.car.getPosition === 'function' ? this.car.getPosition() : { x: 0, z: 0 };
+
+    if (def.type === 'photo') {
+      const n = Math.max(2, def.target || 3);
+      const targets = [];
+      const group = new THREE.Group();
+      for (let i = 0; i < n; i++) {
+        const pt = this._pickMissionStreetPoint(pPos, 40 + i * 25);
+        const fig = this._createPhotoTarget(pt.x, pt.z);
+        group.add(fig);
+        targets.push({ x: pt.x, z: pt.z, mesh: fig, taken: false });
+      }
+      const worldScene = (this.world && this.world.scene) ? this.world.scene : this.scene;
+      if (worldScene) worldScene.add(group);
+      this._missionScene = group;
+      this.activeMission = {
+        id: def.id, def, isReplay, progress: 0, target: n,
+        timeLeft: def.timeLimit || null, photoTargets: targets, photo: true
+      };
+      if (typeof this._toast === 'function') this._toast('PHOTO SHOOT - PRESS FIRE TO SNAP', 2200);
+      this._updateHud();
+      return;
+    }
 
     if (def.type === 'combat') {
       if (!this.onFoot && typeof this._enterFoot === 'function') this._enterFoot();
@@ -5061,6 +5138,9 @@ _updateEnemies(dt = 0) {
     if (def.type === 'pizza') {
       const pp = this.car && typeof this.car.getPosition === 'function' ? this.car.getPosition() : null;
       return `PIZZA: ${this._pizzaText(pp) || 'GET READY'}`;
+    }
+    if (def.type === 'photo') {
+      return `PHOTOS ${cur}/${tgt}${timerPart}`;
     }
     if (def.type === 'cruise') {
       return `JOB: ${dailyTag}${def.name.toUpperCase()} (${cur}/${tgt}m)${timerPart}`;

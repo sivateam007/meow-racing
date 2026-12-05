@@ -155,6 +155,11 @@ export class AudioManager {
     this._burst(0.16, 1400, 'highpass', 0.22);
   }
 
+  shutter() {
+    this._burst(0.06, 3200, 'highpass', 0.09);
+    this._burst(0.1, 1800, 'bandpass', 0.06);
+  }
+
   // Short procedural radio station jingle (no external audio assets).
   radioJingle(baseFreq = 330) {
     if (!this.ctx || !this.enabled) return;

@@ -527,6 +527,9 @@ export const MISSION_LIST = [
   { id: 's_g2_prisoner', name: 'FIND THE PRISONER ON THE BOAT', type: 'cat_rescue', minLevel: 4, reward: 700, xp: 320, target: 1, timeLimit: 110, act: 5, description: 'Reach the offshore boat and rescue the prisoner.' },
   { id: 's_g2_harbor_smuggle', name: 'HARBOR SMUGGLE', type: 'delivery', minLevel: 4, reward: 650, xp: 300, timeLimit: 90, act: 4, description: 'Move contraband along the coast and harbor docks before time runs out.' },
   { id: 's_g2_blow_docks', name: 'BLOW THE DOCKS', type: 'shoot_vehicle', minLevel: 5, reward: 950, xp: 420, target: 1, timeLimit: 90, act: 5, description: 'Blast the marked dockside target before rivals regroup.' },
+  // Paparazzi / press pack (photo targets, jar-style SNAP HAPPY / THE PRESS)
+  { id: 's_photo_1', name: 'SNAP HAPPY', type: 'photo', minLevel: 2, reward: 350, xp: 160, target: 3, timeLimit: 120, description: 'Photograph 3 celebrities around the city.' },
+  { id: 's_photo_2', name: 'THE PRESS', type: 'photo', minLevel: 5, reward: 700, xp: 320, target: 4, timeLimit: 140, description: 'Get the money shot: photograph 4 VIPs.' },
   // Gangstar 2: Kings of L.A. story-flavoured pack (jar-derived titles/beats; reuse safe types)
   { id: 's_story_g2_phone', name: 'FIND A PHONE BOOTH', type: 'delivery', act: 1, minLevel: 1, reward: 250, xp: 120, target: 1, timeLimit: 90, description: 'Find a phone booth and call L.C. to start the Meow City story.' },
   { id: 's_story_g2_beach', name: 'GET LITTLE T. AT THE BEACH', type: 'cat_rescue', act: 1, minLevel: 1, reward: 400, xp: 180, target: 1, timeLimit: 120, description: 'Little T. is blocked at the beach by Los Locos Muertos. Bring him back.' },

@@ -2744,3 +2744,22 @@ bought 2 candy (coins 1000 → 800, avg $100), sold at $100 (coins → 1000, sto
 and 1 promo (coins → 300); movie income paid +$50 after 30 s and reset its timer; selling a bus
 paid +$720 and switched to sedan with the bus removed from the garage; profile restored; zero
 console errors.
+
+---
+
+## Phase 19: photo / paparazzi missions (direct-authored)
+
+**Change:**
+- `js/config.js`: two photo missions - `s_photo_1` SNAP HAPPY (LV2, 3 targets, 120 s) and
+  `s_photo_2` THE PRESS (LV5, 4 targets, 140 s).
+- `js/audio.js`: `shutter()` camera sound.
+- `js/game.js`: new `photo` mission type - `_startMission` spawns N celebrity figures (cylinder
+  body + sphere head) on street points inside `_missionScene`; `_createPhotoTarget` builds them
+  once at start (no per-frame geometry); FIRE during a photo mission calls `_takePhoto()`
+  (no ammo, no wanted increase): a subject within 45 m and inside the facing cone is marked and
+  hidden, progress updates, and the mission completes when all are shot; HUD text `PHOTOS x/N`.
+
+**Validation:** `node --check` config/game/audio OK; fresh load `?v=photo` zero console errors;
+mission registry 0 issues; `s_photo_1` started with 3 targets and HUD `PHOTOS 0/3 • 120s`;
+photographing all 3 completed it (+$350, scene cleared); a shot facing away made no progress;
+zero console errors.
