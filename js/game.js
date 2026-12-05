@@ -43,6 +43,7 @@ export class Game {
     this.weapon = 'fists';
     this.ammo = { fists: Infinity, pistol: 12, smg: 45, rifle: 8 };
     this._fireCooldown = 0;
+    this._recoil = 0;
     this.enemies = [];
     this._enemyRespawnTimer = 0;
     this.combatKills = 0;
