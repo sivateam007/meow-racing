@@ -4913,8 +4913,8 @@ _updateEnemies(dt = 0) {
 
     const petBtn2 = document.getElementById('touch-gun');
     if (petBtn2) {
-      // Step 93: gun button (replaces pet); on foot + armed only
-      petBtn2.classList.toggle('hidden', !(this.onFoot && this.weapon && this.weapon !== 'fists'));
+      // gun button (replaces pet); on foot always
+      petBtn2.classList.toggle('hidden', !this.onFoot);
     }
     if (typeof this._updateVehicleButtons === 'function') this._updateVehicleButtons();
     const nitroEl = document.getElementById('hud-nitro');
