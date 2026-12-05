@@ -44,6 +44,7 @@ export class Game {
     this.ammo = { fists: Infinity, pistol: 12, smg: 45, rifle: 8 };
     this._fireCooldown = 0;
     this._recoil = 0;
+    this._aimPitch = 0;
     this._lastKillMeta = {};
     this.enemies = [];
     this._enemyRespawnTimer = 0;
