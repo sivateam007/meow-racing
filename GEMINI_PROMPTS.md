@@ -2452,3 +2452,24 @@ subway U, harbor H, lighthouse L).
 data present (gun 1, fuel 4, bus 7, pizza 7, hospital 1, metro 5, extra POIs 13); full-map
 screenshot shows all pin types including beach/harbor markers at the bottom edge; zero console
 errors after opening the map.
+
+---
+
+## Gemini code generation — Phase 9: full-map POI filter (ALL / SERVICES / TRAVEL / PLACES)
+
+**Prompt sent:** asked Gemini for 2 patches adding a filter row to the full-map overlay and gating
+the Phase-8 POI pins by category, with exact snippets of the services row, service binding loop and
+POI draw block. User asked for auto-processing without further confirmation.
+
+**Gemini output (valid; applied verbatim):**
+- PATCH 1 — `js/game.js`: added `data-mapfilter` buttons ALL FILTERS / SERVICES / TRAVEL / PLACES
+  to the overlay, with outline sync from `this._mapFilter` and click → set filter, sync outlines,
+  `this._openFullMap()` redraw (overlay stays open).
+- PATCH 2 — `js/game.js`: added `showServices`/`showTravel`/`showPlaces` booleans (`all` shows all)
+  and gated the existing drawPin calls; SERVICES = gun/fuel/pizza/hospital, TRAVEL = bus/metro,
+  PLACES = extraPois (park/civic/construction/night market/beach/parking/subway/harbor/lighthouse).
+
+**Validation:** `node --check js/game.js` OK; fresh load `?v=g2phase9` zero console errors; all 4
+filter buttons present with active yellow outline; canvas colored-pin pixels changed
+ALL 18787 → SERVICES 14197 → TRAVEL 13506 → PLACES 13377, confirming categories actually toggle;
+map stays open and redraws; zero console errors after all clicks.

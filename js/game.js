@@ -5203,6 +5203,12 @@ _updateEnemies(dt = 0) {
         '<button class="secondary-button" type="button" data-service="missions">JOBS</button>' +
         '<button class="secondary-button" type="button" data-service="bribe">BRIBE</button>' +
         '</div>' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:6px 0">' +
+        '<button class="secondary-button" type="button" data-mapfilter="all">ALL FILTERS</button>' +
+        '<button class="secondary-button" type="button" data-mapfilter="services">SERVICES</button>' +
+        '<button class="secondary-button" type="button" data-mapfilter="travel">TRAVEL</button>' +
+        '<button class="secondary-button" type="button" data-mapfilter="places">PLACES</button>' +
+        '</div>' +
         '<div class="overlay-actions"><button class="secondary-button" id="fullmap-close" type="button">CLOSE</button></div></div>';
       document.body.appendChild(ov);
       const close = ov.querySelector('#fullmap-close'); if (close) close.addEventListener('click', () => ov.classList.add('hidden'));
@@ -5221,6 +5227,21 @@ _updateEnemies(dt = 0) {
           const target = targetId ? document.getElementById(targetId) : null;
           if (target) target.click();
           ov.classList.add('hidden');
+        });
+      }
+      const filterBtns = ov.querySelectorAll('[data-mapfilter]');
+      const syncFilterOutlines = () => {
+        const active = this._mapFilter || 'all';
+        for (const fBtn of filterBtns) {
+          fBtn.style.outline = fBtn.getAttribute('data-mapfilter') === active ? '2px solid #facc15' : '';
+        }
+      };
+      syncFilterOutlines();
+      for (const fBtn of filterBtns) {
+        fBtn.addEventListener('click', () => {
+          this._mapFilter = fBtn.getAttribute('data-mapfilter') || 'all';
+          syncFilterOutlines();
+          this._openFullMap();
         });
       }
     }
@@ -5256,6 +5277,10 @@ _updateEnemies(dt = 0) {
         fc.fillText(item.text, cx, cz);
       }
       const w = this.world;
+      const filter = this._mapFilter || 'all';
+      const showServices = filter === 'all' || filter === 'services';
+      const showTravel = filter === 'all' || filter === 'travel';
+      const showPlaces = filter === 'all' || filter === 'places';
       if (w) {
         const drawPin = (wx, wz, label, color) => {
           if (typeof wx !== 'number' || typeof wz !== 'number') return;
@@ -5271,33 +5296,33 @@ _updateEnemies(dt = 0) {
           fc.fillStyle = '#0f172a';
           fc.fillText(String(label || ''), cx, cz);
         };
-        if (w.gunStorePos) drawPin(w.gunStorePos.x, w.gunStorePos.z, 'G', '#f472b6');
-        if (Array.isArray(w.fuelStations)) {
+        if (showServices && w.gunStorePos) drawPin(w.gunStorePos.x, w.gunStorePos.z, 'G', '#f472b6');
+        if (showServices && Array.isArray(w.fuelStations)) {
           for (let i = 0; i < w.fuelStations.length && i < 8; i++) {
             const st = w.fuelStations[i];
             if (st) drawPin(st.x, st.z, 'F', '#facc15');
           }
         }
-        if (Array.isArray(w.busStops)) {
+        if (showTravel && Array.isArray(w.busStops)) {
           for (let i = 0; i < w.busStops.length && i < 14; i++) {
             const bs = w.busStops[i];
             if (bs) drawPin(bs.x, bs.z, 'B', '#38bdf8');
           }
         }
-        if (Array.isArray(w.pizzaShops)) {
+        if (showServices && Array.isArray(w.pizzaShops)) {
           for (let i = 0; i < w.pizzaShops.length && i < 8; i++) {
             const pzShop = w.pizzaShops[i];
             if (pzShop) drawPin(pzShop.x, pzShop.z, 'P', '#fb923c');
           }
         }
-        if (w.hospitalPos) drawPin(w.hospitalPos.x, w.hospitalPos.z, 'H', '#f87171');
-        if (Array.isArray(w.metroStations)) {
+        if (showServices && w.hospitalPos) drawPin(w.hospitalPos.x, w.hospitalPos.z, 'H', '#f87171');
+        if (showTravel && Array.isArray(w.metroStations)) {
           for (let i = 0; i < w.metroStations.length && i < 6; i++) {
             const ms = w.metroStations[i];
             if (ms) drawPin(ms.x, ms.z, 'M', '#a78bfa');
           }
         }
-        if (Array.isArray(w.extraPois)) {
+        if (showPlaces && Array.isArray(w.extraPois)) {
           for (const ep of w.extraPois) {
             if (ep) drawPin(ep.x, ep.z, ep.letter, ep.color || '#e2e8f0');
           }
