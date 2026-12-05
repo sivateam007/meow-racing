@@ -447,6 +447,7 @@ const palettes = [
     this._buildVerticalCity();
     this._buildMonorail();
     this._buildDistricts();
+    this._buildCoastalBeach();   // outside-city beach + ocean (Gangstar-style coast)
     this._buildCityLife();
     this._buildPropertyMarkers();
     this._buildSafehouse();
@@ -3070,6 +3071,38 @@ _addHelipads() {
     // station platform at the middle of the track
     const plat = new THREE.Mesh(new THREE.BoxGeometry(W + 3, 0.3, 12), platMat); plat.position.set(S + W * 0.5 + 1.5, DEPTH + 0.05, z0 + RL + TL * 0.5); g.add(plat);
     this.scene.add(g);
+  }
+
+  // Outside-city coastal beach + ocean (Gangstar-style South Bay). No water collider.
+  _buildCoastalBeach() {
+    if (!this.scene || typeof THREE === 'undefined') return;
+    const halfSpan = WORLD_CFG.halfSpan || 587;
+    const roadW = WORLD_CFG.roadWidth || 14;
+    const X = 0, Z = halfSpan + 150;          // north of city, across the ring road
+    const sandMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.92 });
+    const oceanMat = new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.25, metalness: 0.3, transparent: true, opacity: 0.9 });
+    const boardwalkMat = new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.85 });
+    const umbrellaMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.8 });
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 });
+
+    const g = new THREE.Group(); g.position.set(X, 0, Z);
+    // sand shore (wide)
+    const sand = new THREE.Mesh(new THREE.BoxGeometry(320, 0.2, 90), sandMat); sand.position.set(0, 0.05, 0); sand.receiveShadow = true; g.add(sand);
+    // ocean (north, lower, no collider)
+    const ocean = new THREE.Mesh(new THREE.BoxGeometry(400, 0.1, 260), oceanMat); ocean.position.set(0, -0.05, 140); g.add(ocean);
+    // boardwalk between sand + city edge
+    const walk = new THREE.Mesh(new THREE.BoxGeometry(320, 0.15, 3), boardwalkMat); walk.position.set(0, 0.12, -46); g.add(walk);
+    // umbrellas
+    for (let i = -3; i <= 3; i++) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.4, 6), poleMat); pole.position.set(i * 30, 1.2, -10); g.add(pole);
+      const top = new THREE.Mesh(new THREE.ConeGeometry(1.9, 0.9, 8), umbrellaMat); top.position.set(i * 30, 2.5, -10); g.add(top);
+    }
+    // sand berms at edges
+    this.scene.add(g);
+    // access road connector to ring road
+    const conn = new THREE.Mesh(new THREE.BoxGeometry(12, 0.12, halfSpan + 60 - halfSpan + 150 + 40), new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.92 }));
+    conn.position.set(X, 0.05, halfSpan + 40); this.scene.add(conn);
+    if (this.extraPois) this.extraPois.push({ x: X, z: Z, letter: 'B', color: '#fbbf24' });
   }
 
   _addPoi(x, z, letter, color) { if (!this.extraPois) this.extraPois = []; this.extraPois.push({ x, z, letter, color }); }
