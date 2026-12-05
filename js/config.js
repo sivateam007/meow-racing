@@ -496,6 +496,12 @@ export const MISSION_LIST = [
   { id: 's92_gun_run', name: 'Gun Run II', type: 'combat', minLevel: 5, reward: 750, xp: 350, target: 12, description: 'Take down 12 across the city on foot.' },
   { id: 's92_vigilante_ii', name: 'Vigilante II', type: 'vigilante', minLevel: 6, reward: 800, xp: 380, target: 10, description: 'Clear 10 hostile targets on foot, keep the city safe.' },
   { id: 's92_city_sweep', name: 'City Sweep', type: 'combat', minLevel: 8, reward: 1100, xp: 520, target: 15, description: 'Sweep 15 hostiles in high-heat zones.' },
+  // Step 95: GTA-style shooting pack (person + vehicle + more)
+  { id: 's95_shoot_vehicle', name: 'Vehicle Revenge', type: 'shoot_vehicle', minLevel: 3, reward: 500, xp: 240, timeLimit: 90, description: 'Shoot the marked vehicle to destroy it.' },
+  { id: 's95_drive_by', name: 'Drive-By Shootout', type: 'combat', minLevel: 4, reward: 550, xp: 260, target: 8, description: 'On foot, clear 8 hostiles in a drive-by zone.' },
+  { id: 's95_rampage', name: 'Rampage', type: 'combat', minLevel: 5, reward: 700, xp: 340, target: 12, description: 'Rampage - take down 12 hostiles.' },
+  { id: 's95_assassinate', name: 'Assassinate', type: 'combat', minLevel: 4, reward: 600, xp: 300, target: 1, description: 'Eliminate the marked hostile target.' },
+  { id: 's95_shootout', name: 'Shootout', type: 'vigilante', minLevel: 6, reward: 800, xp: 380, target: 10, description: 'Hold your ground - clear 10 attackers.' },
 ];
 
 export const SAFEHOUSE = {

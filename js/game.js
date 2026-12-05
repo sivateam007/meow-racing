@@ -1398,6 +1398,7 @@ export class Game {
     if (this.world.trafficPool) {
       for (let i = 0; i < this.world.trafficPool.length; i++) {
         const agent = this.world.trafficPool[i];
+        if (agent._destroyed) continue;   // Step 95: destroyed vehicle stays removed
         const tPos = agent.group.position;
         const dx = pos.x - tPos.x;
         const dz = pos.z - tPos.z;
@@ -3273,6 +3274,22 @@ _shoot() {
       }
     }
   }
+  // Step 95: shoot-to-destroy a vehicle (shoot_vehicle mission); marked target only
+  const shootVehicles = Boolean(this.activeMission && this.activeMission.def && this.activeMission.def.type === 'shoot_vehicle');
+  if (shootVehicles && wKey !== 'fists' && this.world && Array.isArray(this.world.trafficPool)) {
+    const vehicleTarget = this.activeMission.vehicleTarget || null;
+    for (const agent of this.world.trafficPool) {
+      if (!agent || !agent.group || agent._destroyed) continue;
+      if (vehicleTarget && agent !== vehicleTarget) continue;
+      const dx = agent.group.position.x - this.player.x;
+      const dz = agent.group.position.z - this.player.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist <= range && dist > 0.001) {
+        const dot = (dx / dist) * fx + (dz / dist) * fz;
+        if (dot > 0.65) { this._destroyVehicle(agent); break; }
+      }
+    }
+  }
   let hitTarget = false;
   if (inRangeMission && Array.isArray(this._miniTargets)) {
     for (const t of this._miniTargets) {
@@ -3367,6 +3384,13 @@ _damageEnemy(index, dmg = 10) {
     this._killEnemy(index);
   }
 }
+
+  // Step 95: destroy a traffic vehicle (shooting missions); stays removed.
+  _destroyVehicle(agent) {
+    if (!agent || agent._destroyed) return;
+    agent._destroyed = true;
+    if (agent.group) agent.group.visible = false;
+  }
 
 _killEnemy(index) {
   const en = Array.isArray(this.enemies) ? this.enemies[index] : null;
@@ -3727,6 +3751,16 @@ _updateEnemies(dt = 0) {
         checkpointTarget: pt, marker, heist: true
       };
       if (typeof this._toast === 'function') this._toast('HEIST: COLLECT THE PACKAGE', 1900);
+      this._updateHud();
+      return;
+    }
+    if (def.type === 'shoot_vehicle') {
+      const pool = (this.world && Array.isArray(this.world.trafficPool)) ? this.world.trafficPool.filter((a) => a && a.group) : [];
+      const vehicleTarget = pool[Math.floor(Math.random() * pool.length)] || null;
+      let marker = null;
+      if (vehicleTarget) { const tp = vehicleTarget.group.position; marker = this._createMissionRing(tp.x, tp.z, 0xef4444); }
+      this.activeMission = { id: def.id, def, isReplay, progress: 0, target: 1, vehicleTarget, marker, timeLeft: def.timeLimit || null };
+      if (typeof this._toast === 'function') this._toast('SHOOT THE MARKED VEHICLE', 2000);
       this._updateHud();
       return;
     }
@@ -4177,6 +4211,11 @@ _updateEnemies(dt = 0) {
         this.activeMission = null;
         this._clearMissionMarker();
       }
+    } else if (def.type === 'shoot_vehicle') {
+      if (mState.marker) mState.marker.rotation.y += safeDt * 2.4;
+      // complete when the marked target vehicle is destroyed
+      if (mState.vehicleTarget && mState.vehicleTarget._destroyed) mState.progress = mState.target;
+      else if (!mState.vehicleTarget) mState.progress = mState.target;   // no target -> don't softlock
     } else if (def.type === 'heist') {
       if (mState.marker) mState.marker.rotation.y += safeDt * 2.5;
       const target = mState.checkpointTarget;

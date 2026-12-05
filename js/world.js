@@ -4635,6 +4635,7 @@ _respawnPedestrian(ped, playerPos, initial = false) {
   _updateTraffic(dt, playerPos) {
     const ramps = (this.elevatedSurfaces || []).filter((s) => s.y0 !== s.y1);
     for (const agent of this.trafficPool) {
+      if (agent._destroyed) continue;   // Step 95
       const pos = agent.group.position;
       let onRamp = false;
       for (const s of ramps) {

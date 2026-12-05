@@ -2187,6 +2187,38 @@ round-trip **started + completed**; replay scaling + rank via `_completeMission`
 
 ---
 
+## Step 95 — GTA-style shooting missions (person + vehicle + pack; direct-authored, no Gemini)
+
+**Conservative defaults chosen** (user said proceed; my Part-2 plan): person = marked
+hostile + kill (reuse `_killEnemy`, already) AND existing `combat`/`vigilante`;
+**vehicle = NEW `_destroyVehicle` shoot-to-destroy**, `bounty` ram unchanged;
+**separate** person + vehicle missions. Honest finding preserved.
+
+**Shooting core:**
+- `_destroyVehicle(agent)`: `_destroyed=true`, `group.visible=false`, stays removed.
+- `_shoot`: added **traffic** check **gated `def.type==='shoot_vehicle'`** +
+  `wKey!=='fists'`, range + aimed cone, **marked `vehicleTarget`**, `_destroyVehicle`;
+  enemy `_killEnemy` unchanged; ammo unaffected for enemies. 
+- `_resolveCollisions` (game) + world `_updateTraffic`: **`if (agent._destroyed) continue`**
+  (no collide/re-show/respawn).
+
+**`shoot_vehicle` mission type** (`_startMission`): picks `trafficPool` target
+(`_createMissionRing`, tracks it), `target:1`, `timeLimit`; `_updateMissions` branch
+`progress=target` when `vehicleTarget._destroyed` (+ no-target no-softlock).
+
+**GTA shooting pack (+5 missions; total 70→75; registry still 0):**
+`s95_shoot_vehicle` Vehicle Revenge (shoot_vehicle LV3 t90 500/240), `s95_drive_by`
+(combat LV4 t8 550/260), `s95_rampage` (combat LV5 t12 700/340), `s95_assassinate`
+(combat LV4 t1 600/300), `s95_shootout` (vigilante LV6 t10 800/380).
+
+**Validation:** node --check; zero errors; `_shoot` destroys marked vehicle
+(ammo→98, hidden, not re-collided); `shoot_vehicle` completes; `_missionText` safe
+(no `toUpperCase` on missing name; `def.name`); **person shooting intact**; Steps
+75/76/78/80/83/91/93/94/99... intact. (A prior `_missionText` error was a stale
+console + broken manual test, re-confirmed clean on fresh reload.)
+
+---
+
 ## Final validation checklist (run after every step)
 
 ```powershell
