@@ -563,26 +563,38 @@ export const ENEMIES = {
 // { id: 'w3_city_war', name: 'City War', type: 'combat', target: 20, minLevel: 8, reward: 1600, xp: 700, description: 'Defeat 20 hostile targets in high-heat zones.' }
 
 
+// "Meow City" — Gangstar-2-style story (adapted; not a copyrighted port). 
 export const STORY = {
   title: 'MEOW CITY',
   protagonist: 'you, a stranger just off the bus',
+  companion: 'COUSIN TIA',
+  boss: 'T-DILLER',
+  gang: 'LOS MATADORES',
+  rivalGangs: ['LOS LOCOS MUERTOS', 'THE SNAKE PIT'],
+  antagonist: 'JOHNNY THE BOSS',
   theme: 'a city that welcomes anyone willing to work - until it makes you choose',
-  intro: 'MEERA finds you on a bench in Central Park. The city never sleeps, and everyone here is trying to eat. Start small. Earn it.',
-  outro: 'With your name known and the streets cleared, MEERA has one last job - THE BIG SCORE. Meow City is yours now.'
+  intro: 'After escaping with your cousin across the border, you and COUSIN TIA arrive in Meow City chasing the dream. Find T-DILLER. Earn your stripes.',
+  outro: 'With every rival boss eliminated, T-DILLER\'s name clear, and your cousin avenged, Meow City is yours. Enjoy, king of the city.'
 };
 
-// GTA-style 5-act story campaign (reuses existing missions + story NPCs; no new engine)
+// Gangstar-style 8-act story campaign (reuses existing missions + my shooting/racing/beach; no new engine)
 export const ACTS = [
   { id: 1, name: 'WELCOME TO MEOW CITY', mission: 'm1_first_cruise', reward: 0,
-    beat: 'MEERA gives you the keys. Learn the roads.' },
+    beat: 'Escape with COUSIN TIA; find T-DILLER. Learn the roads.' },
   { id: 2, name: 'EARN YOUR STRIPES', mission: 'm3_parcel_drop', reward: 100,
-    beat: 'First paid job - a parcel across town. ARJUN wants a quick driver.' },
-  { id: 3, name: 'STREET JUSTICE', mission: 'w1_street_clear', reward: 200,
-    beat: 'City streets get dangerous. Clear the hostiles; PRIYA warns you.' },
-  { id: 4, name: 'FULL THROTTLE', mission: 'r1_street_duel', reward: 300,
-    beat: 'RIVALS. Race a duel to prove you belong.' },
-  { id: 5, name: 'THE BIG SCORE', mission: 'h1_first_score', reward: 500,
-    beat: 'Pull the first heist, lose the heat, cash out. INSPECTOR RAO is watching.' }
+    beat: 'T-DILLER recruits you into LOS MATADORES. First parcel across town.' },
+  { id: 3, name: 'RIVAL GANGS', mission: 'w1_street_clear', reward: 200,
+    beat: 'LOS LOCOS MUERTOS push in; a stray at the BEACH. Clear the hostiles; reclaim turf.' },
+  { id: 4, name: 'BIG JOB', mission: 'h1_first_score', reward: 300,
+    beat: 'A heist; hijack a getaway; lose the heat. The city pays.' },
+  { id: 5, name: 'BETRAYAL', mission: 's95_shoot_vehicle', reward: 400,
+    beat: 'A rat in your gang; T-DILLER down. "Exterminate the rat."' },
+  { id: 6, name: 'COUSIN KILLED', mission: 's77_cat_rescue', reward: 500,
+    beat: 'COUSIN TIA is hit; the order came from downtown. Find your cousin.' },
+  { id: 7, name: 'REVENGE', mission: 's77_vigilante', reward: 600,
+    beat: 'JOHNNY THE BOSS ordered it + wants you gone. Clear the streets.' },
+  { id: 8, name: 'THE FINAL SHOWDOWN', mission: 'r5_final_lap', reward: 1000,
+    beat: 'Storm the boss tower; kill JOHNNY THE BOSS. "This is for my cousin. Hasta la vista." King of Meow City.' }
 ];
 
 export const TERRITORIES = [
