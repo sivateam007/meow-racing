@@ -694,6 +694,9 @@ export class Game {
     });
 
     const gunBtn = document.getElementById('touch-weapon');
+    // Part C+: full-map button
+    const fullmapBtn = document.getElementById('touch-fullmap');
+    if (fullmapBtn) fullmapBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (typeof this._openFullMap === 'function') this._openFullMap(); });
     if (gunBtn) {
       gunBtn.addEventListener('click', (e) => {
         e.preventDefault();
@@ -5098,6 +5101,27 @@ _updateEnemies(dt = 0) {
       missionEl.classList.toggle('hidden', !text);
     }
     this._refreshGarageUI();
+  }
+
+  // Part C+: full-map view (scaled copy of the minimap render; no refactor)
+  _openFullMap() {
+    let ov = document.getElementById('fullmap-overlay');
+    if (!ov) {
+      ov = document.createElement('div'); ov.id = 'fullmap-overlay'; ov.className = 'overlay';
+      ov.innerHTML = '<div class="overlay-card" style="max-width:min(92vw,640px)"><h2 class="pause-title">CITY MAP</h2>' +
+        '<canvas id="fullmap" width="560" height="560" style="width:100%;height:auto;border-radius:8px"></canvas>' +
+        '<div class="overlay-actions"><button class="secondary-button" id="fullmap-close" type="button">CLOSE</button></div></div>';
+      document.body.appendChild(ov);
+      const close = ov.querySelector('#fullmap-close'); if (close) close.addEventListener('click', () => ov.classList.add('hidden'));
+    }
+    ov.classList.remove('hidden');
+    if (typeof this._updateMinimap === 'function') this._updateMinimap();
+    const fm = document.getElementById('fullmap');
+    if (fm && this.minimapCanvas) {
+      const fc = fm.getContext('2d');
+      fc.clearRect(0, 0, fm.width, fm.height);
+      fc.drawImage(this.minimapCanvas, 0, 0, fm.width, fm.height);
+    }
   }
 
 _updateMinimap() {
