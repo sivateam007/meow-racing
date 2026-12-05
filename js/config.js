@@ -502,6 +502,15 @@ export const MISSION_LIST = [
   { id: 's95_rampage', name: 'Rampage', type: 'combat', minLevel: 5, reward: 700, xp: 340, target: 12, description: 'Rampage - take down 12 hostiles.' },
   { id: 's95_assassinate', name: 'Assassinate', type: 'combat', minLevel: 4, reward: 600, xp: 300, target: 1, description: 'Eliminate the marked hostile target.' },
   { id: 's95_shootout', name: 'Shootout', type: 'vigilante', minLevel: 6, reward: 800, xp: 380, target: 10, description: 'Hold your ground - clear 10 attackers.' },
+  // Story missions (Gangstar-style acts; `story`+`act`; act-gated by _isStoryUnlocked; reuse safe types)
+  { id: 's_story_1', name: 'Welcome to Meow City', type: 'cruise', story: true, act: 1, minLevel: 1, reward: 100, xp: 60, target: 150, description: 'Escape with your cousin; find T-DILLER. First cruise.' },
+  { id: 's_story_2', name: 'Earn Your Stripes', type: 'delivery', story: true, act: 2, minLevel: 1, reward: 150, xp: 80, target: 1, description: 'LOS MATADORES recruit you. First parcel across town.' },
+  { id: 's_story_3', name: 'Rival Gangs', type: 'combat', story: true, act: 3, minLevel: 2, reward: 200, xp: 110, target: 5, description: 'LOS LOCOS MUERTOS push in. Clear hostiles; reclaim turf.' },
+  { id: 's_story_4', name: 'Big Job', type: 'heist', story: true, act: 4, minLevel: 3, reward: 300, xp: 160, target: 1, description: 'Pull a heist; hijack a getaway; lose the heat.' },
+  { id: 's_story_5', name: 'Betrayal', type: 'shoot_vehicle', story: true, act: 5, minLevel: 4, reward: 400, xp: 200, target: 1, description: 'A rat in your gang; T-DILLER down. Exterminate the rat.' },
+  { id: 's_story_6', name: 'Cousin Killed', type: 'cat_rescue', story: true, act: 6, minLevel: 5, reward: 500, xp: 240, target: 1, description: 'COUSIN TIA is hit. The order came from downtown.' },
+  { id: 's_story_7', name: 'Revenge', type: 'vigilante', story: true, act: 7, minLevel: 6, reward: 600, xp: 300, target: 8, description: 'JOHNNY THE BOSS ordered it + wants you gone. Clear the streets.' },
+  { id: 's_story_8', name: 'The Final Showdown', type: 'combat', story: true, act: 8, minLevel: 8, reward: 1000, xp: 500, target: 10, description: 'Storm the boss tower; kill JOHNNY THE BOSS. King of Meow City.' },
 ];
 
 export const SAFEHOUSE = {
@@ -579,21 +588,21 @@ export const STORY = {
 
 // Gangstar-style 8-act story campaign (reuses existing missions + my shooting/racing/beach; no new engine)
 export const ACTS = [
-  { id: 1, name: 'WELCOME TO MEOW CITY', mission: 'm1_first_cruise', reward: 0,
+  { id: 1, name: 'WELCOME TO MEOW CITY', mission: 's_story_1', reward: 0,
     beat: 'Escape with COUSIN TIA; find T-DILLER. Learn the roads.' },
-  { id: 2, name: 'EARN YOUR STRIPES', mission: 'm3_parcel_drop', reward: 100,
+  { id: 2, name: 'EARN YOUR STRIPES', mission: 's_story_2', reward: 100,
     beat: 'T-DILLER recruits you into LOS MATADORES. First parcel across town.' },
-  { id: 3, name: 'RIVAL GANGS', mission: 'w1_street_clear', reward: 200,
+  { id: 3, name: 'RIVAL GANGS', mission: 's_story_3', reward: 200,
     beat: 'LOS LOCOS MUERTOS push in; a stray at the BEACH. Clear the hostiles; reclaim turf.' },
-  { id: 4, name: 'BIG JOB', mission: 'h1_first_score', reward: 300,
+  { id: 4, name: 'BIG JOB', mission: 's_story_4', reward: 300,
     beat: 'A heist; hijack a getaway; lose the heat. The city pays.' },
-  { id: 5, name: 'BETRAYAL', mission: 's95_shoot_vehicle', reward: 400,
+  { id: 5, name: 'BETRAYAL', mission: 's_story_5', reward: 400,
     beat: 'A rat in your gang; T-DILLER down. "Exterminate the rat."' },
-  { id: 6, name: 'COUSIN KILLED', mission: 's77_cat_rescue', reward: 500,
+  { id: 6, name: 'COUSIN KILLED', mission: 's_story_6', reward: 500,
     beat: 'COUSIN TIA is hit; the order came from downtown. Find your cousin.' },
-  { id: 7, name: 'REVENGE', mission: 's77_vigilante', reward: 600,
+  { id: 7, name: 'REVENGE', mission: 's_story_7', reward: 600,
     beat: 'JOHNNY THE BOSS ordered it + wants you gone. Clear the streets.' },
-  { id: 8, name: 'THE FINAL SHOWDOWN', mission: 'r5_final_lap', reward: 1000,
+  { id: 8, name: 'THE FINAL SHOWDOWN', mission: 's_story_8', reward: 1000,
     beat: 'Storm the boss tower; kill JOHNNY THE BOSS. "This is for my cousin. Hasta la vista." King of Meow City.' }
 ];
 
