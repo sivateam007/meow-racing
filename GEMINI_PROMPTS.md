@@ -2778,3 +2778,19 @@ bribe or jail clears the timer.
 timer started at `JAIL IN 8s`, showed `JAIL IN 6s` after 3 s, prompt still open; after 9 s it
 auto-jailed (overlay hidden, weapon fists, wanted 0). With $5000, clicking BRIBE at 3 stars
 deducted $1500, kept the SMG and no jail happened after the timer window; zero console errors.
+
+---
+
+## Phase 21: on-foot jump + low-obstacle hop (direct-authored)
+
+**Change:**
+- `index.html`: JUMP button (green, above AIM) on foot.
+- `js/game.js`: `_tryJump()` (0.45 s hop, 0.8 s cooldown); `_updateFoot` counts the jump and
+  cooldown down, skips colliders with `height <= 1.1` while airborne (you can hop low walls but
+  not tall buildings), and lifts the player mesh by a `sin` arc up to 0.9 m without changing the
+  physics ground height. Bound to the JUMP button, Space on foot, and shown/hidden with onFoot.
+
+**Validation:** `node --check js/game.js` OK; fresh load `?v=jump` zero console errors; against a
+0.8 m-high test collider the player stopped at z=0.31 walking but passed to z=1.86 while jumping
+(mesh hop 0.78 m); a 2.0 m collider still blocked at z=0.31 during the jump; JUMP visible on foot
+and hidden in a car; test colliders removed; zero console errors.

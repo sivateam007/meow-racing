@@ -807,6 +807,8 @@ export class Game {
     }
     const dodgeBtn = document.getElementById('touch-dodge');
     if (dodgeBtn) dodgeBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (typeof this._tryDodge === 'function') this._tryDodge(''); });
+    const jumpBtn = document.getElementById('touch-jump');
+    if (jumpBtn) jumpBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (typeof this._tryJump === 'function') this._tryJump(); });
 
     document.querySelectorAll('[data-weapon]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1070,6 +1072,9 @@ export class Game {
       }
       if (e.code === 'Digit3') {
         this._cycleRadio();
+      }
+      if (e.code === 'Space' && this.onFoot) {
+        this._tryJump();
       }
     });
   }
@@ -3287,6 +3292,14 @@ _enterFoot() {
     if (typeof this._updateHud === 'function') this._updateHud();
   }
 
+  _tryJump() {
+    if (!this.onFoot || this.state !== 'play' || this.paused) return false;
+    if ((this._jumpCooldown || 0) > 0) return false;
+    this._jumpTimer = 0.45;
+    this._jumpCooldown = 0.8;
+    return true;
+  }
+
   _tryDodge(dirKey) {
     if (!this.onFoot || this.state !== 'play' || this.paused) return false;
     if ((this._dodgeCooldown || 0) > 0 || (this._dodgeTimer || 0) > 0) return false;
@@ -3312,6 +3325,8 @@ _updateFoot(dt = 0, input = {}) {
   if (!this.onFoot || this.state !== 'play' || this.paused) return;
   const safeDt = Math.min(Math.max(dt, 0), 0.05);
   this._fireCooldown = Math.max(0, (this._fireCooldown || 0) - safeDt);
+  this._jumpCooldown = Math.max(0, (this._jumpCooldown || 0) - safeDt);
+  if ((this._jumpTimer || 0) > 0) this._jumpTimer = Math.max(0, this._jumpTimer - safeDt);
 
   const touchSteer = (typeof this.touchInput.footSteer === 'number') ? this.touchInput.footSteer : 0;
   const steerRaw = (input.left ? 1 : 0) - (input.right ? 1 : 0) + touchSteer;
@@ -3355,6 +3370,7 @@ _updateFoot(dt = 0, input = {}) {
           // body actually overlaps their Y span - passing underneath is fine.
           if (typeof cc.minY === 'number' && feetY + 1.8 <= cc.minY) continue;
           if (typeof cc.maxY === 'number' && feetY >= cc.maxY) continue;
+          if ((this._jumpTimer || 0) > 0 && (cc.height || 0) <= 1.1) continue;
           const wdt = Math.abs((cc.maxX || 0) - (cc.minX || 0));
           const dep = Math.abs((cc.maxZ || 0) - (cc.minZ || 0));
           if (wdt < 3 && dep < 3) continue;
@@ -3373,7 +3389,9 @@ _updateFoot(dt = 0, input = {}) {
 
   const mesh = this._ensurePlayerMesh();
   if (mesh) {
-    mesh.position.set(this.player.x, this.player.y || 0, this.player.z);
+    const jumpT = this._jumpTimer || 0;
+    const hop = jumpT > 0 ? Math.sin((1 - jumpT / 0.45) * Math.PI) * 0.9 : 0;
+    mesh.position.set(this.player.x, (this.player.y || 0) + hop, this.player.z);
     mesh.rotation.y = this.player.heading;
     mesh.visible = true;
   }
@@ -5265,6 +5283,8 @@ _updateEnemies(dt = 0) {
     }
     const dodgeHudBtn = document.getElementById('touch-dodge');
     if (dodgeHudBtn) dodgeHudBtn.classList.toggle('hidden', !this.onFoot);
+    const jumpHudBtn = document.getElementById('touch-jump');
+    if (jumpHudBtn) jumpHudBtn.classList.toggle('hidden', !this.onFoot);
     if (typeof this._updateVehicleButtons === 'function') this._updateVehicleButtons();
     const nitroEl = document.getElementById('hud-nitro');
     if (nitroEl) {
