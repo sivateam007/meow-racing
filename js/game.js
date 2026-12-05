@@ -1340,7 +1340,7 @@ export class Game {
 
   _readInput() {
     // Step 81: no gameplay input while paused
-    if (this.paused || this._arrestPromptOpen) return { forward: false, backward: false, left: false, right: false, nos: false, steer: 0 };
+    if (this.paused || this._arrestPromptOpen || this._jailed) return { forward: false, backward: false, left: false, right: false, nos: false, steer: 0 };
     const hasCode = (list) => Array.isArray(list) && list.some((code) => this.keys.has(code));
 
     const pad = this.padInput || {};
@@ -1632,7 +1632,7 @@ _onCrash(worldPos) {
   }
 
   _arrestPlayer() {
-    if (this._arrestPromptOpen) return;
+    if (this._arrestPromptOpen || this._jailed) return;
     this._arrestPromptOpen = true;
     this._arrestTimer = 0;
     this._arrestChoiceTimer = 8;
@@ -1666,15 +1666,34 @@ _onCrash(worldPos) {
       this.wanted = 0;
       this.health = (typeof SURVIVAL !== 'undefined' && SURVIVAL.maxHealth) || 100;
       if (this.player) this.player.health = this.health;
-      const hp = (this.world && this.world.hospitalPos) ? this.world.hospitalPos : (this.spawnPoint || { x: 0, z: 0 });
-      if (this.onFoot && this.player) {
-        this.player.x = hp.x; this.player.z = hp.z;
-        if (this.player.mesh && this.player.mesh.position) this.player.mesh.position.set(hp.x, this.player.y || 0, hp.z);
-      } else if (this.car && typeof this.car.reset === 'function') {
-        this.car.reset(hp.x, hp.z, 0);
+      this._jailed = true;
+      this._jailTimer = 5;
+      this._jailReleasePos = (this.world && this.world.hospitalPos) ? this.world.hospitalPos : (this.spawnPoint || { x: 0, z: 0 });
+      if (ov) {
+        ov.innerHTML = '<div class="overlay-card" style="max-width:min(92vw,420px);text-align:center">' +
+          '<h2 class="pause-title">JAILED</h2>' +
+          '<div style="color:#cbd5e1;font-size:13px;margin:8px 0">THE COPS TOOK YOUR WEAPONS</div>' +
+          '<div id="jail-timer" style="color:#f87171;font-size:15px;margin:8px 0">RELEASED IN 5s</div></div>';
+        ov.classList.remove('hidden');
       }
       if (typeof this._toast === 'function') this._toast('JAILED - WEAPONS LOST', 1900);
     }
+    if (typeof this._updateHud === 'function') this._updateHud();
+  }
+
+  _releaseFromJail() {
+    const ov = document.getElementById('arrest-overlay');
+    if (ov) ov.classList.add('hidden');
+    this._jailed = false;
+    this._jailTimer = 0;
+    const hp = this._jailReleasePos || { x: 0, z: 0 };
+    if (this.onFoot && this.player) {
+      this.player.x = hp.x; this.player.z = hp.z;
+      if (this.player.mesh && this.player.mesh.position) this.player.mesh.position.set(hp.x, this.player.y || 0, hp.z);
+    } else if (this.car && typeof this.car.reset === 'function') {
+      this.car.reset(hp.x, hp.z, 0);
+    }
+    if (typeof this._toast === 'function') this._toast('RELEASED FROM JAIL', 1700);
     if (typeof this._updateHud === 'function') this._updateHud();
   }
 
@@ -6218,6 +6237,14 @@ _updateMinimap() {
       const timerEl = document.getElementById('arrest-timer');
       if (timerEl && timerEl.textContent !== `JAIL IN ${secs}s`) timerEl.textContent = `JAIL IN ${secs}s`;
       if (this._arrestChoiceTimer <= 0) this._closeArrestPrompt(false);
+    }
+    if (this._jailed) {
+      if (this.car) this.car.speed = 0;
+      this._jailTimer = Math.max(0, (this._jailTimer || 0) - dt);
+      const jSecs = Math.ceil(this._jailTimer);
+      const jailEl = document.getElementById('jail-timer');
+      if (jailEl && jailEl.textContent !== `RELEASED IN ${jSecs}s`) jailEl.textContent = `RELEASED IN ${jSecs}s`;
+      if (this._jailTimer <= 0) this._releaseFromJail();
     }
 
     if (this.state === 'play') {

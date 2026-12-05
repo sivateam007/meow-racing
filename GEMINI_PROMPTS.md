@@ -2794,3 +2794,19 @@ deducted $1500, kept the SMG and no jail happened after the timer window; zero c
 0.8 m-high test collider the player stopped at z=0.31 walking but passed to z=1.86 while jumping
 (mesh hop 0.78 m); a 2.0 m collider still blocked at z=0.31 during the jump; JUMP visible on foot
 and hidden in a car; test colliders removed; zero console errors.
+
+---
+
+## Phase 22: JAILED sentence timer (direct-authored)
+
+**Change (`js/game.js`):** choosing JAIL (or the 8 s BUSTED timer expiring) no longer teleports
+instantly. It applies the penalties (weapons/ammo lost, wanted 0, health full), sets
+`_jailed = true` with a 5 s `_jailTimer`, and shows a JAILED overlay with `RELEASED IN Ns`.
+`_loop` counts it down, keeps the car stopped, blocks input via `_readInput`, and at zero calls
+`_releaseFromJail()` (teleport to the hospital, hide the overlay, toast). `_arrestPlayer` cannot
+retrigger while jailed.
+
+**Validation:** `node --check js/game.js` OK; fresh load `?v=jailtimer` zero console errors;
+choosing JAIL showed `RELEASED IN 5s`, still jailed at 2 s (`RELEASED IN 4s`), released after
+5 s with the overlay hidden and the car at the hospital (distance 0); profile restored; zero
+console errors.
