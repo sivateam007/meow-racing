@@ -2213,8 +2213,7 @@ hostile + kill (reuse `_killEnemy`, already) AND existing `combat`/`vigilante`;
 
 **Validation:** node --check; zero errors; `_shoot` destroys marked vehicle
 (ammo→98, hidden, not re-collided); `shoot_vehicle` completes; `_missionText` safe
-(no `toUpperCase` on missing name; `def.name`); **person shooting intact**; Steps
-75/76/78/80/83/91/93/94/99... intact. (A prior `_missionText` error was a stale
+(no `toUpperCase` on missing name; `def.name`); **person shooting intact**; Steps 75/76/78/80/83/91/93/94 intact. (A prior `_missionText` error was a stale
 console + broken manual test, re-confirmed clean on fresh reload.)
 
 ---
