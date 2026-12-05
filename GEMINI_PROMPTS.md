@@ -2288,3 +2288,28 @@ produced 16 registry issues. Not applied as-is.
 `_missionListIssues` = 0; `_startMission('s_story_g2_beach')` starts and shows
 "GET LITTLE T. AT THE BEACH"; zero console errors after start. No browser files or other modules
 changed.
+
+---
+
+## Gemini code generation — Phase 2 harbor/boat/coast (applied as generated)
+
+**Prompt sent (logged-in browser chat):** asked Gemini for exactly 2 surgical patches, with real
+mission schema, safe type list, existing `s_boat_1..4` config lines, VEHICLE_TYPES.boat, and the
+real `_buildCoastalBeach()` material/dock/water/POI snippets from `js/world.js`. No invented
+identifiers allowed.
+
+**Gemini output (valid this time; applied nearly verbatim with a short comment header only):**
+- PATCH 1 — `js/config.js`: appended 4 jar-flavoured harbor/boat missions after `s_boat_4`:
+  `s_g2_crane` CLEAR THE CRANE (combat t6), `s_g2_prisoner` FIND THE PRISONER ON THE BOAT
+  (cat_rescue t1), `s_g2_harbor_smuggle` HARBOR SMUGGLE (delivery t90), `s_g2_blow_docks`
+  BLOW THE DOCKS (shoot_vehicle t1 t90). Real schema: id/name/type/minLevel/reward/xp/target/
+  timeLimit/act/description.
+- PATCH 2 — `js/world.js`: inside `_buildCoastalBeach()`, after the dock mesh, added a crane
+  (BoxGeometry mast + rotated CylinderGeometry boom), two simple BoxGeometry boat hulls in the
+  water, and extra POI `{ x: X+40, z: Z+34, letter:'H', color:'#38bdf8' }`. Build-time only,
+  no colliders, no new methods.
+
+**Validation:** `node --check js/config.js` + `js/world.js` OK; fresh load `?v=g2phase2` zero console
+errors; `_missionListIssues` = 0; harbor POI present at x=40,z=771 with color #38bdf8;
+waterAreas = 2; `_startMission('s_g2_prisoner')` starts and shows
+`FIND THE PRISONER ON THE BOAT`; zero console errors after start.

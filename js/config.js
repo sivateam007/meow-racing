@@ -522,6 +522,11 @@ export const MISSION_LIST = [
   { id: 's_boat_2', name: 'Clear The Docks', type: 'combat', minLevel: 3, reward: 450, xp: 220, target: 6, description: 'Rival gang in the harbor. Clear the docks.' },
   { id: 's_boat_3', name: 'Off The Boat', type: 'shoot_vehicle', minLevel: 4, reward: 550, xp: 260, target: 1, description: 'Shoot the marked boat/target.' },
   { id: 's_boat_4', name: 'Smuggle Run', type: 'delivery', minLevel: 4, reward: 450, xp: 220, timeLimit: 80, description: 'Boat/beach smuggle to the pier.' },
+  // Gemini Phase 2: jar-derived harbor/boat beats (real schema, safe types)
+  { id: 's_g2_crane', name: 'CLEAR THE CRANE', type: 'combat', minLevel: 3, reward: 600, xp: 280, target: 6, act: 5, description: 'Eliminate rival shooters around the harbor crane.' },
+  { id: 's_g2_prisoner', name: 'FIND THE PRISONER ON THE BOAT', type: 'cat_rescue', minLevel: 4, reward: 700, xp: 320, target: 1, timeLimit: 110, act: 5, description: 'Reach the offshore boat and rescue the prisoner.' },
+  { id: 's_g2_harbor_smuggle', name: 'HARBOR SMUGGLE', type: 'delivery', minLevel: 4, reward: 650, xp: 300, timeLimit: 90, act: 4, description: 'Move contraband along the coast and harbor docks before time runs out.' },
+  { id: 's_g2_blow_docks', name: 'BLOW THE DOCKS', type: 'shoot_vehicle', minLevel: 5, reward: 950, xp: 420, target: 1, timeLimit: 90, act: 5, description: 'Blast the marked dockside target before rivals regroup.' },
   // Gangstar 2: Kings of L.A. story-flavoured pack (jar-derived titles/beats; reuse safe types)
   { id: 's_story_g2_phone', name: 'FIND A PHONE BOOTH', type: 'delivery', act: 1, minLevel: 1, reward: 250, xp: 120, target: 1, timeLimit: 90, description: 'Find a phone booth and call L.C. to start the Meow City story.' },
   { id: 's_story_g2_beach', name: 'GET LITTLE T. AT THE BEACH', type: 'cat_rescue', act: 1, minLevel: 1, reward: 400, xp: 180, target: 1, timeLimit: 120, description: 'Little T. is blocked at the beach by Los Locos Muertos. Bring him back.' },

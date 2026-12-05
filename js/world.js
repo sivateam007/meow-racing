@@ -3136,6 +3136,20 @@ _addHelipads() {
     }
     // boat dock extending into water
     const dock = new THREE.Mesh(new THREE.BoxGeometry(4, 0.25, 20), dockMat); dock.position.set(40, -0.1, 34); g.add(dock);
+    // Gemini Phase 2: harbor crane + two simple boat hulls (build-time only, no colliders)
+    const craneMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.55, metalness: 0.45 });
+    const hullMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4, metalness: 0.25 });
+    const craneMast = new THREE.Mesh(new THREE.BoxGeometry(1.4, 9, 1.4), craneMat);
+    craneMast.position.set(44, 4.4, 24);
+    const craneBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 11, 8), craneMat);
+    craneBoom.rotation.z = Math.PI * 0.32;
+    craneBoom.position.set(41, 8.2, 24);
+    const boatA = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.9, 6.4), hullMat);
+    boatA.position.set(33, -0.25, 36);
+    const boatB = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.0, 7.2), hullMat);
+    boatB.position.set(48, -0.25, 42);
+    g.add(craneMast, craneBoom, boatA, boatB);
+    if (this.extraPois) this.extraPois.push({ x: X + 40, z: Z + 34, letter: 'H', color: '#38bdf8' });
     // sand berms at edges
     this.scene.add(g);
     // access road connector to ring road
