@@ -757,6 +757,8 @@ export class Game {
         if (typeof this._shoot === 'function') this._shoot();
       });
     }
+    const dodgeBtn = document.getElementById('touch-dodge');
+    if (dodgeBtn) dodgeBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (typeof this._tryDodge === 'function') this._tryDodge(''); });
 
     document.querySelectorAll('[data-weapon]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -3232,6 +3234,27 @@ _enterFoot() {
     if (typeof this._updateHud === 'function') this._updateHud();
   }
 
+  _tryDodge(dirKey) {
+    if (!this.onFoot || this.state !== 'play' || this.paused) return false;
+    if ((this._dodgeCooldown || 0) > 0 || (this._dodgeTimer || 0) > 0) return false;
+    const h = this.player.heading || 0;
+    const fwd = { x: Math.sin(h), z: Math.cos(h) };
+    const right = { x: Math.cos(h), z: -Math.sin(h) };
+    let key = dirKey;
+    if (!key) {
+      const dial = (this.touchInput && typeof this.touchInput.footMove === 'number') ? this.touchInput.footMove : 0;
+      const steer = (this.touchInput && typeof this.touchInput.footSteer === 'number') ? this.touchInput.footSteer : 0;
+      key = dial < -0.2 ? 'backward' : Math.abs(steer) > 0.2 ? (steer > 0 ? 'left' : 'right') : 'forward';
+    }
+    this._dodgeVec = key === 'backward' ? { x: -fwd.x, z: -fwd.z }
+      : key === 'left' ? { x: -right.x, z: -right.z }
+        : key === 'right' ? right : fwd;
+    this._dodgeTimer = 0.25;
+    this._dodgeCooldown = 1.5;
+    if (typeof this._toast === 'function') this._toast('EVASIVE MOVE', 700);
+    return true;
+  }
+
 _updateFoot(dt = 0, input = {}) {
   if (!this.onFoot || this.state !== 'play' || this.paused) return;
   const safeDt = Math.min(Math.max(dt, 0), 0.05);
@@ -3246,11 +3269,28 @@ _updateFoot(dt = 0, input = {}) {
 
   const dialMove = (this.touchInput && typeof this.touchInput.footMove === 'number') ? this.touchInput.footMove : 0;
   const moveDir = clamp(((input.forward ? 1 : 0) - (input.backward ? 1 : 0)) + dialMove, -1, 1);
+  this._dodgeCooldown = Math.max(0, (this._dodgeCooldown || 0) - safeDt);
+  const dirNow = input.left ? 'left' : input.right ? 'right' : input.forward ? 'forward' : input.backward ? 'backward' : '';
+  if (!this._dirTap) this._dirTap = { key: '', taps: {} };
+  if (dirNow && dirNow !== this._dirTap.key) {
+    const nowT = this.elapsedTime || 0;
+    const lastT = this._dirTap.taps[dirNow];
+    if (typeof lastT === 'number' && nowT - lastT < 0.35) this._tryDodge(dirNow);
+    this._dirTap.taps[dirNow] = nowT;
+  }
+  this._dirTap.key = dirNow;
+  let dodgeDX = 0, dodgeDZ = 0;
+  if ((this._dodgeTimer || 0) > 0) {
+    this._dodgeTimer = Math.max(0, this._dodgeTimer - safeDt);
+    const dv = this._dodgeVec || { x: 0, z: 0 };
+    dodgeDX = dv.x * 16 * safeDt;
+    dodgeDZ = dv.z * 16 * safeDt;
+  }
   const walkSpeed = input.nos ? 11.5 : 6.2;
   this._footMoving = Math.abs(moveDir) > 0.01;
   this._footRunning = Boolean(input.nos);
-  const nextX = this.player.x + Math.sin(this.player.heading) * moveDir * walkSpeed * safeDt;
-  const nextZ = this.player.z + Math.cos(this.player.heading) * moveDir * walkSpeed * safeDt;
+  const nextX = this.player.x + Math.sin(this.player.heading) * moveDir * walkSpeed * safeDt + dodgeDX;
+  const nextZ = this.player.z + Math.cos(this.player.heading) * moveDir * walkSpeed * safeDt + dodgeDZ;
 
   let blocked = false;
   if (this.world && Array.isArray(this.world.colliders)) {
@@ -3341,7 +3381,7 @@ _shoot() {
   // Part B+: recoil kick + accuracy penalty (decays in _loop; no physics change)
   const recoilKick = (wKey === 'fists') ? 0.04 : (wKey === 'rifle' ? 0.16 : wKey === 'smg' ? 0.08 : 0.12);
   this._recoil = Math.min(1, (this._recoil || 0) + recoilKick);
-  const cone = this.onFoot ? (0.65 + (this._recoil || 0) * 0.15) : 0.5;
+  const cone = (this._dodgeTimer || 0) > 0 ? 0.4 : (this.onFoot ? (0.65 + (this._recoil || 0) * 0.15) : 0.5);
   this.audio.gunshot();
   if (wKey !== 'fists' && this.ammo && !inRangeMission) {
     this.ammo[wKey] = Math.max(0, curAmmo - 1);
@@ -3571,7 +3611,7 @@ _updateEnemies(dt = 0) {
       }
     }
 
-    if (dist <= (cfg.attackRange || 10) && en.attackCooldown <= 0 && (this._playerHitCooldown || 0) <= 0) {
+    if (dist <= (cfg.attackRange || 10) && en.attackCooldown <= 0 && (this._playerHitCooldown || 0) <= 0 && (this._dodgeTimer || 0) <= 0) {
       en.attackCooldown = 2.2;
       this._playerHitCooldown = 1.5;
       let incoming = cfg.damage || 8;
@@ -5076,6 +5116,8 @@ _updateEnemies(dt = 0) {
       // weapon button (replaces pet + gun symbol); on foot always
       petBtn2.classList.toggle('hidden', !this.onFoot);
     }
+    const dodgeHudBtn = document.getElementById('touch-dodge');
+    if (dodgeHudBtn) dodgeHudBtn.classList.toggle('hidden', !this.onFoot);
     if (typeof this._updateVehicleButtons === 'function') this._updateVehicleButtons();
     const nitroEl = document.getElementById('hud-nitro');
     if (nitroEl) {

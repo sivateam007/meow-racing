@@ -2648,3 +2648,27 @@ shoot_vehicle loop, range-challenge loop) + real conventions (car forward is
 **Validation:** `node --check js/game.js` OK; fresh load `?v=driveby` zero console errors;
 in the car with a pistol and an enemy placed 12 m ahead: enemy HP 60 → 36, ammo 12 → 11;
 on-foot regression with an enemy 10 m ahead: HP 60 → 36, ammo 12 → 11; zero console errors.
+
+---
+
+## Gemini code generation — Phase 14: evasive dodge + crouch shot (applied as generated)
+
+**Prompt sent:** roadmap context + exact `_updateFoot` movement lines, enemy attack condition,
+`_shoot` cone line, fire-button binding, `_updateHud` weapon-button block and the on-foot button
+HTML; asked for 6 patches.
+
+**Gemini output (applied verbatim):**
+- PATCH 1 — `index.html`: DODGE button (inline-positioned above FIRE, amber style, shown on foot).
+- PATCH 2 — `js/game.js`: `_tryDodge(dirKey)` before `_updateFoot`; direction from forward/back/
+  left/right or from the foot dial/steer when no key; 0.25 s dodge, 1.5 s cooldown, toast.
+- PATCH 3 — `js/game.js`: `_updateFoot` decrements the dodge cooldown, detects a same-direction
+  double-tap within 0.35 s (keyboard), applies 16 m/s dodge displacement inside the existing
+  blocked check.
+- PATCH 4 — `js/game.js`: enemies cannot land a hit while `_dodgeTimer > 0`.
+- PATCH 5 — `js/game.js`: tighter shot cone (0.4) during a dodge = crouch shot.
+- PATCH 6 — `js/game.js`: DODGE click binding and HUD visibility toggle by `onFoot`.
+
+**Validation:** `node --check js/game.js` OK; fresh load `?v=dodge` zero console errors; DODGE
+visible on foot, hidden in a car; one dodge frame moved the player 0.8 m at 16 m/s, second dodge
+blocked by cooldown; enemy hit dealt 0 damage during dodge and 4 after it; a target at cone dot 0.5
+was hit during the dodge (HP 60 → 36) and missed normally (HP 60); zero console errors.
