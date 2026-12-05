@@ -4341,6 +4341,10 @@ if (typeKey.includes('helicopter') || typeKey === 'mini_chopper') {
     agent.currentSpeed = agent.baseSpeed;
     agent.lastIntersectionKey = '';
 
+    // don't spawn traffic off-street: clamp into the city grid + onto its lane street.
+    const hs = WORLD_CFG.halfSpan || 587;
+    x = clamp(x, -hs + 8, hs - 8);
+    z = clamp(z, -hs + 8, hs - 8);
     agent.group.position.set(x, 0, z);
     agent.group.rotation.y = heading;
   }
