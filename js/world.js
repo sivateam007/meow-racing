@@ -33,6 +33,7 @@ export class World {
     this.scene.add(this.cityGroup);
     this.scene.add(this.trafficGroup);
     this.scene.add(this.pedGroup);
+    this.extraPois = [];   // Part C: extra map markers for city features
 
     this.streetCoords = [];
     this.blockCenters = [];
@@ -142,6 +143,7 @@ const palettes = [
     this.streetCoords.length = 0;
     this.blockCenters.length = 0;
     this.colliders.length = 0;
+    if (this.extraPois) this.extraPois.length = 0;   // reset city-feature markers
     this.trafficLights.length = 0;
 
     const pitch = WORLD_CFG.blockSize + WORLD_CFG.roadWidth;
@@ -478,6 +480,7 @@ const palettes = [
     this._buildParkingGarage();
     // Underground subway (Step 90): street-under track + ramps
     this._buildSubway();
+    this._buildFeaturePois();   // Part C: map markers for city features
     this._addNightGlow();
     this._addCityBillboards();
     this._clearRoadColliders();
@@ -3067,6 +3070,25 @@ _addHelipads() {
     // station platform at the middle of the track
     const plat = new THREE.Mesh(new THREE.BoxGeometry(W + 3, 0.3, 12), platMat); plat.position.set(S + W * 0.5 + 1.5, DEPTH + 0.05, z0 + RL + TL * 0.5); g.add(plat);
     this.scene.add(g);
+  }
+
+  _addPoi(x, z, letter, color) { if (!this.extraPois) this.extraPois = []; this.extraPois.push({ x, z, letter, color }); }
+
+  // Part C: map markers for my city features
+  _buildFeaturePois() {
+    const hs = WORLD_CFG.halfSpan || 587;
+    this._addPoi(-29, -29, 'K', '#4ade80');     // Central Park
+    this._addPoi(29, -29, 'C', '#e2e8f0');      // Civic Center
+    this._addPoi(-29, 29, 'X', '#f59e0b');      // Construction
+    this._addPoi(-87, 29, 'N', '#a78bfa');      // Night Market
+    this._addPoi(29, 377, 'B', '#fbbf24');      // Beach plaza
+    this._addPoi(87, 377, 'B', '#fbbf24');      // Beach plaza
+    this._addPoi(hs + 150, 0, 'P', '#38bdf8');  // Multi-level parking
+    // subway station marker (recompute street like _buildSubway)
+    const streets = Array.isArray(this.streetCoords) ? this.streetCoords : [];
+    const S = streets.find((s) => Math.abs(s) > 60 && Math.abs(s) < 540) || streets[1] || 58;
+    const z0 = (streets[Math.floor(streets.length * 0.5)] + ((WORLD_CFG.blockSize || 44) + (WORLD_CFG.roadWidth || 14)) * 0.5) || 60;
+    this._addPoi(S, z0 + 8 + 30, 'U', '#94a3b8');   // subway station
   }
 
   _buildRooftopWorld() {

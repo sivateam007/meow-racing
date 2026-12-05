@@ -1561,3 +1561,4 @@ body.on-foot .drive-pod-right { display: none !important; }
 body.on-foot .touch-foot-btn { right: 18px; bottom: max(18px, env(safe-area-inset-bottom)); }
 body.on-foot .touch-fire-btn { right: 84px; bottom: max(18px, env(safe-area-inset-bottom)); }
 .touch-fly-up, .touch-fly-down { border-color:#38bdf8; background:rgba(14,116,144,.75); font-size:10px; }
+.crosshair.hit { color: #ef4444; transform: translate(-50%,-50%) scale(1.35); }

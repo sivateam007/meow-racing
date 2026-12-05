@@ -3268,6 +3268,7 @@ _shoot() {
         const dot = (dx / dist) * fx + (dz / dist) * fz;
         if (dot > 0.65 || wKey === 'fists') {
           this._damageEnemy(i, cfg.damage || 10);
+          if (typeof this._hitMarker === 'function') this._hitMarker();
           break;
         }
       }
@@ -3285,7 +3286,7 @@ _shoot() {
       const dist = Math.hypot(dx, dz);
       if (dist <= range && dist > 0.001) {
         const dot = (dx / dist) * fx + (dz / dist) * fz;
-        if (dot > 0.65) { this._destroyVehicle(agent); break; }
+        if (dot > 0.65) { this._destroyVehicle(agent); if (typeof this._hitMarker === 'function') this._hitMarker(); break; }
       }
     }
   }
@@ -3383,6 +3384,15 @@ _damageEnemy(index, dmg = 10) {
     this._killEnemy(index);
   }
 }
+
+  // Part B: transient hit-marker on crosshair when a shot lands
+  _hitMarker() {
+    const ch = document.getElementById('crosshair');
+    if (!ch) return;
+    ch.classList.add('hit');
+    if (this._hitMarkerTimer) clearTimeout(this._hitMarkerTimer);
+    this._hitMarkerTimer = setTimeout(() => { ch.classList.remove('hit'); }, 150);
+  }
 
   // Step 95: destroy a traffic vehicle (shooting missions); stays removed.
   _destroyVehicle(agent) {
@@ -5415,6 +5425,15 @@ _updateMinimap() {
       ctx.beginPath();
       ctx.arc(ox, oy, 5.5, 0, Math.PI * 2);
       ctx.stroke();
+    }
+
+    // Part C: extra POIs (Step 76/85/88/90 city + my mission stunt pads)
+    if (this.world && Array.isArray(this.world.extraPois)) {
+      for (const e of this.world.extraPois) {
+        if (!e || !poiNear(e.x || 0, e.z || 0)) continue;
+        ctx.fillStyle = e.color || '#f8fafc';
+        ctx.fillText(e.letter || '•', toX(e.x || 0), toY(e.z || 0));
+      }
     }
 
     // Player arrow
