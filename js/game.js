@@ -5188,9 +5188,33 @@ _updateEnemies(dt = 0) {
       ov.innerHTML = '<div class="overlay-card" style="max-width:min(92vw,640px)"><h2 class="pause-title">CITY MAP</h2>' +
         '<canvas id="fullmap" width="560" height="560" style="width:100%;height:auto;border-radius:8px"></canvas>' +
         '<div id="fullmap-objective" style="color:#cbd5e1;font-size:13px;margin:8px 0"></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:8px 0">' +
+        '<button class="secondary-button" type="button" data-service="taxi">TAXI</button>' +
+        '<button class="secondary-button" type="button" data-service="shop">CAR RENTAL</button>' +
+        '<button class="secondary-button" type="button" data-service="weapon">WEAPONS</button>' +
+        '<button class="secondary-button" type="button" data-service="missions">JOBS</button>' +
+        '<button class="secondary-button" type="button" data-service="bribe">BRIBE</button>' +
+        '</div>' +
         '<div class="overlay-actions"><button class="secondary-button" id="fullmap-close" type="button">CLOSE</button></div></div>';
       document.body.appendChild(ov);
       const close = ov.querySelector('#fullmap-close'); if (close) close.addEventListener('click', () => ov.classList.add('hidden'));
+      const serviceMap = {
+        taxi: 'touch-taxi',
+        shop: 'touch-shop',
+        weapon: 'touch-weapon',
+        missions: 'touch-missions',
+        bribe: 'touch-bribe'
+      };
+      const svcBtns = ov.querySelectorAll('[data-service]');
+      for (const btn of svcBtns) {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-service');
+          const targetId = key ? serviceMap[key] : '';
+          const target = targetId ? document.getElementById(targetId) : null;
+          if (target) target.click();
+          ov.classList.add('hidden');
+        });
+      }
     }
     ov.classList.remove('hidden');
     if (typeof this._updateMinimap === 'function') this._updateMinimap();

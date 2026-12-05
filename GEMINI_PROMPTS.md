@@ -2338,3 +2338,22 @@ fullmap button binding, `_toast`, `_updateHud` wanted block, `_openFullMap` inne
 `_bribeCops()` changed wanted 3→2 and coins 5000→3500; full-map objective showed
 `BLOW THE DOCKS - Blast the marked dockside target before rivals regroup.` with an active mission
 and `FREE ROAM` without; zero console errors after all interactions.
+
+---
+
+## Gemini code generation — Phase 4 SERVICES menu in full-map overlay (applied as generated)
+
+**Prompt sent:** asked Gemini for exactly 2 surgical patches, giving the exact current
+`_openFullMap()` code and the real HUD button IDs (touch-taxi, touch-shop, touch-weapon,
+touch-missions, touch-bribe); no new methods/CSS/state.
+
+**Gemini output (valid; applied verbatim):**
+- PATCH 1 — `js/game.js`: inserted a SERVICES row into the full-map overlay between objective and
+  CLOSE: TAXI, CAR RENTAL, WEAPONS, JOBS, BRIBE buttons with `data-service` attributes.
+- PATCH 2 — `js/game.js`: in the overlay creation block, mapped each `data-service` to the real
+  button ID and bound click → `target.click()` then hides the map overlay.
+
+**Validation:** `node --check js/game.js` OK; fresh load `?v=g2phase4` zero console errors; services
+row present with all 5 actions; clicking CAR RENTAL hid the map and toggled `shop-panel-vehicles`;
+WEAPONS opened `gun-store-panel`; JOBS, TAXI and BRIBE all closed the overlay and dispatched to
+their real buttons; taxiMode toggled true; zero console errors after all interactions.
