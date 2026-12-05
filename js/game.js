@@ -5255,6 +5255,54 @@ _updateEnemies(dt = 0) {
         fc.fillStyle = '#ffffff';
         fc.fillText(item.text, cx, cz);
       }
+      const w = this.world;
+      if (w) {
+        const drawPin = (wx, wz, label, color) => {
+          if (typeof wx !== 'number' || typeof wz !== 'number') return;
+          const cx = Math.max(12, Math.min(fm.width - 12, px(wx)));
+          const cz = Math.max(12, Math.min(fm.height - 12, pz(wz)));
+          fc.beginPath();
+          fc.arc(cx, cz, 9, 0, Math.PI * 2);
+          fc.fillStyle = color;
+          fc.fill();
+          fc.font = 'bold 10px sans-serif';
+          fc.textAlign = 'center';
+          fc.textBaseline = 'middle';
+          fc.fillStyle = '#0f172a';
+          fc.fillText(String(label || ''), cx, cz);
+        };
+        if (w.gunStorePos) drawPin(w.gunStorePos.x, w.gunStorePos.z, 'G', '#f472b6');
+        if (Array.isArray(w.fuelStations)) {
+          for (let i = 0; i < w.fuelStations.length && i < 8; i++) {
+            const st = w.fuelStations[i];
+            if (st) drawPin(st.x, st.z, 'F', '#facc15');
+          }
+        }
+        if (Array.isArray(w.busStops)) {
+          for (let i = 0; i < w.busStops.length && i < 14; i++) {
+            const bs = w.busStops[i];
+            if (bs) drawPin(bs.x, bs.z, 'B', '#38bdf8');
+          }
+        }
+        if (Array.isArray(w.pizzaShops)) {
+          for (let i = 0; i < w.pizzaShops.length && i < 8; i++) {
+            const pzShop = w.pizzaShops[i];
+            if (pzShop) drawPin(pzShop.x, pzShop.z, 'P', '#fb923c');
+          }
+        }
+        if (w.hospitalPos) drawPin(w.hospitalPos.x, w.hospitalPos.z, 'H', '#f87171');
+        if (Array.isArray(w.metroStations)) {
+          for (let i = 0; i < w.metroStations.length && i < 6; i++) {
+            const ms = w.metroStations[i];
+            if (ms) drawPin(ms.x, ms.z, 'M', '#a78bfa');
+          }
+        }
+        if (Array.isArray(w.extraPois)) {
+          for (const ep of w.extraPois) {
+            if (ep) drawPin(ep.x, ep.z, ep.letter, ep.color || '#e2e8f0');
+          }
+        }
+      }
     }
     const objEl = document.getElementById('fullmap-objective');
     if (objEl) {

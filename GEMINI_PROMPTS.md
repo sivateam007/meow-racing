@@ -2428,3 +2428,27 @@ always spun one way.
 `?v=g2phase7b` zero console errors; checked 40 traffic agents — lane side now matches
 `axis==='z' ? dir : -dir` for all 40 (0 mismatches); full-map screenshot shows DOWNTOWN, SUBURBS,
 BEVERLY HILLS, HIGHWAY and HARBOR labels; zero console errors after opening the map.
+
+---
+
+## Gemini code generation — Phase 8: all essential POIs on full map (ammu/fuel/bus/pizza/beach)
+
+**Finding:** the small minimap proximity-gates POIs (`poiNear` 200/320/420), so the full-map copy
+looked empty away from the player — ammu (G), fuel (F), bus (B), pizza (P), hospital, metro and
+beach markers were missing. The world data already exists (`gunStorePos`, `fuelStations`,
+`busStops`, `pizzaShops`, `hospitalPos`, `metroStations`, `extraPois`).
+
+**Prompt sent:** gave Gemini the exact `_openFullMap` map block and the real world data fields;
+asked for one patch drawing every essential pin unconditionally on the full-map canvas.
+
+**Gemini output (valid; applied verbatim):** `js/game.js` — inside the full-map block, after the
+AREA labels, a local `drawPin(wx,wz,label,color)` helper clamps coordinates into the canvas, draws
+a colored circle with a dark letter, then draws: gunStorePos G (`#f472b6`, ammu), up to 8 fuel
+F, up to 14 bus B, up to 8 pizza P, hospital H, up to 6 metro M, and every `extraPois` entry with
+its own letter/colour (park K, civic C, construction X, night market N, beach B, parking P,
+subway U, harbor H, lighthouse L).
+
+**Validation:** `node --check js/game.js` OK; fresh load `?v=g2phase8` zero console errors; world
+data present (gun 1, fuel 4, bus 7, pizza 7, hospital 1, metro 5, extra POIs 13); full-map
+screenshot shows all pin types including beach/harbor markers at the bottom edge; zero console
+errors after opening the map.
