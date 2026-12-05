@@ -913,6 +913,16 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
     this.chassis.rotation.set(0, 0, 0);
   }
 
+  // boat/water: read world water regions
+  _isWater(x, z) {
+    const areas = (this.world && Array.isArray(this.world.waterAreas)) ? this.world.waterAreas : [];
+    for (const a of areas) {
+      if (!a) continue;
+      if (Math.abs(x - (a.x || 0)) <= (a.halfW || 0) && Math.abs(z - (a.z || 0)) <= (a.halfD || 0)) return true;
+    }
+    return false;
+  }
+
   _surfaceHeightAt(x, z, currentY = 0) {
     let best = -Infinity;   // allow underground (subway) layers; returns 0 when nothing found
     const surfaces = Array.isArray(this.elevatedSurfaces) ? this.elevatedSurfaces : [];
@@ -1076,9 +1086,14 @@ const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85
 
     this.group.position.x += moveX;
     this.group.position.z += moveZ;
-    const groundY = this._surfaceHeightAt(this.group.position.x, this.group.position.z, this.group.position.y);
+    let groundY = this._surfaceHeightAt(this.group.position.x, this.group.position.z, this.group.position.y);
     const curY = this.group.position.y;
     const GRAVITY = 24;
+    // boat on water: float at -0.3, never airborne on water
+    const isBoat = String(this.vehicleType || '') === 'boat';
+    const onWater = isBoat && this._isWater(this.group.position.x, this.group.position.z);
+    if (onWater && this._airborne) this._airborne = false;
+    if (onWater) groundY = -0.3;
     // vertical rate of support under the car + how fast it is rising
     const prevGroundY = (typeof this._prevGroundY === 'number') ? this._prevGroundY : groundY;
     const slopeVel = safeDt > 0 ? clamp((groundY - prevGroundY) / safeDt, -40, 40) : 0;

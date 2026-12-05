@@ -34,6 +34,7 @@ export class World {
     this.scene.add(this.trafficGroup);
     this.scene.add(this.pedGroup);
     this.extraPois = [];   // Part C: extra map markers for city features
+    this.waterAreas = [];  // boat water physics: ocean/lake regions
 
     this.streetCoords = [];
     this.blockCenters = [];
@@ -1243,6 +1244,7 @@ const palettes = [
     );
     water.rotation.x = -Math.PI * 0.5;
     water.position.set(0, -0.15, 1040);
+    if (this.waterAreas) this.waterAreas.push({ x: 0, z: 1040, halfW: 800, halfD: 800 });
     g.add(water);
     const dockMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
     const shipMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.6, metalness: 0.3 });
@@ -3090,6 +3092,7 @@ _addHelipads() {
     const sand = new THREE.Mesh(new THREE.BoxGeometry(320, 0.2, 90), sandMat); sand.position.set(0, 0.05, 0); sand.receiveShadow = true; g.add(sand);
     // ocean (north, lower, no collider)
     const ocean = new THREE.Mesh(new THREE.BoxGeometry(400, 0.1, 260), oceanMat); ocean.position.set(0, -0.05, 140); g.add(ocean);
+    if (this.waterAreas) this.waterAreas.push({ x: X, z: Z + 140, halfW: 200, halfD: 130 });
     // boardwalk between sand + city edge
     const walk = new THREE.Mesh(new THREE.BoxGeometry(320, 0.15, 3), boardwalkMat); walk.position.set(0, 0.12, -46); g.add(walk);
     // umbrellas
