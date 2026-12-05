@@ -3604,6 +3604,12 @@ _updateEnemies(dt = 0) {
 
     const prof = typeof CityStorage !== 'undefined' && CityStorage.get ? CityStorage.get() : (this.profile || {});
     const isReplay = Array.isArray(prof.missionsCompleted) && prof.missionsCompleted.includes(def.id);
+    const minLv = def.minLevel || 1;
+    const curLv = prof.level || this.level || 1;
+    if (curLv < minLv) {
+      if (typeof this._toast === 'function') this._toast('NEED LEVEL ' + minLv, 1600);
+      return;
+    }
     if (typeof ACTS !== 'undefined') {
       const act = ACTS.find((a) => a.mission === def.id);
       const done = Array.isArray(prof.missionsCompleted) ? prof.missionsCompleted : [];

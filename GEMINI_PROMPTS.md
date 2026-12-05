@@ -2488,3 +2488,29 @@ the filter row and the CLOSE action; no logic, IDs, imports or CSS changes.
 **Validation:** `node --check js/game.js` OK; fresh load `?v=g2phase10` zero console errors; full
 map overlay contains the legend (G AMMU … L LIGHTHOUSE), still 4 filter buttons and 5 service
 buttons; zero console errors after opening the map.
+
+---
+
+## Gemini code generation — Phase 11: enforce mission level gating in _startMission
+
+**Finding:** the JOB panel disables missions above the player's level, but `_startMission(id)` did
+not check `minLevel`, so any direct start bypassed the level system.
+
+**Prompt sent:** gave Gemini the exact `_startMission` opening block and the JOB-panel gating
+formula (`curLevel = prof.level || this.level || 1`), asked for one patch inserting the check
+after `isReplay` and before the ACT toast.
+
+**Gemini output (valid; applied verbatim):**
+```
+const minLv = def.minLevel || 1;
+const curLv = prof.level || this.level || 1;
+if (curLv < minLv) {
+  if (typeof this._toast === 'function') this._toast('NEED LEVEL ' + minLv, 1600);
+  return;
+}
+```
+
+**Validation:** `node --check js/game.js` OK; fresh load `?v=g2phase11` zero console errors; at
+profile LV1 `s_g2_lv10_master_of_chaos` is refused (no active mission) and `s_g2_lv1_old_cousin`
+starts; with profile LV12 the LV10 mission starts; profile level restored to 1 afterwards; zero
+console errors.
