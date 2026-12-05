@@ -636,8 +636,7 @@ export class Game {
       btn.onclick = () => this._setQuality(btn.getAttribute('data-quality'));
     });
 
-    const petBtn = document.getElementById('touch-gun');
-    if (petBtn) petBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (typeof this._shoot === 'function') this._shoot(); });
+    // (weapon button now opens the gun store; shooting is on touch-fire)
     const safeBtn = document.getElementById('touch-safe');
     if (safeBtn) safeBtn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); this._useSafehouse(); });
     const safebuy = document.querySelector('[data-safehouse]');
@@ -694,7 +693,7 @@ export class Game {
       });
     });
 
-    const gunBtn = document.getElementById('touch-gun');
+    const gunBtn = document.getElementById('touch-weapon');
     if (gunBtn) {
       gunBtn.addEventListener('click', (e) => {
         e.preventDefault();
@@ -4911,9 +4910,9 @@ _updateEnemies(dt = 0) {
       safeBtn2.classList.toggle('hidden', !(this.safehouseOwned && Math.hypot(p2.x - SAFEHOUSE.x, p2.z - SAFEHOUSE.z) < 12));
     }
 
-    const petBtn2 = document.getElementById('touch-gun');
+    const petBtn2 = document.getElementById('touch-weapon');
     if (petBtn2) {
-      // gun button (replaces pet); on foot always
+      // weapon button (replaces pet + gun symbol); on foot always
       petBtn2.classList.toggle('hidden', !this.onFoot);
     }
     if (typeof this._updateVehicleButtons === 'function') this._updateVehicleButtons();
