@@ -2357,3 +2357,26 @@ touch-missions, touch-bribe); no new methods/CSS/state.
 row present with all 5 actions; clicking CAR RENTAL hid the map and toggled `shop-panel-vehicles`;
 WEAPONS opened `gun-store-panel`; JOBS, TAXI and BRIBE all closed the overlay and dispatched to
 their real buttons; taxiMode toggled true; zero console errors after all interactions.
+
+---
+
+## Gemini code generation — Phase 5: 24 jar mission levels LV1-LV10 (applied as generated)
+
+**Prompt sent:** asked Gemini for exactly 1 patch appending 24 new missions after `s_story_g2_boat`
+in `MISSION_LIST`, giving the real schema, safe type list, the existing end-of-list block, and the
+unused jar title/beat list from the JAR analysis; required `s_g2_lv<N>_` ids, rising reward/xp,
+minLevel spread LV1..LV10 with 4 extras.
+
+**Gemini output (valid; applied verbatim):** `// Gemini Phase 5: Jar mission levels LV1-LV10`
+plus 24 entries: AN OLD COUSIN, GO TO THE PIER, SPY ON THE RIVAL GANG, SELL THE GOODS AT THE
+BEACH, B-BALL SHOOTOUT, PROTECT THE VAN, WHEELS OF FIRE, LA DRAG, RACE B-BOY, BEAT DOWN TINY PIN,
+SAVING ANGELITA, STEAL JUNIOR'S WEAPON STASH, PICK UP THE ROCKET LAUNCHER, TAKE DOWN THE RAT,
+AGAINST ALL ODDS, DRIVING MISSY, LIGHTS CAMERA ACTION, STEAL DOCUMENTS, MASTER OF CHAOS,
+WINNING IT ALL, ESCORT A ROBBERY, SCARE THE TRAITOR, STEAL A LAUNDRY VAN, HIJACK THE MORGUE VAN.
+All use real fields (id/name/type/minLevel/reward/xp/target?/timeLimit?/act?/description) and
+existing safe types only.
+
+**Validation:** `node --check js/config.js` OK; fresh load `?v=g2phase5` zero console errors;
+`_missionListIssues` = 0; JOB panel rendered 127 mission items; direct `_startMission` on LV1 and
+LV10 jar missions all set the correct active mission and cancelled cleanly (pre-existing: UI shows
+LV gating but `_startMission` does not enforce it).
