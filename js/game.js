@@ -44,6 +44,11 @@ export class Game {
     this.player = { x: 0, y: 0, z: 0, heading: 0, health: 100, mesh: null };
     this.weapon = 'fists';
     this.dualWield = Boolean(this.profile.dualWield);
+    this.candyQty = this.profile.candyQty || 0;
+    this.candyAvg = this.profile.candyAvg || 0;
+    this.movieOwned = Boolean(this.profile.movieOwned);
+    this.moviePromo = this.profile.moviePromo || 0;
+    this._movieTimer = 0;
     this.ammo = { fists: Infinity, pistol: 12, smg: 45, rifle: 8 };
     this._fireCooldown = 0;
     this._recoil = 0;
@@ -458,6 +463,27 @@ export class Game {
         if (typeof this.car.repairVehicle === 'function') this.car.repairVehicle();
         if (typeof CityStorage.save === 'function') CityStorage.save({ coins: this.coins });
         if (typeof this._toast === 'function') this._toast('VEHICLE REPAIRED', 1400);
+        this._updateHud();
+      });
+    }
+    const sellBtn = document.querySelector('[data-sell]');
+    if (sellBtn) {
+      sellBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const vk = this.currentVehicle || 'sedan';
+        if (vk === 'sedan') {
+          if (typeof this._toast === 'function') this._toast('CANNOT SELL YOUR FIRST RIDE', 1400);
+          return;
+        }
+        const price = (typeof SHOP !== 'undefined' && SHOP.prices && SHOP.prices[vk]) || 250;
+        const payout = Math.max(100, Math.round(price * 0.4));
+        this.coins = (this.coins || 0) + payout;
+        this.ownedVehicles = (this.ownedVehicles || []).filter((v) => v !== vk);
+        this.currentVehicle = 'sedan';
+        if (this.car && typeof this.car.setVehicleType === 'function') this.car.setVehicleType('sedan');
+        if (typeof CityStorage.save === 'function') CityStorage.save({ coins: this.coins, ownedVehicles: this.ownedVehicles, currentVehicle: 'sedan' });
+        if (typeof this._toast === 'function') this._toast(`SOLD ${vk.toUpperCase()} +$${payout}`, 1700);
         this._updateHud();
       });
     }
@@ -5359,6 +5385,79 @@ _updateEnemies(dt = 0) {
     if (typeof this._updateHud === 'function') this._updateHud();
   }
 
+  _candyPrice() {
+    return Math.max(60, Math.round(100 + 40 * Math.sin((this.elapsedTime || 0) / 20)));
+  }
+
+  _openTrade() {
+    let ov = document.getElementById('trade-overlay');
+    if (!ov) { ov = document.createElement('div'); ov.id = 'trade-overlay'; ov.className = 'overlay'; document.body.appendChild(ov); }
+    const price = this._candyPrice();
+    const movieIncome = 25 * (1 + (this.moviePromo || 0));
+    ov.innerHTML = '<div class="overlay-card" style="max-width:min(92vw,460px);text-align:center">' +
+      '<h2 class="pause-title">GOODIES & MOVIES</h2>' +
+      `<div style="color:#cbd5e1;font-size:13px;margin:6px 0">CANDY MARKET $${price} | YOU HAVE ${this.candyQty} @ $${Math.round(this.candyAvg)}</div>` +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:8px 0">' +
+      '<button class="secondary-button" type="button" id="trade-buy-candy">BUY CANDY $100</button>' +
+      `<button class="secondary-button" type="button" id="trade-sell-candy">SELL ALL ($${price * (this.candyQty || 0)})</button>` +
+      '</div>' +
+      `<div style="color:#cbd5e1;font-size:13px;margin:6px 0">MOVIE: ${this.movieOwned ? 'OWNED' : 'NOT OWNED'} | PROMO ${this.moviePromo || 0} | INCOME $${movieIncome}/30s</div>` +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:8px 0">' +
+      `<button class="secondary-button" type="button" id="trade-buy-movie"${this.movieOwned ? ' disabled' : ''}>${this.movieOwned ? 'MOVIE OWNED' : 'BUY MOVIE $500'}</button>` +
+      '<button class="secondary-button" type="button" id="trade-promote">PROMOTE $200</button>' +
+      '</div>' +
+      '<div class="overlay-actions"><button class="secondary-button" id="trade-close" type="button">CLOSE</button></div></div>';
+    ov.classList.remove('hidden');
+    const saveGoods = () => {
+      if (typeof CityStorage.save === 'function') CityStorage.save({ coins: this.coins, candyQty: this.candyQty, candyAvg: this.candyAvg, movieOwned: this.movieOwned, moviePromo: this.moviePromo });
+      if (typeof this._updateHud === 'function') this._updateHud();
+    };
+    const close = document.getElementById('trade-close');
+    if (close) close.addEventListener('click', () => ov.classList.add('hidden'));
+    const buyC = document.getElementById('trade-buy-candy');
+    if (buyC) buyC.addEventListener('click', () => {
+      if ((this.coins || 0) < 100) { if (typeof this._toast === 'function') this._toast('NEED $100', 1300); return; }
+      this.coins -= 100;
+      const q = this.candyQty || 0;
+      this.candyAvg = ((this.candyAvg || 0) * q + 100) / (q + 1);
+      this.candyQty = q + 1;
+      saveGoods();
+      this._openTrade();
+    });
+    const sellC = document.getElementById('trade-sell-candy');
+    if (sellC) sellC.addEventListener('click', () => {
+      if (!(this.candyQty > 0)) { if (typeof this._toast === 'function') this._toast('NO CANDY TO SELL', 1300); return; }
+      const proceeds = this.candyQty * price;
+      const profit = Math.round(proceeds - this.candyQty * (this.candyAvg || 0));
+      this.coins += proceeds;
+      this.candyQty = 0;
+      this.candyAvg = 0;
+      if (typeof this._toast === 'function') this._toast(`SOLD CANDY +$${proceeds} (${profit >= 0 ? '+' : ''}$${profit})`, 1800);
+      saveGoods();
+      this._openTrade();
+    });
+    const buyM = document.getElementById('trade-buy-movie');
+    if (buyM) buyM.addEventListener('click', () => {
+      if (this.movieOwned) return;
+      if ((this.coins || 0) < 500) { if (typeof this._toast === 'function') this._toast('NEED $500', 1300); return; }
+      this.coins -= 500;
+      this.movieOwned = true;
+      if (typeof this._toast === 'function') this._toast('MOVIE BOUGHT - PROMOTE IT', 1600);
+      saveGoods();
+      this._openTrade();
+    });
+    const promo = document.getElementById('trade-promote');
+    if (promo) promo.addEventListener('click', () => {
+      if (!this.movieOwned) { if (typeof this._toast === 'function') this._toast('BUY THE MOVIE FIRST', 1300); return; }
+      if ((this.coins || 0) < 200) { if (typeof this._toast === 'function') this._toast('NEED $200', 1300); return; }
+      this.coins -= 200;
+      this.moviePromo = (this.moviePromo || 0) + 1;
+      if (typeof this._toast === 'function') this._toast(`PROMO UP - INCOME $${25 * (1 + this.moviePromo)}/30s`, 1600);
+      saveGoods();
+      this._openTrade();
+    });
+  }
+
   _openContacts() {
     let ov = document.getElementById('contacts-overlay');
     if (!ov) {
@@ -5372,6 +5471,7 @@ _updateEnemies(dt = 0) {
         '<button class="secondary-button" type="button" data-contact="weapon">WEAPONS</button>' +
         '<button class="secondary-button" type="button" data-contact="shop">CAR RENTAL</button>' +
         '<button class="secondary-button" type="button" data-contact="bribe">BRIBE</button>' +
+        '<button class="secondary-button" type="button" data-contact="trade">TRADE</button>' +
         '</div>' +
         '<div class="overlay-actions"><button class="secondary-button" id="contacts-close" type="button">HANG UP</button></div></div>';
       document.body.appendChild(ov);
@@ -5380,7 +5480,13 @@ _updateEnemies(dt = 0) {
       const contactMap = { taxi: 'touch-taxi', missions: 'touch-missions', weapon: 'touch-weapon', shop: 'touch-shop', bribe: 'touch-bribe' };
       for (const btn of ov.querySelectorAll('[data-contact]')) {
         btn.addEventListener('click', () => {
-          const target = document.getElementById(contactMap[btn.getAttribute('data-contact')] || '');
+          const key = btn.getAttribute('data-contact');
+          if (key === 'trade') {
+            ov.classList.add('hidden');
+            if (typeof this._openTrade === 'function') this._openTrade();
+            return;
+          }
+          const target = document.getElementById(contactMap[key] || '');
           if (target) target.click();
           ov.classList.add('hidden');
         });
@@ -5943,6 +6049,17 @@ _updateMinimap() {
     if (this.state === 'play') {
       this.elapsedTime += dt;
       this.wanted = Math.max(0, (this.wanted || 0) - SURVIVAL.wantedDecay * dt);
+      if (this.movieOwned) {
+        this._movieTimer = (this._movieTimer || 0) + dt;
+        if (this._movieTimer >= 30) {
+          this._movieTimer = 0;
+          const inc = 25 * (1 + (this.moviePromo || 0));
+          this.coins = (this.coins || 0) + inc;
+          if (typeof CityStorage.save === 'function') CityStorage.save({ coins: this.coins });
+          if (typeof this._toast === 'function') this._toast(`MOVIE INCOME +$${inc}`, 1400);
+          if (typeof this._updateHud === 'function') this._updateHud();
+        }
+      }
 
       const maxHp = SURVIVAL.maxHealth || 100;
       const sinceCrash = this.elapsedTime - (this._lastCrashTime || 0);

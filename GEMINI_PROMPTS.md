@@ -2724,3 +2724,23 @@ RADIO visible in car and hidden on foot; button click cycled station 0 → 1 (`R
 buying with 5000 coins set dual true, coins 3500 and persisted `dualWield: true`; a dual pistol shot
 took an enemy from 100 → 61.6 HP (38.4 damage), ammo 12 → 10, cooldown 0.15, HUD contained DUAL;
 profile restored afterwards; zero console errors.
+
+---
+
+## Phase 18: vehicle sell + candy/movie trading economy (direct-authored)
+
+**Change:**
+- `index.html`: `SELL VEHICLE` button in the garage panel.
+- `js/game.js`: sell handler pays 40% of the vehicle's `SHOP.prices` value (min $100), removes it
+  from `ownedVehicles`, switches to sedan and saves the profile.
+- `js/cityStorage.js`: persisted `candyQty`, `candyAvg`, `movieOwned`, `moviePromo`.
+- `js/game.js`: `_candyPrice()` (market price swings with time), `_openTrade()` overlay reachable
+  from the phone-booth CONTACTS menu: buy candy ($100, tracked average price), sell all at market
+  price with profit readout, buy a movie ($500), promote it ($200 per level). A movie pays
+  `$25 × (1 + promo)` every 30 s of play in `_loop`.
+
+**Validation:** `node --check` game + cityStorage OK; fresh load `?v=trade` zero console errors;
+bought 2 candy (coins 1000 → 800, avg $100), sold at $100 (coins → 1000, stock 0), bought movie
+and 1 promo (coins → 300); movie income paid +$50 after 30 s and reset its timer; selling a bus
+paid +$720 and switched to sedan with the bus removed from the garage; profile restored; zero
+console errors.

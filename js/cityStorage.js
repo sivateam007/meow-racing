@@ -16,6 +16,10 @@ const DEFAULT_PROFILE = {
   ownedWeapons: ['fists'],
   currentWeapon: 'fists',
   dualWield: false,
+  candyQty: 0,
+  candyAvg: 0,
+  movieOwned: false,
+  moviePromo: 0,
   missionsCompleted: [],
   activeMission: null,
   xp: 0,
@@ -73,6 +77,10 @@ function sanitize(raw) {
   if (!p.ownedWeapons.includes('fists')) p.ownedWeapons.push('fists');
   p.currentWeapon = typeof raw.currentWeapon === 'string' ? raw.currentWeapon : 'fists';
   p.dualWield = Boolean(raw && raw.dualWield);
+  p.candyQty = Math.floor(num(raw && raw.candyQty));
+  p.candyAvg = num(raw && raw.candyAvg);
+  p.movieOwned = Boolean(raw && raw.movieOwned);
+  p.moviePromo = Math.floor(num(raw && raw.moviePromo));
   p.racesWon = Math.floor(num(raw.racesWon));
   p.bestTimeSec = num(raw.bestTimeSec);
   p.lastPlayed = num(raw.lastPlayed);
