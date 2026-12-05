@@ -517,6 +517,11 @@ export const MISSION_LIST = [
   { id: 's_beach_2', name: 'Beach Takeover', type: 'combat', minLevel: 3, reward: 450, xp: 220, target: 6, description: 'Rival thugs want the beach. Clear them.' },
   { id: 's_beach_3', name: 'Beach Race', type: 'race', minLevel: 2, reward: 500, xp: 240, checkpointCount: 3, rivals: 2, timeLimit: 90, description: 'Beach-top checkpoint race.' },
   { id: 's_beach_4', name: 'Beach Smuggle', type: 'delivery', minLevel: 4, reward: 400, xp: 200, timeLimit: 80, description: 'Smuggle a package across the sand.' },
+  // Phase 3.2-B.2 boat missions (outside-city coast; reuse safe types; NOT a water-physics rework)
+  { id: 's_boat_1', name: 'Beach Boyz', type: 'race', minLevel: 2, reward: 500, xp: 240, checkpointCount: 3, rivals: 2, timeLimit: 90, description: 'Beach race against rival trio - keep the beach.' },
+  { id: 's_boat_2', name: 'Clear The Docks', type: 'combat', minLevel: 3, reward: 450, xp: 220, target: 6, description: 'Rival gang in the harbor. Clear the docks.' },
+  { id: 's_boat_3', name: 'Off The Boat', type: 'shoot_vehicle', minLevel: 4, reward: 550, xp: 260, target: 1, description: 'Shoot the marked boat/target.' },
+  { id: 's_boat_4', name: 'Smuggle Run', type: 'delivery', minLevel: 4, reward: 450, xp: 220, timeLimit: 80, description: 'Boat/beach smuggle to the pier.' },
 ];
 
 export const SAFEHOUSE = {
