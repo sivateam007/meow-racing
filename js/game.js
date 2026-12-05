@@ -3263,6 +3263,8 @@ _shoot() {
 
   const fx = Math.sin(this.player.heading || 0);
   const fz = Math.cos(this.player.heading || 0);
+  // Step 102: additive vertical aim (default 0; horizontal cone checks unchanged)
+  const pitch = clamp((this._aimPitch || 0), -1.2, 1.2);
   const range = cfg.range || 10;
 
   if (Array.isArray(this.enemies)) {
@@ -3275,7 +3277,9 @@ _shoot() {
       if (dist <= range && dist > 0.001) {
         const dot = (dx / dist) * fx + (dz / dist) * fz;
         if (dot > cone || wKey === 'fists') {
-          this._damageEnemy(i, cfg.damage || 10);
+          // headshot metadata only (no damage rebalance); vertical aim + named head
+          const headshot = Boolean(pitch < -0.2);
+          this._damageEnemy(i, cfg.damage || 10, { headshot });
           if (typeof this._hitMarker === 'function') this._hitMarker();
           break;
         }
@@ -3375,6 +3379,7 @@ _shoot() {
       );
       head.position.y = 1.62;
       head.castShadow = true;
+      head.name = 'head';   // Step 102: named head hit-volume
       group.add(body, head);
       group.position.set(x, 0, z);
       if (this.scene) this.scene.add(group);
