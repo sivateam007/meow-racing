@@ -3251,6 +3251,10 @@ _shoot() {
   }
 
   this._fireCooldown = cfg.cooldown || 0.3;
+  // Part B+: recoil kick + accuracy penalty (decays in _loop; no physics change)
+  const recoilKick = (wKey === 'fists') ? 0.04 : (wKey === 'rifle' ? 0.16 : wKey === 'smg' ? 0.08 : 0.12);
+  this._recoil = Math.min(1, (this._recoil || 0) + recoilKick);
+  const cone = 0.65 + (this._recoil || 0) * 0.15;   // slightly harder aim after shots; aiming helps
   this.audio.gunshot();
   if (wKey !== 'fists' && this.ammo && !inRangeMission) {
     this.ammo[wKey] = Math.max(0, curAmmo - 1);
@@ -3269,7 +3273,7 @@ _shoot() {
       const dist = Math.hypot(dx, dz);
       if (dist <= range && dist > 0.001) {
         const dot = (dx / dist) * fx + (dz / dist) * fz;
-        if (dot > 0.65 || wKey === 'fists') {
+        if (dot > cone || wKey === 'fists') {
           this._damageEnemy(i, cfg.damage || 10);
           if (typeof this._hitMarker === 'function') this._hitMarker();
           break;
@@ -3289,7 +3293,7 @@ _shoot() {
       const dist = Math.hypot(dx, dz);
       if (dist <= range && dist > 0.001) {
         const dot = (dx / dist) * fx + (dz / dist) * fz;
-        if (dot > 0.65) { this._destroyVehicle(agent); if (typeof this._hitMarker === 'function') this._hitMarker(); break; }
+        if (dot > cone) { this._destroyVehicle(agent); if (typeof this._hitMarker === 'function') this._hitMarker(); break; }
       }
     }
   }
@@ -5483,6 +5487,7 @@ _updateMinimap() {
     this.lastTime = now;
     const dt = clamp(rawDt, 0.001, 0.05);
     if (this._reloadTimer > 0) this._reloadTimer = Math.max(0, this._reloadTimer - dt);
+    if (this._recoil > 0) this._recoil = Math.max(0, this._recoil - dt * 3);   // recoil decays
     this._fpsFrames += 1;
     this._fpsTimer += Math.min(rawDt, 0.5);
     if (this._fpsTimer >= 0.5) {
