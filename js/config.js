@@ -511,6 +511,11 @@ export const MISSION_LIST = [
   { id: 's_story_6', name: 'Cousin Killed', type: 'cat_rescue', story: true, act: 6, minLevel: 5, reward: 500, xp: 240, target: 1, description: 'COUSIN TIA is hit. The order came from downtown.' },
   { id: 's_story_7', name: 'Revenge', type: 'vigilante', story: true, act: 7, minLevel: 6, reward: 600, xp: 300, target: 8, description: 'JOHNNY THE BOSS ordered it + wants you gone. Clear the streets.' },
   { id: 's_story_8', name: 'The Final Showdown', type: 'combat', story: true, act: 8, minLevel: 8, reward: 1000, xp: 500, target: 10, description: 'Storm the boss tower; kill JOHNNY THE BOSS. King of Meow City.' },
+  // Phase 3.1 beach pack (reuse safe types; my Step-76 beach)
+  { id: 's_beach_1', name: 'Beach Rescue', type: 'cat_rescue', minLevel: 1, reward: 300, xp: 150, timeLimit: 120, target: 2, description: 'Rescue 2 strays stranded on the beach.' },
+  { id: 's_beach_2', name: 'Beach Takeover', type: 'combat', minLevel: 3, reward: 450, xp: 220, target: 6, description: 'Rival thugs want the beach. Clear them.' },
+  { id: 's_beach_3', name: 'Beach Race', type: 'race', minLevel: 2, reward: 500, xp: 240, checkpointCount: 3, rivals: 2, timeLimit: 90, description: 'Beach-top checkpoint race.' },
+  { id: 's_beach_4', name: 'Beach Smuggle', type: 'delivery', minLevel: 4, reward: 400, xp: 200, timeLimit: 80, description: 'Smuggle a package across the sand.' },
 ];
 
 export const SAFEHOUSE = {
