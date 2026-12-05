@@ -15,6 +15,7 @@ const DEFAULT_PROFILE = {
   vehicleColors: {},
   ownedWeapons: ['fists'],
   currentWeapon: 'fists',
+  dualWield: false,
   missionsCompleted: [],
   activeMission: null,
   xp: 0,
@@ -71,6 +72,7 @@ function sanitize(raw) {
     : ['fists'];
   if (!p.ownedWeapons.includes('fists')) p.ownedWeapons.push('fists');
   p.currentWeapon = typeof raw.currentWeapon === 'string' ? raw.currentWeapon : 'fists';
+  p.dualWield = Boolean(raw && raw.dualWield);
   p.racesWon = Math.floor(num(raw.racesWon));
   p.bestTimeSec = num(raw.bestTimeSec);
   p.lastPlayed = num(raw.lastPlayed);

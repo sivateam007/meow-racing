@@ -2708,3 +2708,19 @@ TAXI contact toggled taxi mode and closed the overlay; zero console errors.
 **Validation:** `node --check` config/game/audio OK; fresh load `?v=radio` zero console errors;
 RADIO visible in car and hidden on foot; button click cycled station 0 → 1 (`RADIO 2`) and the
 `#` key 1 → 2 (`RADIO 3`); zero console errors.
+
+---
+
+## Phase 17: dual wield weapon upgrade (direct-authored)
+
+**Change:**
+- `index.html`: `DUAL WIELD — $1500` button in the ammu panel.
+- `js/cityStorage.js`: `dualWield` in the default profile and sanitizer (so it persists).
+- `js/game.js`: `this.dualWield` from the profile; purchase handler ($1500, saved to profile);
+  `_shoot` now uses `dual` for non-fist weapons: 40% faster fire (cooldown ×0.6), ×1.6 damage,
+  and 2 ammo per shot when at least 2 rounds remain; HUD shows `WEAPON: X DUAL`.
+
+**Validation:** `node --check` game + cityStorage OK; fresh load `?v=dual` zero console errors;
+buying with 5000 coins set dual true, coins 3500 and persisted `dualWield: true`; a dual pistol shot
+took an enemy from 100 → 61.6 HP (38.4 damage), ammo 12 → 10, cooldown 0.15, HUD contained DUAL;
+profile restored afterwards; zero console errors.

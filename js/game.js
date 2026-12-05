@@ -43,6 +43,7 @@ export class Game {
     this.onFoot = false;
     this.player = { x: 0, y: 0, z: 0, heading: 0, health: 100, mesh: null };
     this.weapon = 'fists';
+    this.dualWield = Boolean(this.profile.dualWield);
     this.ammo = { fists: Infinity, pistol: 12, smg: 45, rifle: 8 };
     this._fireCooldown = 0;
     this._recoil = 0;
@@ -487,6 +488,24 @@ export class Game {
         this.reserveAmmo.rifle += 40;
         if (typeof CityStorage.save === 'function') CityStorage.save({ coins: this.coins, reserveAmmo: this.reserveAmmo });
         if (typeof this._toast === 'function') this._toast('RESERVE AMMO RESTOCKED', 1600);
+      });
+    }
+    const dualBtn = document.querySelector('[data-dual]');
+    if (dualBtn) {
+      dualBtn.addEventListener('click', () => {
+        if (this.dualWield) {
+          if (typeof this._toast === 'function') this._toast('DUAL WIELD OWNED', 1400);
+          return;
+        }
+        if ((this.coins || 0) < 1500) {
+          if (typeof this._toast === 'function') this._toast('NEED $1500', 1400);
+          return;
+        }
+        this.coins -= 1500;
+        this.dualWield = true;
+        if (typeof CityStorage.save === 'function') CityStorage.save({ coins: this.coins, dualWield: true });
+        if (typeof this._toast === 'function') this._toast('DUAL WIELD UNLOCKED', 1600);
+        if (typeof this._updateHud === 'function') this._updateHud();
       });
     }
 
@@ -3373,6 +3392,7 @@ _shoot() {
 
   const wKey = this.weapon || 'fists';
   const cfg = (typeof WEAPONS !== 'undefined' && WEAPONS[wKey]) ? WEAPONS[wKey] : { damage: 8, range: 3, cooldown: 0.4, ammo: Infinity };
+  const dual = Boolean(this.dualWield && wKey !== 'fists');
   const inRangeMission = Boolean(this.activeMission && this.activeMission.def && this.activeMission.def.type === 'range_challenge');
   const curAmmo = (wKey === 'fists' || inRangeMission) ? Infinity : (this.ammo && typeof this.ammo[wKey] === 'number' ? this.ammo[wKey] : 0);
 
@@ -3383,14 +3403,15 @@ _shoot() {
     return;
   }
 
-  this._fireCooldown = cfg.cooldown || 0.3;
+  this._fireCooldown = (cfg.cooldown || 0.3) * (dual ? 0.6 : 1);
   // Part B+: recoil kick + accuracy penalty (decays in _loop; no physics change)
   const recoilKick = (wKey === 'fists') ? 0.04 : (wKey === 'rifle' ? 0.16 : wKey === 'smg' ? 0.08 : 0.12);
   this._recoil = Math.min(1, (this._recoil || 0) + recoilKick);
   const cone = (this._dodgeTimer || 0) > 0 ? 0.4 : (this.onFoot ? (0.65 + (this._recoil || 0) * 0.15) : 0.5);
   this.audio.gunshot();
   if (wKey !== 'fists' && this.ammo && !inRangeMission) {
-    this.ammo[wKey] = Math.max(0, curAmmo - 1);
+    const spend = dual && curAmmo >= 2 ? 2 : 1;
+    this.ammo[wKey] = Math.max(0, curAmmo - spend);
   }
 
   const origin = this.onFoot && this.player ? this.player : this.car.getPosition();
@@ -3424,7 +3445,7 @@ _shoot() {
               }
             } catch (_e) {}
           }
-          this._damageEnemy(i, cfg.damage || 10, { headshot });
+          this._damageEnemy(i, (cfg.damage || 10) * (dual ? 1.6 : 1), { headshot });
           if (typeof this._hitMarker === 'function') this._hitMarker();
           break;
         }
@@ -5180,7 +5201,7 @@ _updateEnemies(dt = 0) {
       const wk = this.weapon || 'fists';
       const am = wk === 'fists' ? '∞' : (typeof this.ammo?.[wk] === 'number' ? this.ammo[wk] : 0);
       const res = wk === 'fists' ? '' : `+${typeof this.reserveAmmo?.[wk] === 'number' ? this.reserveAmmo[wk] : 0}`;
-      weaponEl.textContent = `WEAPON: ${wk.toUpperCase()} • ${am}${res} • ARM ${Math.floor(this.armor || 0)}`;
+      weaponEl.textContent = `WEAPON: ${wk.toUpperCase()}${this.dualWield && wk !== 'fists' ? ' DUAL' : ''} • ${am}${res} • ARM ${Math.floor(this.armor || 0)}`;
     }
 
     const pizzaHud = document.getElementById('pizza-hud');
