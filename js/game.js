@@ -3384,12 +3384,12 @@ _shoot() {
   }
 
 
-_damageEnemy(index, dmg = 10) {
+_damageEnemy(index, dmg = 10, meta = {}) {
   const en = Array.isArray(this.enemies) ? this.enemies[index] : null;
   if (!en || !en.alive) return;
   en.hp -= dmg;
   if (en.hp <= 0) {
-    this._killEnemy(index);
+    this._killEnemy(index, meta);
   }
 }
 
@@ -3409,10 +3409,12 @@ _damageEnemy(index, dmg = 10) {
     if (agent.group) agent.group.visible = false;
   }
 
-_killEnemy(index) {
+_killEnemy(index, meta = {}) {
   const en = Array.isArray(this.enemies) ? this.enemies[index] : null;
   if (!en || !en.alive) return;
   en.alive = false;
+  // hit metadata (optional; NOT used to rebalance anything)
+  this._lastKillMeta = (meta && typeof meta === 'object') ? meta : {};
   en.hp = 0;
   if (en.mesh) en.mesh.visible = false;
   this.combatKills = (this.combatKills || 0) + 1;
