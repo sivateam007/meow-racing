@@ -3082,17 +3082,25 @@ _addHelipads() {
     const roadW = WORLD_CFG.roadWidth || 14;
     const X = 0, Z = halfSpan + 150;          // north of city, across the ring road
     const sandMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.92 });
-    const oceanMat = new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.25, metalness: 0.3, transparent: true, opacity: 0.9 });
+    const wetSandMat = new THREE.MeshStandardMaterial({ color: 0xe8d28a, roughness: 0.55, metalness: 0.1 });
+    const shoreFoamMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0.4 });
+    const palmMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
+    const frondMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8 });
+    const oceanMat = new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.2, metalness: 0.3, transparent: true, opacity: 0.88 });
+    const deepOceanMat = new THREE.MeshStandardMaterial({ color: 0x075985, roughness: 0.25, metalness: 0.3, transparent: true, opacity: 0.92 });
     const boardwalkMat = new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.85 });
     const umbrellaMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.8 });
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 });
+    const dockMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 });
 
     const g = new THREE.Group(); g.position.set(X, 0, Z);
-    // sand shore (wide)
-    const sand = new THREE.Mesh(new THREE.BoxGeometry(320, 0.2, 90), sandMat); sand.position.set(0, 0.05, 0); sand.receiveShadow = true; g.add(sand);
-    // ocean (north, lower, no collider)
-    const ocean = new THREE.Mesh(new THREE.BoxGeometry(400, 0.1, 260), oceanMat); ocean.position.set(0, -0.05, 140); g.add(ocean);
-    if (this.waterAreas) this.waterAreas.push({ x: X, z: Z + 140, halfW: 200, halfD: 130 });
+    // sand shore (wide): dry sand + wet-sand shoreline + foam + ocean
+    const sand = new THREE.Mesh(new THREE.BoxGeometry(320, 0.2, 60), sandMat); sand.position.set(0, 0.05, -12); sand.receiveShadow = true; g.add(sand);
+    const wet = new THREE.Mesh(new THREE.BoxGeometry(320, 0.18, 12), wetSandMat); wet.position.set(0, 0.03, 20); wet.receiveShadow = true; g.add(wet);
+    const foam = new THREE.Mesh(new THREE.BoxGeometry(320, 0.02, 2.2), shoreFoamMat); foam.position.set(0, 0.04, 26.5); g.add(foam);
+    const shore = new THREE.Mesh(new THREE.BoxGeometry(400, 0.1, 24), oceanMat); shore.position.set(0, -0.04, 30); g.add(shore);
+    const ocean = new THREE.Mesh(new THREE.BoxGeometry(400, 0.1, 220), deepOceanMat); ocean.position.set(0, -0.06, 142); g.add(ocean);
+    if (this.waterAreas) this.waterAreas.push({ x: X, z: Z + 60, halfW: 200, halfD: 160 });
     // boardwalk between sand + city edge
     const walk = new THREE.Mesh(new THREE.BoxGeometry(320, 0.15, 3), boardwalkMat); walk.position.set(0, 0.12, -46); g.add(walk);
     // umbrellas
@@ -3100,6 +3108,13 @@ _addHelipads() {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.4, 6), poleMat); pole.position.set(i * 30, 1.2, -10); g.add(pole);
       const top = new THREE.Mesh(new THREE.ConeGeometry(1.9, 0.9, 8), umbrellaMat); top.position.set(i * 30, 2.5, -10); g.add(top);
     }
+    // palm trees along shore
+    for (let i = -3; i <= 3; i++) {
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 5, 6), palmMat); trunk.position.set(i * 40 + 15, 2.5, 16); g.add(trunk);
+      const frond = new THREE.Mesh(new THREE.ConeGeometry(2.0, 0.8, 5), frondMat); frond.position.set(i * 40 + 15, 5.1, 16); g.add(frond);
+    }
+    // boat dock extending into water
+    const dock = new THREE.Mesh(new THREE.BoxGeometry(4, 0.25, 20), dockMat); dock.position.set(40, -0.1, 34); g.add(dock);
     // sand berms at edges
     this.scene.add(g);
     // access road connector to ring road
