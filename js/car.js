@@ -223,6 +223,7 @@ const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5
     const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.7 });
 
     const isHeli = typeKey.includes('helicopter') || typeKey === 'mini_chopper';
+    const isBoat = typeKey === 'boat';   // B.1: hull, no wheels
     if (typeKey.includes('bike') || typeKey.endsWith('_bike')) {
     const isScooter = /(activa|jupiter|access|ntorq)/.test(typeKey);
         const isSports = /(pulsar|r15|mt15|duke|rtr|zx10r)/.test(typeKey);
@@ -485,7 +486,7 @@ if (isHeli) {
     wheelGeo.rotateZ(Math.PI * 0.5);
 
     const isBike = typeKey.includes('bike') || typeKey.endsWith('_bike');
-    const coords = isHeli
+    const coords = (isHeli || isBoat)
       ? []
       : isBike
         ? [

@@ -180,6 +180,7 @@ export function randRange(min, max) {
 }
 /* === PHASE 2 ADDITIONS (Gemini) === */
 export const VEHICLE_TYPES = {
+  boat: { label: 'Boat', w: 2.4, h: 1.0, l: 6.5, speedMin: 8, speedMax: 18, colors: [0xe2e8f0, 0xdc2626, 0x0ea5e9] },
   sedan: {
     label: 'Sedan',
     w: 1.95,
