@@ -652,23 +652,41 @@ export const STORY = {
   outro: 'With every rival boss eliminated, T-DILLER\'s name clear, and your cousin avenged, Meow City is yours. Enjoy, king of the city.'
 };
 
-// Gangstar-style 8-act story campaign (reuses existing missions + my shooting/racing/beach; no new engine)
+// Gangstar-style long story campaign: 17 acts chaining existing story missions (jar-inspired beats; no new engine)
 export const ACTS = [
   { id: 1, name: 'WELCOME TO MEOW CITY', mission: 's_story_1', reward: 0,
     beat: 'Escape with COUSIN TIA; find T-DILLER. Learn the roads.' },
-  { id: 2, name: 'EARN YOUR STRIPES', mission: 's_story_2', reward: 100,
+  { id: 2, name: 'AN OLD COUSIN', mission: 's_story_g2_phone', reward: 100,
+    beat: 'Find a phone booth and call the family. L.C. is waiting at the beach.' },
+  { id: 3, name: 'LITTLE T. AT THE BEACH', mission: 's_story_g2_beach', reward: 150,
+    beat: 'Los Locos Muertos blocked Little T. at the beach. Bring him home.' },
+  { id: 4, name: 'EARN YOUR STRIPES', mission: 's_story_2', reward: 200,
     beat: 'T-DILLER recruits you into LOS MATADORES. First parcel across town.' },
-  { id: 3, name: 'RIVAL GANGS', mission: 's_story_3', reward: 200,
-    beat: 'LOS LOCOS MUERTOS push in; a stray at the BEACH. Clear the hostiles; reclaim turf.' },
-  { id: 4, name: 'BIG JOB', mission: 's_story_4', reward: 300,
+  { id: 5, name: 'RIVAL GANGS', mission: 's_story_3', reward: 250,
+    beat: 'LOS LOCOS MUERTOS push in. Clear the hostiles; reclaim turf.' },
+  { id: 6, name: 'SPY ON THE RIVAL GANG', mission: 's_g2_lv2_spy_gang', reward: 300,
+    beat: 'Tail the rival crew across the city and stay off their radar.' },
+  { id: 7, name: "GET EL TORO'S WHEELS", mission: 's_story_g2_wheels', reward: 350,
+    beat: 'Take El Toro\'s ride and teach the rival crew a lesson.' },
+  { id: 8, name: 'BIG JOB', mission: 's_story_4', reward: 400,
     beat: 'A heist; hijack a getaway; lose the heat. The city pays.' },
-  { id: 5, name: 'BETRAYAL', mission: 's_story_5', reward: 400,
+  { id: 9, name: 'ROB THE BANK', mission: 's_story_g2_bank', reward: 450,
+    beat: 'Digger job: grab the money bags and escape the heist.' },
+  { id: 10, name: 'BETRAYAL', mission: 's_story_5', reward: 500,
     beat: 'A rat in your gang; T-DILLER down. "Exterminate the rat."' },
-  { id: 6, name: 'COUSIN KILLED', mission: 's_story_6', reward: 500,
+  { id: 11, name: 'COUSIN KILLED', mission: 's_story_6', reward: 600,
     beat: 'COUSIN TIA is hit; the order came from downtown. Find your cousin.' },
-  { id: 7, name: 'REVENGE', mission: 's_story_7', reward: 600,
+  { id: 12, name: 'THE SECRET HOSPITAL', mission: 's_story_g2_hospital', reward: 700,
+    beat: 'Drive across the city to the secret hospital before it is too late.' },
+  { id: 13, name: 'REVENGE', mission: 's_story_7', reward: 800,
     beat: 'JOHNNY THE BOSS ordered it + wants you gone. Clear the streets.' },
-  { id: 8, name: 'THE FINAL SHOWDOWN', mission: 's_story_8', reward: 1000,
+  { id: 14, name: 'AVENGE JUAN', mission: 's_story_g2_avenge', reward: 900,
+    beat: 'Your cousin is gone. Finish every thug responsible.' },
+  { id: 15, name: 'GANG WAR IN THE HARBOR', mission: 's_story_g2_docks', reward: 1100,
+    beat: 'Take the docks back from the rival gang.' },
+  { id: 16, name: 'BLOW UP DA BOAT', mission: 's_story_g2_boat', reward: 1300,
+    beat: 'Finish the harbor war: destroy the marked boat.' },
+  { id: 17, name: 'THE FINAL SHOWDOWN', mission: 's_story_8', reward: 1500,
     beat: 'Storm the boss tower; kill JOHNNY THE BOSS. "This is for my cousin. Hasta la vista." King of Meow City.' }
 ];
 

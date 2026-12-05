@@ -2532,3 +2532,27 @@ next to DELIVERY VAN. The existing shop handler already accepts any `VEHICLE_TYP
 `meowGame.currentVehicle = 'boat'`, `car.vehicleType = 'boat'` with 0 wheels, and `ownedVehicles`
 now includes boat; `car._isWater(0,1040)` true on the ocean and false on a street; zero console
 errors after the click.
+
+---
+
+## Step 13 (direct-authored) — 17-act story campaign (jar-style long story)
+
+**Finding:** the story was only 8 acts, while the jar game has a long mission campaign. All the
+pieces already existed as missions (`s_story_1..8` plus the jar story pack), so no new engine or
+mission types were needed.
+
+**Change (`js/config.js`):** expanded `ACTS` from 8 to **17 acts**, chaining existing, unique
+missions in narrative order:
+1 WELCOME TO MEOW CITY · 2 AN OLD COUSIN · 3 LITTLE T. AT THE BEACH · 4 EARN YOUR STRIPES ·
+5 RIVAL GANGS · 6 SPY ON THE RIVAL GANG · 7 GET EL TORO'S WHEELS · 8 BIG JOB · 9 ROB THE BANK ·
+10 BETRAYAL · 11 COUSIN KILLED · 12 THE SECRET HOSPITAL · 13 REVENGE · 14 AVENGE JUAN ·
+15 GANG WAR IN THE HARBOR · 16 BLOW UP DA BOAT · 17 THE FINAL SHOWDOWN.
+
+`_isStoryUnlocked` already gates act N on act N-1 completion, so the longer chain works with no
+code changes.
+
+**Validation:** `node --check js/config.js` OK; all 17 act mission ids exist in `MISSION_LIST`
+with no duplicates; fresh load `?v=story17` zero console errors; mission registry 0 issues;
+JOB panel shows 127 items with 17 STORY tags; gating checked by swapping `missionsCompleted` in
+localStorage: act 2 locked with no progress, unlocked after `s_story_1`, act 3 still locked until
+act 2 is done (profile restored afterwards).
